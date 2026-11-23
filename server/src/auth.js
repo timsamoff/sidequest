@@ -1,5 +1,6 @@
 import { betterAuth } from "better-auth";
 import { magicLink } from "better-auth/plugins";
+import { ensurePersonalGuild } from "./guilds.js";
 
 // Built per request because the bindings and secrets arrive with the request's env.
 export function createAuth(env) {
@@ -8,6 +9,9 @@ export function createAuth(env) {
     baseURL: env.BASE_URL,
     secret: env.BETTER_AUTH_SECRET,
     trustedOrigins: [env.BASE_URL],
+    databaseHooks: {
+      user: { create: { after: async (user) => { await ensurePersonalGuild(env.DB, user, Date.now()); } } }
+    },
     socialProviders: {
       google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET }
     },

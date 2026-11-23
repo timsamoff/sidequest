@@ -2,6 +2,8 @@
 // plus the sync API under /api/. Only the health check exists so far.
 import { Guild } from "./guild.js";
 import { createAuth } from "./auth.js";
+import { guildApi } from "./guild-api.js";
+import { planFor } from "./guilds.js";
 
 export { Guild };
 
@@ -14,11 +16,23 @@ function json(body, status) {
   });
 }
 
+async function sessionUser(request, env) {
+  const session = await createAuth(env).api.getSession({ headers: request.headers });
+  return session ? { id: session.user.id, email: session.user.email, name: session.user.name } : null;
+}
+
 async function api(request, env, url) {
   if (url.pathname.startsWith("/api/auth/")) return createAuth(env).handler(request);
   if (url.pathname === "/api/me") {
-    const session = await createAuth(env).api.getSession({ headers: request.headers });
-    return json(session ? { user: { id: session.user.id, email: session.user.email, name: session.user.name } } : { user: null });
+    const user = await sessionUser(request, env);
+    return json(user ? { user: user, plan: await planFor(env.DB, user.id, Date.now()) } : { user: null });
+  }
+  if (url.pathname.startsWith("/api/guilds") || url.pathname === "/api/invites/accept") {
+    const user = await sessionUser(request, env);
+    if (!user) return json({ error: "signed_out" }, 401);
+    // Cookie sessions need an origin check on writes, since the browser sends the cookie from any site.
+    if (request.method !== "GET" && request.headers.get("origin") !== env.BASE_URL) return json({ error: "bad_origin" }, 403);
+    return guildApi(request, env, url, user);
   }
   if (url.pathname === "/api/health") {
     const row = await env.DB.prepare("SELECT value FROM meta WHERE key = 'schema'").first();
