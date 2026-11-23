@@ -4,6 +4,7 @@
   "main": "src/index.js",
   "compatibility_date": "2026-11-17",
   "workers_dev": false,
+  "compatibility_flags": ["nodejs_compat"],
   "routes": [
     { "pattern": "sidequest-staging.offware.io", "custom_domain": true }
   ],
@@ -14,7 +15,12 @@
     "not_found_handling": "none",
     "run_worker_first": ["/api/*"]
   },
-  "vars": { "ENVIRONMENT": "staging" },
+  "vars": {
+    "ENVIRONMENT": "staging",
+    "BASE_URL": "https://sidequest-staging.offware.io",
+    "GOOGLE_CLIENT_ID": "54932813609-logt6f0j6upfsv8sl3v8a8c5o29j33nd.apps.googleusercontent.com",
+    "EMAIL_FROM": "support@offware.io"
+  },
   "d1_databases": [
     {
       "binding": "DB",

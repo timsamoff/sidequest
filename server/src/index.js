@@ -1,6 +1,7 @@
 // Staging Worker for the sync branch: serves the app from the branch the same way production does,
 // plus the sync API under /api/. Only the health check exists so far.
 import { Guild } from "./guild.js";
+import { createAuth } from "./auth.js";
 
 export { Guild };
 
@@ -14,6 +15,11 @@ function json(body, status) {
 }
 
 async function api(request, env, url) {
+  if (url.pathname.startsWith("/api/auth/")) return createAuth(env).handler(request);
+  if (url.pathname === "/api/me") {
+    const session = await createAuth(env).api.getSession({ headers: request.headers });
+    return json(session ? { user: { id: session.user.id, email: session.user.email, name: session.user.name } } : { user: null });
+  }
   if (url.pathname === "/api/health") {
     const row = await env.DB.prepare("SELECT value FROM meta WHERE key = 'schema'").first();
     const stub = env.GUILD.get(env.GUILD.idFromName("health-check"));

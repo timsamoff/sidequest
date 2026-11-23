@@ -2,5 +2,9 @@
   "name": "sidequest-server",
   "private": true,
   "type": "module",
-  "description": "Staging Worker for the sync branch. The app itself has no runtime dependencies."
+  "description": "Staging Worker for the sync branch. The app itself has no runtime dependencies.",
+  "dependencies": {
+    "better-auth": "1.7.27",
+    "kysely": "0.29.9"
+  }
 }
