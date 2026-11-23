@@ -83,6 +83,12 @@ async function membership(db, guildId, userId) {
   ).bind(guildId, userId).first();
 }
 
+// The role a person holds in a guild, or null when they are not a member.
+export async function roleIn(db, guildId, userId) {
+  const m = await membership(db, guildId, userId);
+  return m ? m.role : null;
+}
+
 async function requireMember(db, guildId, userId) {
   const m = await membership(db, guildId, userId);
   if (!m) fail(404, "no_guild", "That guild was not found.");

@@ -7,6 +7,28 @@ function json(body, status) {
   });
 }
 
+// Asks the guild's Durable Object to close a person's connections so they reopen under the new membership.
+async function kickUser(env, guildId, userId) {
+  try {
+    const stub = env.GUILD.get(env.GUILD.idFromName(guildId));
+    await stub.fetch("https://guild/kick?user=" + encodeURIComponent(userId));
+  } catch (e) { console.error("kick failed", e); }
+}
+
+// Opens a device's sync WebSocket after checking the origin, the sign-in, and guild membership.
+export async function syncSocket(request, env, guildId, user) {
+  if (request.headers.get("upgrade") !== "websocket") return json({ error: "websocket_only" }, 426);
+  if (request.headers.get("origin") !== env.BASE_URL) return json({ error: "bad_origin" }, 403);
+  if (!user) return json({ error: "signed_out" }, 401);
+  const role = await G.roleIn(env.DB, guildId, user.id);
+  if (!role) return json({ error: "no_guild" }, 404);
+  const headers = new Headers(request.headers);
+  headers.set("x-user-id", user.id);
+  headers.set("x-role", role);
+  const stub = env.GUILD.get(env.GUILD.idFromName(guildId));
+  return stub.fetch(new Request("https://guild/sync", { headers: headers }));
+}
+
 async function readBody(request) {
   try { return await request.json(); } catch (e) { return {}; }
 }
@@ -40,13 +62,17 @@ export async function guildApi(request, env, url, user) {
       return json({ members: await G.listMembers(db, user, id) });
     } else if (sub === "members" && method === "DELETE") {
       await G.removeMember(db, user, id, subId);
+      await kickUser(env, id, subId);
       return json({ ok: true });
     } else if (sub === "leave" && method === "POST") {
       await G.leaveGuild(db, user, id);
+      await kickUser(env, id, user.id);
       return json({ ok: true });
     } else if (sub === "transfer" && method === "POST") {
       const body = await readBody(request);
       await G.transferGuild(db, user, id, body.userId);
+      await kickUser(env, id, user.id);
+      await kickUser(env, id, body.userId);
       return json({ ok: true });
     }
     return json({ error: "not_found" }, 404);

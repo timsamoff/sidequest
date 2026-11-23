@@ -2,7 +2,7 @@
 // plus the sync API under /api/. Only the health check exists so far.
 import { Guild } from "./guild.js";
 import { createAuth } from "./auth.js";
-import { guildApi } from "./guild-api.js";
+import { guildApi, syncSocket } from "./guild-api.js";
 import { planFor } from "./guilds.js";
 
 export { Guild };
@@ -27,6 +27,8 @@ async function api(request, env, url) {
     const user = await sessionUser(request, env);
     return json(user ? { user: user, plan: await planFor(env.DB, user.id, Date.now()) } : { user: null });
   }
+  const sock = url.pathname.match(/^\/api\/v1\/guilds\/([^/]+)\/sync$/);
+  if (sock) return syncSocket(request, env, sock[1], await sessionUser(request, env));
   if (url.pathname.startsWith("/api/guilds") || url.pathname === "/api/invites/accept") {
     const user = await sessionUser(request, env);
     if (!user) return json({ error: "signed_out" }, 401);
