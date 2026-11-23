@@ -32,6 +32,8 @@ self.addEventListener("fetch", function (e) {
   var url = new URL(e.request.url);
   if (FONT_HOSTS.indexOf(url.hostname) >= 0) { e.respondWith(fontsFirst(e.request)); return; }
   if (url.origin !== location.origin) return;
+  // The sync API is never cached: a stale reply would show old data or a signed-out state.
+  if (url.pathname.indexOf("/api/") === 0) return;
   e.respondWith(networkFirst(e.request));
 });
 
