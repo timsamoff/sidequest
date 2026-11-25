@@ -3,6 +3,7 @@ import { admin, username } from "better-auth/plugins";
 import { ensurePersonalGuild } from "./guilds.js";
 import { claimPurchases } from "./payments.js";
 import { sendEmail, resetMail } from "./email.js";
+import { recordChanges, currentRow } from "./admin.js";
 
 // PBKDF2 through Web Crypto, as in Ryewired: Better Auth's default scrypt costs too much CPU for the
 // Workers Free plan. Web Crypto caps PBKDF2 at 100,000 iterations.
@@ -71,6 +72,15 @@ export function createAuth(env) {
           after: async (user) => {
             await ensurePersonalGuild(env.DB, user, Date.now());
             await claimPurchases(env.DB, user, Date.now());
+          }
+        },
+        // A person's own username, name, or email change, recorded for the admin page.
+        update: {
+          before: async (data, ctx) => {
+            const self = ctx && ctx.context && ctx.context.session && ctx.context.session.user;
+            if (!self || !["/update-user", "/change-email"].includes(ctx.path)) return;
+            const current = await currentRow(env.DB, self.id);
+            if (current) await recordChanges(env.DB, self.id, current, data, self.id, Date.now());
           }
         }
       }

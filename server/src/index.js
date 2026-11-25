@@ -68,7 +68,9 @@ async function api(request, env, url) {
 }
 
 async function adminApi(request, env, url, actor) {
-  if (request.method === "GET" && url.pathname === "/api/admin/users") return json({ users: await listUsers(env.DB, Date.now()) });
+  if (request.method === "GET" && url.pathname === "/api/admin/users") {
+    return json({ users: await listUsers(env.DB, Date.now()) });
+  }
   if (request.method === "GET" && url.pathname === "/api/admin/purchases") return json({ purchases: await listPurchases(env.DB) });
   const m = url.pathname.match(/^\/api\/admin\/users\/([^/]+)(?:\/(paid|reset))?$/);
   if (m && request.method === "POST") {

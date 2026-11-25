@@ -23,6 +23,8 @@ export async function listUsers(db, now) {
     + '(SELECT MAX(s."createdAt") FROM "session" s WHERE s."userId" = u.id) AS last_sign_in, '
     + '(SELECT COUNT(*) FROM "session" s WHERE s."userId" = u.id) AS sessions, '
     + "(SELECT COUNT(*) FROM guild_member g WHERE g.user_id = u.id) AS guilds, "
+    + "(SELECT old_value FROM user_history h WHERE h.user_id = u.id AND h.field = 'username' ORDER BY h.changed_at DESC, h.id DESC LIMIT 1) AS prev_username, "
+    + "(SELECT old_value FROM user_history h WHERE h.user_id = u.id AND h.field = 'name' ORDER BY h.changed_at DESC, h.id DESC LIMIT 1) AS prev_name, "
     + "(SELECT 1 FROM entitlement e WHERE e.user_id = u.id AND e.plan = 'paid' AND "
     + "((e.status = 'active' AND (e.period_end IS NULL OR e.period_end > ?)) OR e.status = 'grace') LIMIT 1) AS paid "
     + 'FROM "user" u ORDER BY u."createdAt" DESC'
@@ -30,6 +32,7 @@ export async function listUsers(db, now) {
   return rows.results.map((r) => ({
     id: r.id, email: r.email, name: r.name, username: r.username, admin: r.role === "admin", created: r.created,
     lastSignIn: r.last_sign_in, sessions: r.sessions, guilds: r.guilds,
+    previousUsername: r.prev_username || "", previousName: r.prev_name || "",
     plan: r.paid ? "paid" : "free"
   }));
 }
@@ -82,7 +85,32 @@ export async function updateUserInfo(db, actorId, userId, input, now) {
   }
   const used = await db.prepare('SELECT 1 FROM "user" WHERE lower(email) = ? AND id != ?').bind(email, userId).first();
   if (used) return { error: "Another account uses that email.", field: "email" };
+  await recordChanges(db, userId, await currentRow(db, userId), { displayUsername: username, name, email }, actorId, now);
   await db.prepare('UPDATE "user" SET username = ?, "displayUsername" = ?, name = ?, email = ?, role = ?, "updatedAt" = ? WHERE id = ?')
     .bind(lower, username || null, name, email, input.admin ? "admin" : "user", new Date(now).toISOString(), userId).run();
   return { ok: true };
+}
+
+// Writes one history row per changed field. `current` is the row before the change; `next` holds only
+// the fields being set. Usernames compare by their displayed form, so a case change is recorded too.
+export async function recordChanges(db, userId, current, next, by, now) {
+  const before = {
+    username: current.displayUsername || current.username || "",
+    name: current.name || "",
+    email: (current.email || "").toLowerCase()
+  };
+  const after = {};
+  if ("displayUsername" in next || "username" in next) after.username = next.displayUsername || next.username || "";
+  if ("name" in next) after.name = next.name || "";
+  if ("email" in next) after.email = (next.email || "").toLowerCase();
+  const rows = Object.keys(after).filter((f) => after[f] !== before[f]);
+  for (const f of rows) {
+    await db.prepare("INSERT INTO user_history (user_id, field, old_value, new_value, changed_by, changed_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .bind(userId, f, before[f] || null, after[f] || null, by || null, now).run();
+  }
+  return rows.length;
+}
+
+export async function currentRow(db, userId) {
+  return db.prepare('SELECT username, "displayUsername", name, email FROM "user" WHERE id = ?').bind(userId).first();
 }

@@ -38,14 +38,15 @@ function addPurchase(db, orderId, email, userId) {
   }
 }
 
-test("migrations 0005 and 0006 add the admin, username, and rate-limit pieces", () => {
+test("migrations 0005 to 0007 add the admin, username, rate-limit, and history pieces", () => {
   const db = makeDb();
   const cols = db.raw.prepare('PRAGMA table_info("user")').all().map((c) => c.name);
   for (const c of ["role", "banned", "banReason", "banExpires"]) assert.ok(cols.includes(c), c);
   assert.ok(db.raw.prepare('PRAGMA table_info("session")').all().some((c) => c.name === "impersonatedBy"));
   assert.ok(cols.includes("username") && cols.includes("displayUsername"));
   assert.ok(db.raw.prepare("SELECT name FROM sqlite_master WHERE name = 'rateLimit'").get());
-  assert.equal(db.raw.prepare("SELECT value FROM meta WHERE key = 'schema'").get().value, "6");
+  assert.ok(db.raw.prepare("SELECT name FROM sqlite_master WHERE name = 'user_history'").get());
+  assert.equal(db.raw.prepare("SELECT value FROM meta WHERE key = 'schema'").get().value, "7");
 });
 
 test("accountInfo reports plan, purchases, and guilds", async () => {
@@ -139,4 +140,23 @@ test("an admin edit refuses taken usernames and emails, and self-demotion", asyn
   assert.equal((await A.updateUserInfo(db, "boss", "boss", { username: "boss", email: "boss@example.com", admin: false }, NOW)).field, "admin");
   assert.equal((await A.updateUserInfo(db, "boss", "ann", { username: "a", email: "ann@example.com" }, NOW)).field, "username");
   assert.equal((await A.updateUserInfo(db, "boss", "nobody", { email: "x@example.com" }, NOW)).error, "That account no longer exists.");
+});
+
+test("the admin list shows each account's last earlier username and display name", async () => {
+  const db = makeDb();
+  addUser(db, "boss", "boss@example.com", "admin");
+  addUser(db, "ann", "ann@example.com");
+  await A.updateUserInfo(db, "boss", "ann", { username: "first", name: "Ann", email: "ann@example.com" }, NOW);
+  await A.updateUserInfo(db, "boss", "ann", { username: "Second", name: "Annie", email: "ann@example.com" }, NOW + 1);
+  const ann = (await A.listUsers(db, NOW)).find((u) => u.id === "ann");
+  assert.equal(ann.username, "Second");
+  assert.equal(ann.previousUsername, "first");
+  assert.equal(ann.previousName, "Ann");
+});
+
+test("recordChanges skips fields that didn't change", async () => {
+  const db = makeDb();
+  addUser(db, "ann", "ann@example.com");
+  const n = await A.recordChanges(db, "ann", { username: null, name: "", email: "ann@example.com" }, { name: "", email: "ANN@example.com" }, "ann", NOW);
+  assert.equal(n, 0);
 });

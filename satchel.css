@@ -476,7 +476,7 @@ main { overflow-x: clip; }
 .stats { display: grid; gap: var(--space-10); margin: 0; }
 .stats dt { color: var(--muted); font-size: var(--text-80); }
 .stats dd { margin: 0; overflow-wrap: anywhere; }
-.grid.stack.wide { max-width: none; }
+.grid.stack.wide { max-width: none; margin-bottom: var(--space-30); }
 .fieldrow { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 0 var(--space-16); }
 .findfield { max-width: 24rem; margin: 0 0 var(--space-12); }
 .rowlist { list-style: none; margin: 0; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-card); }

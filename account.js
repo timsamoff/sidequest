@@ -315,6 +315,8 @@
         info.appendChild(line);
         var extra = [u.username ? u.email : "", u.name].filter(Boolean).join(" · ");
         if (extra) info.appendChild(el("p", { class: "sub" }, extra));
+        var before = [u.previousUsername ? "username " + u.previousUsername : "", u.previousName ? "display name " + u.previousName : ""].filter(Boolean);
+        if (before.length) info.appendChild(el("p", { class: "rowmeta" }, "Previously: " + before.join(", ")));
         info.appendChild(el("p", { class: "rowmeta" }, [count(u.guilds, "guild", "guilds"), count(u.sessions, "session", "sessions"),
           "Joined " + day(u.created), "Last sign-in " + (day(u.lastSignIn) || "never")].join(" · ")));
         main.appendChild(info);
