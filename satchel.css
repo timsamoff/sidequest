@@ -467,12 +467,15 @@ main { overflow-x: clip; }
 .sub { display: block; color: var(--muted); font-size: var(--text-sm); }
 .tablehead { display: flex; align-items: baseline; gap: var(--space-12); margin: var(--space-24) 0 var(--space-10); }
 .tablehead h2 { font-size: var(--text-xl); }
-.tablewrap { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-card); }
-.ledger { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
-.ledger th, .ledger td { padding: var(--space-10) var(--space-12); text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
-.ledger tbody tr:last-child td { border-bottom: 0; }
-.ledger th { color: var(--muted); font-weight: 600; white-space: nowrap; }
-.ledger .num { text-align: right; }
-.ledger .who { font-weight: 600; overflow-wrap: anywhere; }
-.ledger .chip { margin-top: var(--space-4); }
-.ledger .acts { display: flex; flex-wrap: wrap; gap: var(--space-8); min-width: 14rem; }
+.admingrid { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-16); grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); }
+.admincard { display: flex; flex-direction: column; gap: var(--space-12); min-width: 0; padding: var(--space-16) var(--space-18); background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-card); }
+.admincard h3 { font-size: var(--text-lg); overflow-wrap: anywhere; }
+.admincard .sub { margin: var(--space-2) 0 0; min-height: 1.5em; overflow-wrap: anywhere; }
+.admincard .chips { display: flex; flex-wrap: wrap; gap: var(--space-6); margin: 0; }
+.admincard .chip { margin: 0; }
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-10) var(--space-16); margin: 0; }
+.stats.one { grid-template-columns: minmax(0, 1fr); }
+.stats dt { color: var(--muted); font-size: var(--text-80); }
+.stats dd { margin: 0; overflow-wrap: anywhere; }
+.cardacts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8); margin-top: auto; padding-top: var(--space-4); }
+.cardacts .btn { width: 100%; padding-inline: var(--space-8); }

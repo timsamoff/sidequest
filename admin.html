@@ -112,20 +112,9 @@ gtag('js', new Date());
     <div id="adminBody" hidden>
       <p class="formmsg" id="adminMsg" role="status" aria-live="polite"></p>
       <header class="tablehead"><h2 id="users-h">Accounts</h2><span class="sub" id="userCount"></span></header>
-      <div class="tablewrap" role="region" aria-labelledby="users-h" tabindex="0">
-        <table class="ledger">
-          <thead><tr><th scope="col">Account</th><th scope="col">Plan</th><th scope="col" class="num">Guilds</th><th scope="col" class="num">Sessions</th><th scope="col">Created</th><th scope="col">Last sign-in</th><th scope="col"><span class="sr">Actions</span></th></tr></thead>
-          <tbody id="userRows"></tbody>
-        </table>
-      </div>
-      <header class="tablehead"><h2 id="purchases-h">Purchases</h2></header>
-      <p id="noPurchases" hidden>No purchases yet.</p>
-      <div class="tablewrap" role="region" aria-labelledby="purchases-h" tabindex="0">
-        <table class="ledger">
-          <thead><tr><th scope="col">Date</th><th scope="col">Email</th><th scope="col">Status</th><th scope="col" class="num">Amount</th><th scope="col">Account</th></tr></thead>
-          <tbody id="purchaseRows"></tbody>
-        </table>
-      </div>
+      <ul class="admingrid" id="userCards" aria-labelledby="users-h"></ul>
+      <header class="tablehead"><h2 id="purchases-h">Purchases</h2><span class="sub" id="purchaseCount"></span></header>
+      <ul class="admingrid" id="purchaseCards" aria-labelledby="purchases-h"></ul>
       <div class="cta-row">
         <a class="btn ghost" href="account.html">Your account</a>
         <button class="btn ghost" id="signOutBtn" type="button">Sign out</button>

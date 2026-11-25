@@ -78,8 +78,8 @@
     api("/api/me").then(function (me) { if (me.user) window.location.replace("account.html"); }).catch(function () {});
   }
 
-  function signOut(everywhere) {
-    return api(everywhere ? "/api/auth/revoke-sessions" : "/api/auth/sign-out", {})
+  function signOut() {
+    return api("/api/auth/sign-out", {})
       .catch(function () { /* already signed out */ })
       .then(function () { window.location.href = "signin.html"; });
   }
@@ -251,17 +251,14 @@
         .then(function () { busy(pwForm, false); });
     });
 
-    document.getElementById("signOutBtn").addEventListener("click", function () { signOut(false); });
-    document.getElementById("signOutAllBtn").addEventListener("click", function () {
-      if (window.confirm("Sign out on every device, including this one?")) signOut(true);
-    });
+    document.getElementById("signOutBtn").addEventListener("click", function () { signOut(); });
   }
 
   // Admin: accounts and purchases. The server refuses every admin call from anyone who isn't an admin.
   function adminPage() {
     var who = null;
-    document.getElementById("signOutBtn").addEventListener("click", function () { signOut(false); });
-    document.getElementById("deniedSignOut").addEventListener("click", function () { signOut(false); });
+    document.getElementById("signOutBtn").addEventListener("click", function () { signOut(); });
+    document.getElementById("deniedSignOut").addEventListener("click", function () { signOut(); });
     load();
 
     function load() {
@@ -284,27 +281,41 @@
       });
     }
 
+    function stat(list, label, value) {
+      var item = el("div");
+      item.appendChild(el("dt", null, label));
+      item.appendChild(el("dd", null, value));
+      list.appendChild(item);
+    }
+
+    function chip(kind, text) { return el("span", { class: "chip " + kind }, text); }
+
+    function count(n, one, many) { return n === 1 ? "1 " + one : n + " " + many; }
+
     function drawUsers(users) {
-      var body = document.getElementById("userRows");
-      body.textContent = "";
-      document.getElementById("userCount").textContent = users.length === 1 ? "1 person" : users.length + " people";
+      var grid = document.getElementById("userCards");
+      grid.textContent = "";
+      document.getElementById("userCount").textContent = count(users.length, "person", "people");
       users.forEach(function (u) {
         var label = u.username || u.email;
-        var tr = el("tr");
-        var cell = el("td");
-        cell.appendChild(el("span", { class: "who" }, label));
-        var extra = [u.username ? u.email : "", u.name].filter(Boolean).join(", ");
-        if (extra) cell.appendChild(el("span", { class: "sub" }, extra));
-        if (u.admin) cell.appendChild(el("span", { class: "chip info" }, "Admin"));
-        tr.appendChild(cell);
-        var plan = el("td");
-        plan.appendChild(el("span", { class: "chip " + (u.plan === "paid" ? "active" : "done") }, u.plan === "paid" ? "Paid" : "Free"));
-        tr.appendChild(plan);
-        tr.appendChild(el("td", { class: "num" }, String(u.guilds)));
-        tr.appendChild(el("td", { class: "num" }, String(u.sessions)));
-        tr.appendChild(el("td", null, day(u.created)));
-        tr.appendChild(el("td", null, day(u.lastSignIn) || "Never"));
-        var acts = el("td", { class: "acts" });
+        var card = el("li", { class: "admincard" });
+        var head = el("div", { class: "cardhead" });
+        head.appendChild(el("h3", null, label));
+        var extra = [u.username ? u.email : "", u.name].filter(Boolean).join(" · ");
+        head.appendChild(el("p", { class: "sub" }, extra));
+        card.appendChild(head);
+        var chips = el("p", { class: "chips" });
+        chips.appendChild(chip(u.plan === "paid" ? "active" : "done", u.plan === "paid" ? "Paid" : "Free"));
+        if (u.admin) chips.appendChild(chip("info", "Admin"));
+        card.appendChild(chips);
+        var stats = el("dl", { class: "stats" });
+        stat(stats, "Guilds", String(u.guilds));
+        stat(stats, "Sessions", String(u.sessions));
+        stat(stats, "Created", day(u.created));
+        stat(stats, "Last sign-in", day(u.lastSignIn) || "Never");
+        card.appendChild(stats);
+
+        var acts = el("div", { class: "cardacts" });
         var paidBtn = el("button", { type: "button", class: "btn ghost small" }, u.plan === "paid" ? "Remove paid" : "Give paid");
         paidBtn.addEventListener("click", function () {
           var giving = u.plan !== "paid";
@@ -314,7 +325,7 @@
             .then(load)
             .catch(function () { paidBtn.disabled = false; say("adminMsg", "The plan couldn’t be changed for " + label + ".", true); });
         });
-        var outBtn = el("button", { type: "button", class: "btn ghost small" }, "Sign out everywhere");
+        var outBtn = el("button", { type: "button", class: "btn ghost small", "aria-label": "Sign out " + label + " on every device" }, "Sign out");
         outBtn.disabled = u.sessions === 0;
         outBtn.addEventListener("click", function () {
           if (!window.confirm("Sign " + label + " out on every device?")) return;
@@ -325,28 +336,33 @@
         });
         acts.appendChild(paidBtn);
         acts.appendChild(outBtn);
-        tr.appendChild(acts);
-        body.appendChild(tr);
+        card.appendChild(acts);
+        grid.appendChild(card);
       });
     }
 
     function drawPurchases(rows, users) {
       var byId = {};
       users.forEach(function (u) { byId[u.id] = u; });
-      var body = document.getElementById("purchaseRows");
-      body.textContent = "";
-      show("noPurchases", rows.length === 0);
+      var grid = document.getElementById("purchaseCards");
+      grid.textContent = "";
+      document.getElementById("purchaseCount").textContent = rows.length ? count(rows.length, "purchase", "purchases") : "None yet";
       rows.forEach(function (p) {
-        var tr = el("tr");
-        tr.appendChild(el("td", null, day(p.created_at)));
-        tr.appendChild(el("td", null, p.email || ""));
-        var st = el("td");
-        st.appendChild(el("span", { class: "chip " + (p.status === "paid" ? "active" : "pending") }, p.status === "paid" ? "Paid" : "Refunded"));
-        tr.appendChild(st);
-        tr.appendChild(el("td", { class: "num" }, money(p.amount, p.currency)));
         var owner = p.user_id && byId[p.user_id];
-        tr.appendChild(el("td", null, owner ? (owner.username || owner.email) : "Waiting for sign-up"));
-        body.appendChild(tr);
+        var card = el("li", { class: "admincard" });
+        var head = el("div", { class: "cardhead" });
+        head.appendChild(el("h3", null, money(p.amount, p.currency)));
+        head.appendChild(el("p", { class: "sub" }, day(p.created_at)));
+        card.appendChild(head);
+        var chips = el("p", { class: "chips" });
+        chips.appendChild(chip(p.status === "paid" ? "active" : "pending", p.status === "paid" ? "Paid" : "Refunded"));
+        if (!owner) chips.appendChild(chip("info", "Waiting for sign-up"));
+        card.appendChild(chips);
+        var stats = el("dl", { class: "stats one" });
+        stat(stats, "Email", p.email || "");
+        if (owner) stat(stats, "Account", owner.username || owner.email);
+        card.appendChild(stats);
+        grid.appendChild(card);
       });
     }
   }

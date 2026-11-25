@@ -100,6 +100,7 @@ async function sendEmail(env, to, subject, body) {
     headers: { "api-key": env.BREVO_API_KEY, "content-type": "application/json", accept: "application/json" },
     body: JSON.stringify({
       sender: { name: "Sidequest", email: env.EMAIL_FROM },
+      replyTo: env.EMAIL_REPLY_TO ? { email: env.EMAIL_REPLY_TO } : undefined,
       to: [{ email: to }],
       subject: subject,
       htmlContent: body.html,
