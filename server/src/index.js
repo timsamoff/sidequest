@@ -1,10 +1,11 @@
 // Staging Worker for the sync branch: serves the app from the branch the same way production does,
-// plus the sync API under /api/. Only the health check exists so far.
+// plus the sync, account, and admin API under /api/.
 import { Guild } from "./guild.js";
 import { createAuth } from "./auth.js";
 import { guildApi, syncSocket } from "./guild-api.js";
 import { planFor } from "./guilds.js";
 import { polarWebhook, claimPurchases } from "./payments.js";
+import { accountInfo, listUsers, listPurchases, setPaid } from "./admin.js";
 
 export { Guild };
 
@@ -19,7 +20,7 @@ function json(body, status) {
 
 async function sessionUser(request, env) {
   const session = await createAuth(env).api.getSession({ headers: request.headers });
-  return session ? { id: session.user.id, email: session.user.email, name: session.user.name } : null;
+  return session ? { id: session.user.id, email: session.user.email, name: session.user.name, admin: session.user.role === "admin" } : null;
 }
 
 async function api(request, env, url) {
@@ -29,6 +30,19 @@ async function api(request, env, url) {
     // Picks up a purchase made after sign-up with the same email.
     if (user) await claimPurchases(env.DB, user, Date.now());
     return json(user ? { user: user, plan: await planFor(env.DB, user.id, Date.now()) } : { user: null });
+  }
+  if (url.pathname === "/api/account") {
+    const user = await sessionUser(request, env);
+    if (!user) return json({ user: null });
+    await claimPurchases(env.DB, user, Date.now());
+    const info = await accountInfo(env.DB, user, Date.now());
+    return json(Object.assign({ user: user, checkout: env.POLAR_CHECKOUT_URL || null }, info));
+  }
+  if (url.pathname.startsWith("/api/admin/")) {
+    const user = await sessionUser(request, env);
+    if (!user) return json({ error: "signed_out" }, 401);
+    if (!user.admin) return json({ error: "forbidden" }, 403);
+    return adminApi(request, env, url);
   }
   if (url.pathname === "/api/polar/webhook") {
     return request.method === "POST" ? polarWebhook(request, env) : json({ error: "method_not_allowed" }, 405);
@@ -47,6 +61,20 @@ async function api(request, env, url) {
     const stub = env.GUILD.get(env.GUILD.idFromName("health-check"));
     const guild = await (await stub.fetch("https://guild/ping")).json();
     return json({ ok: true, environment: env.ENVIRONMENT, api: API_VERSION, d1Schema: row ? row.value : null, durableObject: guild });
+  }
+  return json({ error: "Not found" }, 404);
+}
+
+async function adminApi(request, env, url) {
+  if (request.method === "GET" && url.pathname === "/api/admin/users") return json({ users: await listUsers(env.DB, Date.now()) });
+  if (request.method === "GET" && url.pathname === "/api/admin/purchases") return json({ purchases: await listPurchases(env.DB) });
+  const paid = url.pathname.match(/^\/api\/admin\/users\/([^/]+)\/paid$/);
+  if (paid && request.method === "POST") {
+    if (request.headers.get("origin") !== env.BASE_URL) return json({ error: "bad_origin" }, 403);
+    let body;
+    try { body = await request.json(); } catch (e) { return json({ error: "bad_json" }, 400); }
+    const ok = await setPaid(env.DB, decodeURIComponent(paid[1]), body.paid === true, Date.now());
+    return ok ? json({ ok: true }) : json({ error: "no_user" }, 404);
   }
   return json({ error: "Not found" }, 404);
 }

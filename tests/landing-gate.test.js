@@ -13,7 +13,7 @@ const pages = fs.readdirSync(root).filter((f) => f.endsWith(".html")).sort();
 // Only committed pages deploy, so a page still being drafted does not change the count.
 const tracked = require("child_process").execFileSync("git", ["ls-files", "*.html"], { cwd: root, encoding: "utf8" }).split("\n").filter((f) => f && !f.includes("/"));
 
-ok(tracked.length === 7, "found the seven committed landing pages, six in the menu and patch-notes.html (" + tracked.length + ")");
+ok(tracked.length === 11, "found the eleven committed landing pages: six in the menu, plus patch notes, pricing, sign-in, account, and admin (" + tracked.length + ")");
 ok(!/aria-current="page"/.test(fs.readFileSync(path.join(root, "patch-notes.html"), "utf8")), "patch-notes.html is not in the menu, so it marks no current page");
 ok(pre.satchelFiles([".html"]).length === pages.length, "satchelFiles() lists every landing page");
 ok(pre.COMMENT_SCAN_FILES.includes("satchel.css") && pre.COMMENT_SCAN_FILES.includes("index.html") && pre.COMMENT_SCAN_FILES.includes("welcome-splash.js"), "the comment check scans satchel css, html, and js");

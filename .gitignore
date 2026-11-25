@@ -12,3 +12,5 @@ x/
 server/site/
 server/.wrangler/
 server/node_modules/
+
+_deploy/

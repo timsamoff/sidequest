@@ -1,0 +1,104 @@
+// Run with: node --test server/test/*.test.mjs (from the repo root). Uses node's SQLite behind a minimal D1 look-alike.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync, readdirSync } from "node:fs";
+import * as A from "../src/admin.js";
+import { planFor } from "../src/guilds.js";
+
+const NOW = 1800000000000;
+
+function makeDb() {
+  const raw = new DatabaseSync(":memory:");
+  raw.exec("PRAGMA foreign_keys = ON");
+  const dir = new URL("../migrations/", import.meta.url);
+  for (const f of readdirSync(dir).sort()) raw.exec(readFileSync(new URL(f, dir), "utf8"));
+  const stmt = (sql, args) => ({
+    bind: (...a) => stmt(sql, a),
+    run: async () => { const r = raw.prepare(sql).run(...args); return { meta: { changes: Number(r.changes) } }; },
+    first: async () => raw.prepare(sql).get(...args) || null,
+    all: async () => ({ results: raw.prepare(sql).all(...args) })
+  });
+  return { raw, prepare: (sql) => stmt(sql, []) };
+}
+
+function addUser(db, id, email, role) {
+  db.raw.prepare('INSERT INTO "user" (id, name, email, emailVerified, createdAt, updatedAt, role) VALUES (?, ?, ?, 1, ?, ?, ?)')
+    .run(id, "", email, "2026-11-2" + id.length + "T00:00:00.000Z", "2026-11-25T00:00:00.000Z", role || null);
+  return { id, email };
+}
+
+function addPurchase(db, orderId, email, userId) {
+  db.raw.prepare("INSERT INTO purchase (order_id, source, email, product_id, status, amount, currency, user_id, created_at, updated_at) "
+    + "VALUES (?, 'polar', ?, 'p', 'paid', 500, 'usd', ?, ?, ?)").run(orderId, email, userId, NOW, NOW);
+  if (userId) {
+    db.raw.prepare("INSERT INTO entitlement (id, user_id, plan, status, source, source_ref, period_end, created_at, updated_at) "
+      + "VALUES (?, ?, 'paid', 'active', 'polar', ?, NULL, ?, ?)").run("polar-" + orderId, userId, orderId, NOW, NOW);
+  }
+}
+
+test("migration 0005 adds the admin columns and sets schema 5", () => {
+  const db = makeDb();
+  const cols = db.raw.prepare('PRAGMA table_info("user")').all().map((c) => c.name);
+  for (const c of ["role", "banned", "banReason", "banExpires"]) assert.ok(cols.includes(c), c);
+  assert.ok(db.raw.prepare('PRAGMA table_info("session")').all().some((c) => c.name === "impersonatedBy"));
+  assert.equal(db.raw.prepare("SELECT value FROM meta WHERE key = 'schema'").get().value, "5");
+});
+
+test("accountInfo reports plan, purchases, guilds, and Google sign-in", async () => {
+  const db = makeDb();
+  const ann = addUser(db, "ann", "ann@example.com");
+  addPurchase(db, "o1", ann.email, ann.id);
+  db.raw.prepare('INSERT INTO "account" (id, "accountId", "providerId", "userId", "createdAt", "updatedAt") VALUES (?, ?, ?, ?, 0, 0)')
+    .run("a1", "g1", "google", ann.id);
+  const info = await A.accountInfo(db, ann, NOW);
+  assert.equal(info.plan, "paid");
+  assert.equal(info.purchases.length, 1);
+  assert.equal(info.purchases[0].order_id, "o1");
+  assert.equal(info.guilds, 0);
+  assert.equal(info.google, true);
+});
+
+test("listUsers shows each person's plan and admin flag, newest first", async () => {
+  const db = makeDb();
+  addUser(db, "bo", "bo@example.com", "admin");
+  const ann = addUser(db, "ann", "ann@example.com");
+  addPurchase(db, "o1", ann.email, ann.id);
+  const users = await A.listUsers(db, NOW);
+  assert.deepEqual(users.map((u) => u.id), ["ann", "bo"]);
+  assert.equal(users[0].plan, "paid");
+  assert.equal(users[1].plan, "free");
+  assert.equal(users[1].admin, true);
+});
+
+test("listPurchases includes waiting purchases with no account", async () => {
+  const db = makeDb();
+  addPurchase(db, "o2", "new@example.com", null);
+  const list = await A.listPurchases(db);
+  assert.equal(list.length, 1);
+  assert.equal(list[0].user_id, null);
+});
+
+test("setPaid gives paid, removes it, and gives it again", async () => {
+  const db = makeDb();
+  const ann = addUser(db, "ann", "ann@example.com");
+  assert.equal(await A.setPaid(db, ann.id, true, NOW), true);
+  assert.equal(await planFor(db, ann.id, NOW), "paid");
+  await A.setPaid(db, ann.id, false, NOW);
+  assert.equal(await planFor(db, ann.id, NOW), "free");
+  await A.setPaid(db, ann.id, true, NOW);
+  assert.equal(await planFor(db, ann.id, NOW), "paid");
+  assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM entitlement").get().n, 1);
+});
+
+test("removing paid also cancels a purchase's entitlement", async () => {
+  const db = makeDb();
+  const ann = addUser(db, "ann", "ann@example.com");
+  addPurchase(db, "o1", ann.email, ann.id);
+  await A.setPaid(db, ann.id, false, NOW);
+  assert.equal(await planFor(db, ann.id, NOW), "free");
+});
+
+test("setPaid refuses an unknown user", async () => {
+  assert.equal(await A.setPaid(makeDb(), "nobody", true, NOW), false);
+});

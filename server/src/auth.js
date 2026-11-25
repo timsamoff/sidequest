@@ -1,5 +1,5 @@
 import { betterAuth } from "better-auth";
-import { magicLink } from "better-auth/plugins";
+import { magicLink, admin } from "better-auth/plugins";
 import { ensurePersonalGuild } from "./guilds.js";
 import { claimPurchases } from "./payments.js";
 
@@ -24,6 +24,7 @@ export function createAuth(env) {
       google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET }
     },
     plugins: [
+      admin({ defaultRole: "user" }),
       magicLink({
         expiresIn: 600,
         sendMagicLink: async ({ email, url }) => {
