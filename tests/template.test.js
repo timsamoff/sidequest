@@ -3267,7 +3267,7 @@ async function exportClick(k, projectName) {
 
 
   ok(a.locked && a.k.d.body.style.position === "", "the page is frozen while a dialog is open and freed when it closes");
-  ok(a.hit[a.hit.length - 1] === 420, "a task added from its quest page scrolls to 20px below the header (" + a.hit.join() + ")");
+  ok(a.hit[a.hit.length - 1] === 430, "a task added from its quest page scrolls to 10px below its sticky section heading (" + a.hit.join() + ")");
   const k = kit(await mk(saved));
   k.tab("projects"); k.click(k.btn(k.$("view"), "Dialog Quest")); k.click(k.d.querySelector("#ptask-tQ button.item"));
   ok(k.d.querySelector("#ptask-tQ button.item").getAttribute("aria-expanded") === "true", "a task opens on its quest page");
