@@ -1,6 +1,8 @@
 // Polar purchases: webhook signature check, recording orders, claiming them by email, and
 // refunds. Every database function takes a D1 database first, so the node tests can run the same code.
 
+import { sendEmail, refundMail, formatAmount } from "./email.js";
+
 const TOLERANCE_MS = 5 * 60 * 1000;
 const enc = new TextEncoder();
 
@@ -93,7 +95,20 @@ export async function polarWebhook(request, env) {
   }
   let event;
   try { event = JSON.parse(new TextDecoder().decode(body)); } catch (e) { return new Response("", { status: 400 }); }
+  const orderId = event && event.data && event.data.id;
+  const before = orderId ? await env.DB.prepare("SELECT status FROM purchase WHERE order_id = ?").bind(orderId).first() : null;
   const result = await applyPolarEvent(env.DB, event, env.POLAR_PRODUCT_ID, Date.now());
-  console.log("polar webhook", event.type, event.data && event.data.id, result);
+  console.log("polar webhook", event.type, orderId, result);
+  // Polar's sandbox sent no refund email, so the first full refund of an order sends one; repeats don't.
+  if (result === "refunded" && !(before && before.status === "refunded")) {
+    const row = await env.DB.prepare("SELECT email, amount, currency FROM purchase WHERE order_id = ?").bind(orderId).first();
+    if (row && row.email) {
+      try {
+        await sendEmail(env, row.email, "Your Sidequest refund", refundMail(formatAmount(row.amount, row.currency)));
+      } catch (e) {
+        console.log("refund email failed", orderId, e.message);
+      }
+    }
+  }
   return new Response("", { status: 202 });
 }

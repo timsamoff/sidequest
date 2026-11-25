@@ -473,9 +473,22 @@ main { overflow-x: clip; }
 .admincard .sub { margin: var(--space-2) 0 0; min-height: 1.5em; overflow-wrap: anywhere; }
 .admincard .chips { display: flex; flex-wrap: wrap; gap: var(--space-6); margin: 0; }
 .admincard .chip { margin: 0; }
-.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-10) var(--space-16); margin: 0; }
-.stats.one { grid-template-columns: minmax(0, 1fr); }
+.stats { display: grid; gap: var(--space-10); margin: 0; }
 .stats dt { color: var(--muted); font-size: var(--text-80); }
 .stats dd { margin: 0; overflow-wrap: anywhere; }
-.cardacts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8); margin-top: auto; padding-top: var(--space-4); }
-.cardacts .btn { width: 100%; padding-inline: var(--space-8); }
+.grid.stack.wide { max-width: none; }
+.fieldrow { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 0 var(--space-16); }
+.findfield { max-width: 24rem; margin: 0 0 var(--space-12); }
+.rowlist { list-style: none; margin: 0; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-card); }
+.userrow + .userrow { border-top: 1px solid var(--line); }
+.rowmain { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-12) var(--space-16); padding: var(--space-12) var(--space-16); }
+.rowname { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6) var(--space-8); margin: 0; overflow-wrap: anywhere; }
+.rowname .chip { margin: 0; }
+.rowinfo .sub { margin: var(--space-2) 0 0; overflow-wrap: anywhere; }
+.rowmeta { margin: var(--space-4) 0 0; color: var(--muted); font-size: var(--text-80); }
+.rowpanel { padding: 0 var(--space-16) var(--space-16); }
+.rowpanel .fieldrow .field { margin-top: 0; }
+.check { display: inline-flex; align-items: center; gap: var(--space-8); margin-top: var(--space-12); min-height: var(--target); cursor: pointer; }
+.check input { width: 1.15rem; height: 1.15rem; accent-color: var(--planned); }
+.rowacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: var(--space-8); margin-top: var(--space-12); }
+.rowacts .btn { width: 100%; }

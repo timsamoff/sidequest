@@ -106,10 +106,11 @@ gtag('js', new Date());
   <div class="wrap">
     <div id="acctLoading"><p class="formmsg" id="acctLoadingMsg" role="status" aria-live="polite">Loading…</p></div>
     <div id="acctBody" hidden>
-      <div class="grid two">
+      <div class="grid stack wide">
         <article class="posting way acct">
           <h2>Profile</h2>
           <form id="profileForm" novalidate>
+          <div class="fieldrow">
           <div class="field" id="usernameField">
             <label for="username">Username</label>
             <input type="text" id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" aria-describedby="usernameHint">
@@ -125,12 +126,15 @@ gtag('js', new Date());
             <input type="email" id="email" name="email" autocomplete="email" aria-describedby="emailHint">
             <span class="hint" id="emailHint">Used for password resets and purchases.</span>
           </div>
+          </div>
           <div class="cta-row tight">
             <button class="btn door" type="submit">Save</button>
           </div>
           <p class="formmsg" id="profileMsg" role="status" aria-live="polite"></p>
           </form>
         </article>
+      </div>
+      <div class="grid two">
         <article class="posting way acct">
           <h2>Password</h2>
           <form id="pwForm" novalidate>

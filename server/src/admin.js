@@ -19,7 +19,7 @@ export async function accountInfo(db, user, now) {
 
 export async function listUsers(db, now) {
   const rows = await db.prepare(
-    'SELECT u.id, u.email, u.name, u.username, u.role, u."createdAt" AS created, '
+    'SELECT u.id, u.email, u.name, COALESCE(u."displayUsername", u.username) AS username, u.role, u."createdAt" AS created, '
     + '(SELECT MAX(s."createdAt") FROM "session" s WHERE s."userId" = u.id) AS last_sign_in, '
     + '(SELECT COUNT(*) FROM "session" s WHERE s."userId" = u.id) AS sessions, '
     + "(SELECT COUNT(*) FROM guild_member g WHERE g.user_id = u.id) AS guilds, "
@@ -58,4 +58,31 @@ export async function setPaid(db, userId, paid, now) {
     ).bind(now, userId).run();
   }
   return true;
+}
+
+const USERNAME_RE = /^[a-zA-Z0-9_.]{3,32}$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+// An admin's edit of another account. Returns { ok } or { error, field } for the page to show. An
+// admin can't remove their own admin role, so the last admin can't lock everyone out.
+export async function updateUserInfo(db, actorId, userId, input, now) {
+  const user = await db.prepare('SELECT id, role FROM "user" WHERE id = ?').bind(userId).first();
+  if (!user) return { error: "That account no longer exists." };
+  const username = String(input.username || "").trim();
+  const name = String(input.name || "").trim();
+  const email = String(input.email || "").trim().toLowerCase();
+  if (username && !USERNAME_RE.test(username)) return { error: "Usernames are 3-32 letters, numbers, periods, or underscores.", field: "username" };
+  if (name.length > 60) return { error: "Display names can have up to 60 characters.", field: "name" };
+  if (!EMAIL_RE.test(email)) return { error: "Enter a valid email address.", field: "email" };
+  if (userId === actorId && input.admin === false) return { error: "You can’t remove your own admin role.", field: "admin" };
+  const lower = username ? username.toLowerCase() : null;
+  if (lower) {
+    const taken = await db.prepare('SELECT 1 FROM "user" WHERE username = ? AND id != ?').bind(lower, userId).first();
+    if (taken) return { error: "Another account has that username.", field: "username" };
+  }
+  const used = await db.prepare('SELECT 1 FROM "user" WHERE lower(email) = ? AND id != ?').bind(email, userId).first();
+  if (used) return { error: "Another account uses that email.", field: "email" };
+  await db.prepare('UPDATE "user" SET username = ?, "displayUsername" = ?, name = ?, email = ?, role = ?, "updatedAt" = ? WHERE id = ?')
+    .bind(lower, username || null, name, email, input.admin ? "admin" : "user", new Date(now).toISOString(), userId).run();
+  return { ok: true };
 }

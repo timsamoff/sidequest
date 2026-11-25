@@ -281,65 +281,140 @@
       });
     }
 
-    function stat(list, label, value) {
-      var item = el("div");
-      item.appendChild(el("dt", null, label));
-      item.appendChild(el("dd", null, value));
-      list.appendChild(item);
-    }
-
-    function chip(kind, text) { return el("span", { class: "chip " + kind }, text); }
+    // After a change reloads the list, the edited row opens again with its result message.
+    var reopen = null;
+    function again(id, msg) { return function () { reopen = { id: id, msg: msg }; return load(); }; }
 
     function count(n, one, many) { return n === 1 ? "1 " + one : n + " " + many; }
 
+    function chip(kind, text) { return el("span", { class: "chip " + kind }, text); }
+
+    function inputField(id, label, type, value, attrs) {
+      var wrap = el("div", { class: "field" });
+      wrap.appendChild(el("label", { for: id }, label));
+      var input = el("input", Object.assign({ type: type, id: id, autocomplete: "off", spellcheck: "false" }, attrs || {}));
+      input.value = value || "";
+      wrap.appendChild(input);
+      return wrap;
+    }
+
+    // One row per account. Manage opens a panel to edit the account and act on it.
     function drawUsers(users) {
-      var grid = document.getElementById("userCards");
-      grid.textContent = "";
+      var list = document.getElementById("userRows");
+      list.textContent = "";
       document.getElementById("userCount").textContent = count(users.length, "person", "people");
       users.forEach(function (u) {
         var label = u.username || u.email;
-        var card = el("li", { class: "admincard" });
-        var head = el("div", { class: "cardhead" });
-        head.appendChild(el("h3", null, label));
+        var row = el("li", { class: "userrow", "data-find": [u.username, u.email, u.name].join(" ").toLowerCase() });
+        var main = el("div", { class: "rowmain" });
+        var info = el("div", { class: "rowinfo" });
+        var line = el("p", { class: "rowname" });
+        line.appendChild(el("strong", null, label));
+        line.appendChild(chip(u.plan === "paid" ? "active" : "done", u.plan === "paid" ? "Paid" : "Free"));
+        if (u.admin) line.appendChild(chip("info", "Admin"));
+        info.appendChild(line);
         var extra = [u.username ? u.email : "", u.name].filter(Boolean).join(" · ");
-        head.appendChild(el("p", { class: "sub" }, extra));
-        card.appendChild(head);
-        var chips = el("p", { class: "chips" });
-        chips.appendChild(chip(u.plan === "paid" ? "active" : "done", u.plan === "paid" ? "Paid" : "Free"));
-        if (u.admin) chips.appendChild(chip("info", "Admin"));
-        card.appendChild(chips);
-        var stats = el("dl", { class: "stats" });
-        stat(stats, "Guilds", String(u.guilds));
-        stat(stats, "Sessions", String(u.sessions));
-        stat(stats, "Created", day(u.created));
-        stat(stats, "Last sign-in", day(u.lastSignIn) || "Never");
-        card.appendChild(stats);
+        if (extra) info.appendChild(el("p", { class: "sub" }, extra));
+        info.appendChild(el("p", { class: "rowmeta" }, [count(u.guilds, "guild", "guilds"), count(u.sessions, "session", "sessions"),
+          "Joined " + day(u.created), "Last sign-in " + (day(u.lastSignIn) || "never")].join(" · ")));
+        main.appendChild(info);
+        var panelId = "panel-" + u.id;
+        var manage = el("button", { type: "button", class: "btn ghost small", "aria-expanded": "false", "aria-controls": panelId }, "Manage");
+        main.appendChild(manage);
+        row.appendChild(main);
 
-        var acts = el("div", { class: "cardacts" });
-        var paidBtn = el("button", { type: "button", class: "btn ghost small" }, u.plan === "paid" ? "Remove paid" : "Give paid");
-        paidBtn.addEventListener("click", function () {
+        var panel = el("div", { class: "rowpanel", id: panelId });
+        panel.hidden = true;
+        var form = el("form", { novalidate: "" });
+        var fields = el("div", { class: "fieldrow" });
+        fields.appendChild(inputField("u-" + u.id, "Username", "text", u.username, { maxlength: "32" }));
+        fields.appendChild(inputField("n-" + u.id, "Display name", "text", u.name, { maxlength: "60" }));
+        fields.appendChild(inputField("e-" + u.id, "Email", "email", u.email));
+        form.appendChild(fields);
+        var check = el("label", { class: "check" });
+        var adminBox = el("input", { type: "checkbox", id: "a-" + u.id });
+        adminBox.checked = u.admin;
+        check.appendChild(adminBox);
+        check.appendChild(document.createTextNode(" Admin"));
+        form.appendChild(check);
+        var acts = el("div", { class: "rowacts" });
+        var save = el("button", { type: "submit", class: "btn door small" }, "Save changes");
+        var reset = el("button", { type: "button", class: "btn ghost small" }, "Send password reset");
+        var paid = el("button", { type: "button", class: "btn ghost small" }, u.plan === "paid" ? "Remove paid" : "Give paid");
+        var out = el("button", { type: "button", class: "btn ghost small" }, "Sign out");
+        out.disabled = u.sessions === 0;
+        [save, reset, paid, out].forEach(function (b) { acts.appendChild(b); });
+        form.appendChild(acts);
+        var msgId = "m-" + u.id;
+        form.appendChild(el("p", { class: "formmsg", id: msgId, role: "status", "aria-live": "polite" }));
+        panel.appendChild(form);
+        row.appendChild(panel);
+        list.appendChild(row);
+
+        if (reopen && reopen.id === u.id) {
+          panel.hidden = false;
+          manage.setAttribute("aria-expanded", "true");
+          manage.textContent = "Close";
+          say(msgId, reopen.msg);
+        }
+        manage.addEventListener("click", function () {
+          var open = panel.hidden;
+          panel.hidden = !open;
+          manage.setAttribute("aria-expanded", String(open));
+          manage.textContent = open ? "Close" : "Manage";
+        });
+        form.addEventListener("submit", function (e) {
+          e.preventDefault();
+          save.disabled = true;
+          say(msgId, "Saving…");
+          api("/api/admin/users/" + encodeURIComponent(u.id), {
+            username: form.querySelector("#u-" + CSS.escape(u.id)).value,
+            name: form.querySelector("#n-" + CSS.escape(u.id)).value,
+            email: form.querySelector("#e-" + CSS.escape(u.id)).value,
+            admin: adminBox.checked
+          }).then(again(u.id, "Saved.")).catch(function (err) {
+            save.disabled = false;
+            say(msgId, err.message && err.message !== "Request failed" ? err.message : "The changes couldn’t be saved.", true);
+          });
+        });
+        reset.addEventListener("click", function () {
+          reset.disabled = true;
+          api("/api/admin/users/" + encodeURIComponent(u.id) + "/reset", {})
+            .then(function (r) { say(msgId, "A password reset link is on its way to " + r.email + "."); })
+            .catch(function () { say(msgId, "The reset email couldn’t be sent.", true); })
+            .then(function () { reset.disabled = false; });
+        });
+        paid.addEventListener("click", function () {
           var giving = u.plan !== "paid";
           if (!giving && !window.confirm("Remove the paid plan from " + label + "? This also cancels any purchase’s access.")) return;
-          paidBtn.disabled = true;
+          paid.disabled = true;
           api("/api/admin/users/" + encodeURIComponent(u.id) + "/paid", { paid: giving })
-            .then(load)
-            .catch(function () { paidBtn.disabled = false; say("adminMsg", "The plan couldn’t be changed for " + label + ".", true); });
+            .then(again(u.id, giving ? "Paid plan given." : "Paid plan removed."))
+            .catch(function () { paid.disabled = false; say(msgId, "The plan couldn’t be changed.", true); });
         });
-        var outBtn = el("button", { type: "button", class: "btn ghost small", "aria-label": "Sign out " + label + " on every device" }, "Sign out");
-        outBtn.disabled = u.sessions === 0;
-        outBtn.addEventListener("click", function () {
+        out.addEventListener("click", function () {
           if (!window.confirm("Sign " + label + " out on every device?")) return;
-          outBtn.disabled = true;
+          out.disabled = true;
           api("/api/auth/admin/revoke-user-sessions", { userId: u.id })
-            .then(load)
-            .catch(function () { outBtn.disabled = false; say("adminMsg", label + " couldn’t be signed out.", true); });
+            .then(again(u.id, label + " was signed out everywhere."))
+            .catch(function () { out.disabled = false; say(msgId, label + " couldn’t be signed out.", true); });
         });
-        acts.appendChild(paidBtn);
-        acts.appendChild(outBtn);
-        card.appendChild(acts);
-        grid.appendChild(card);
       });
+      reopen = null;
+      filter();
     }
+
+    function filter() {
+      var q = document.getElementById("findUser").value.trim().toLowerCase();
+      var shown = 0;
+      document.querySelectorAll("#userRows .userrow").forEach(function (row) {
+        var hit = !q || row.getAttribute("data-find").indexOf(q) >= 0;
+        row.hidden = !hit;
+        if (hit) shown++;
+      });
+      show("noMatch", shown === 0 && q !== "");
+    }
+    document.getElementById("findUser").addEventListener("input", filter);
 
     function drawPurchases(rows, users) {
       var byId = {};
@@ -359,8 +434,16 @@
         if (!owner) chips.appendChild(chip("info", "Waiting for sign-up"));
         card.appendChild(chips);
         var stats = el("dl", { class: "stats one" });
-        stat(stats, "Email", p.email || "");
-        if (owner) stat(stats, "Account", owner.username || owner.email);
+        var item = el("div");
+        item.appendChild(el("dt", null, "Email"));
+        item.appendChild(el("dd", null, p.email || ""));
+        stats.appendChild(item);
+        if (owner) {
+          var acct = el("div");
+          acct.appendChild(el("dt", null, "Account"));
+          acct.appendChild(el("dd", null, owner.username || owner.email));
+          stats.appendChild(acct);
+        }
         card.appendChild(stats);
         grid.appendChild(card);
       });

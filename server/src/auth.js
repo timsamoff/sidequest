@@ -2,6 +2,7 @@ import { betterAuth } from "better-auth";
 import { admin, username } from "better-auth/plugins";
 import { ensurePersonalGuild } from "./guilds.js";
 import { claimPurchases } from "./payments.js";
+import { sendEmail, resetMail } from "./email.js";
 
 // PBKDF2 through Web Crypto, as in Ryewired: Better Auth's default scrypt costs too much CPU for the
 // Workers Free plan. Web Crypto caps PBKDF2 at 100,000 iterations.
@@ -79,33 +80,4 @@ export function createAuth(env) {
       username({ minUsernameLength: 3, maxUsernameLength: 32 })
     ]
   });
-}
-
-// Each email has a plain-text part; link-only emails landed in Gmail spam during testing.
-function mail(lines, url, label) {
-  const text = lines.join("\n\n") + "\n\n" + url + "\n\nIf you didn’t ask for this, you can ignore this email.\n\nSidequest, from offWare";
-  const html = lines.map((l) => "<p>" + l + "</p>").join("")
-    + '<p><a href="' + url + '">' + label + "</a></p>"
-    + "<p>If you didn’t ask for this, you can ignore this email.</p><p>Sidequest, from offWare</p>";
-  return { text, html };
-}
-
-function resetMail(url) {
-  return mail(["Someone asked to reset the password for your Sidequest account.", "The link works once and expires in one hour."], url, "Choose a new password");
-}
-
-async function sendEmail(env, to, subject, body) {
-  const res = await fetch("https://api.brevo.com/v3/smtp/email", {
-    method: "POST",
-    headers: { "api-key": env.BREVO_API_KEY, "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({
-      sender: { name: "Sidequest", email: env.EMAIL_FROM },
-      replyTo: env.EMAIL_REPLY_TO ? { email: env.EMAIL_REPLY_TO } : undefined,
-      to: [{ email: to }],
-      subject: subject,
-      htmlContent: body.html,
-      textContent: body.text
-    })
-  });
-  if (!res.ok) throw new Error("Brevo send failed: " + res.status + " " + (await res.text()));
 }

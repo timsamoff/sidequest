@@ -118,3 +118,25 @@ test("password hashes verify the right password and reject the wrong one", async
   assert.equal(await verifyPassword({ hash, password: "wrong horse battery" }), false);
   assert.equal(await verifyPassword({ hash: "garbage", password: "x" }), false);
 });
+
+test("an admin edits another account's username, name, email, and role", async () => {
+  const db = makeDb();
+  addUser(db, "boss", "boss@example.com", "admin");
+  addUser(db, "ann", "ann@example.com");
+  const out = await A.updateUserInfo(db, "boss", "ann", { username: "Ann.Q", name: "Ann", email: "Ann2@Example.com", admin: true }, NOW);
+  assert.deepEqual(out, { ok: true });
+  const row = db.raw.prepare('SELECT username, "displayUsername" AS du, name, email, role FROM "user" WHERE id = ?').get("ann");
+  assert.deepEqual({ ...row }, { username: "ann.q", du: "Ann.Q", name: "Ann", email: "ann2@example.com", role: "admin" });
+});
+
+test("an admin edit refuses taken usernames and emails, and self-demotion", async () => {
+  const db = makeDb();
+  addUser(db, "boss", "boss@example.com", "admin");
+  addUser(db, "ann", "ann@example.com");
+  db.raw.prepare('UPDATE "user" SET username = ? WHERE id = ?').run("boss", "boss");
+  assert.equal((await A.updateUserInfo(db, "boss", "ann", { username: "BOSS", email: "ann@example.com" }, NOW)).field, "username");
+  assert.equal((await A.updateUserInfo(db, "boss", "ann", { username: "ann", email: "Boss@example.com" }, NOW)).field, "email");
+  assert.equal((await A.updateUserInfo(db, "boss", "boss", { username: "boss", email: "boss@example.com", admin: false }, NOW)).field, "admin");
+  assert.equal((await A.updateUserInfo(db, "boss", "ann", { username: "a", email: "ann@example.com" }, NOW)).field, "username");
+  assert.equal((await A.updateUserInfo(db, "boss", "nobody", { email: "x@example.com" }, NOW)).error, "That account no longer exists.");
+});

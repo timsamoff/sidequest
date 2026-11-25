@@ -111,10 +111,15 @@ gtag('js', new Date());
     </div>
     <div id="adminBody" hidden>
       <p class="formmsg" id="adminMsg" role="status" aria-live="polite"></p>
-      <header class="tablehead"><h2 id="users-h">Accounts</h2><span class="sub" id="userCount"></span></header>
-      <ul class="admingrid" id="userCards" aria-labelledby="users-h"></ul>
       <header class="tablehead"><h2 id="purchases-h">Purchases</h2><span class="sub" id="purchaseCount"></span></header>
       <ul class="admingrid" id="purchaseCards" aria-labelledby="purchases-h"></ul>
+      <header class="tablehead"><h2 id="users-h">Accounts</h2><span class="sub" id="userCount"></span></header>
+      <div class="field findfield">
+        <label for="findUser">Find an account</label>
+        <input type="search" id="findUser" autocomplete="off" spellcheck="false" placeholder="Username, email, or name">
+      </div>
+      <ul class="rowlist" id="userRows" aria-labelledby="users-h"></ul>
+      <p class="sub" id="noMatch" hidden>No accounts match.</p>
       <div class="cta-row">
         <a class="btn ghost" href="account.html">Your account</a>
         <button class="btn ghost" id="signOutBtn" type="button">Sign out</button>
