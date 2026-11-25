@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { readFileSync, readdirSync } from "node:fs";
 import * as A from "../src/admin.js";
 import { planFor } from "../src/guilds.js";
+import { hashPassword, verifyPassword, dropPassword } from "../src/auth.js";
 
 const NOW = 1800000000000;
 
@@ -37,12 +38,14 @@ function addPurchase(db, orderId, email, userId) {
   }
 }
 
-test("migration 0005 adds the admin columns and sets schema 5", () => {
+test("migrations 0005 and 0006 add the admin, username, and rate-limit pieces", () => {
   const db = makeDb();
   const cols = db.raw.prepare('PRAGMA table_info("user")').all().map((c) => c.name);
   for (const c of ["role", "banned", "banReason", "banExpires"]) assert.ok(cols.includes(c), c);
   assert.ok(db.raw.prepare('PRAGMA table_info("session")').all().some((c) => c.name === "impersonatedBy"));
-  assert.equal(db.raw.prepare("SELECT value FROM meta WHERE key = 'schema'").get().value, "5");
+  assert.ok(cols.includes("username") && cols.includes("displayUsername"));
+  assert.ok(db.raw.prepare("SELECT name FROM sqlite_master WHERE name = 'rateLimit'").get());
+  assert.equal(db.raw.prepare("SELECT value FROM meta WHERE key = 'schema'").get().value, "6");
 });
 
 test("accountInfo reports plan, purchases, guilds, and Google sign-in", async () => {
@@ -101,4 +104,39 @@ test("removing paid also cancels a purchase's entitlement", async () => {
 
 test("setPaid refuses an unknown user", async () => {
   assert.equal(await A.setPaid(makeDb(), "nobody", true, NOW), false);
+});
+
+test("usernames are unique, but many accounts can have none", () => {
+  const db = makeDb();
+  addUser(db, "ann", "ann@example.com");
+  addUser(db, "bo", "bo@example.com");
+  db.raw.prepare('UPDATE "user" SET username = ? WHERE id = ?').run("quester", "ann");
+  assert.throws(() => db.raw.prepare('UPDATE "user" SET username = ? WHERE id = ?').run("quester", "bo"));
+});
+
+test("password hashes verify the right password and reject the wrong one", async () => {
+  const hash = await hashPassword("correct horse battery");
+  assert.notEqual(hash, await hashPassword("correct horse battery"));
+  assert.equal(await verifyPassword({ hash, password: "correct horse battery" }), true);
+  assert.equal(await verifyPassword({ hash, password: "wrong horse battery" }), false);
+  assert.equal(await verifyPassword({ hash: "garbage", password: "x" }), false);
+});
+
+test("dropPassword removes only the password sign-in", async () => {
+  const db = makeDb();
+  const ann = addUser(db, "ann", "ann@example.com");
+  const add = db.raw.prepare('INSERT INTO "account" (id, "accountId", "providerId", "userId", "createdAt", "updatedAt") VALUES (?, ?, ?, ?, 0, 0)');
+  add.run("a1", ann.id, "credential", ann.id);
+  add.run("a2", "g1", "google", ann.id);
+  await dropPassword(db, ann.id);
+  assert.deepEqual(db.raw.prepare('SELECT "providerId" AS p FROM "account"').all().map((r) => r.p), ["google"]);
+});
+
+test("accountInfo reports whether the account has a password", async () => {
+  const db = makeDb();
+  const ann = addUser(db, "ann", "ann@example.com");
+  assert.equal((await A.accountInfo(db, ann, NOW)).password, false);
+  db.raw.prepare('INSERT INTO "account" (id, "accountId", "providerId", "userId", "createdAt", "updatedAt") VALUES (?, ?, ?, ?, 0, 0)')
+    .run("a1", ann.id, "credential", ann.id);
+  assert.equal((await A.accountInfo(db, ann, NOW)).password, true);
 });

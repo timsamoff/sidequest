@@ -20,7 +20,9 @@ function json(body, status) {
 
 async function sessionUser(request, env) {
   const session = await createAuth(env).api.getSession({ headers: request.headers });
-  return session ? { id: session.user.id, email: session.user.email, name: session.user.name, admin: session.user.role === "admin" } : null;
+  if (!session) return null;
+  const u = session.user;
+  return { id: u.id, email: u.email, name: u.name, username: u.displayUsername || u.username || null, admin: u.role === "admin" };
 }
 
 async function api(request, env, url) {
@@ -37,6 +39,22 @@ async function api(request, env, url) {
     await claimPurchases(env.DB, user, Date.now());
     const info = await accountInfo(env.DB, user, Date.now());
     return json(Object.assign({ user: user, checkout: env.POLAR_CHECKOUT_URL || null }, info));
+  }
+  // Link and Google accounts add a first password here; changing one goes through Better Auth directly.
+  if (url.pathname === "/api/account/password" && request.method === "POST") {
+    if (request.headers.get("origin") !== env.BASE_URL) return json({ error: "bad_origin" }, 403);
+    const user = await sessionUser(request, env);
+    if (!user) return json({ error: "signed_out" }, 401);
+    let body;
+    try { body = await request.json(); } catch (e) { return json({ error: "bad_json" }, 400); }
+    const pw = typeof body.newPassword === "string" ? body.newPassword : "";
+    if (pw.length < 10 || pw.length > 128) return json({ error: "Passwords need 10 to 128 characters." }, 400);
+    try {
+      await createAuth(env).api.setPassword({ body: { newPassword: pw }, headers: request.headers });
+    } catch (e) {
+      return json({ error: e.message || "set_failed" }, 400);
+    }
+    return json({ ok: true });
   }
   if (url.pathname.startsWith("/api/admin/")) {
     const user = await sessionUser(request, env);

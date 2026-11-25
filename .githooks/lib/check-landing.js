@@ -5,7 +5,7 @@ const common = require("./sentinel-common");
 
 const RULE = "landing-parity";
 // Pages that share the header and footer but are not in the menu.
-const NAVLESS = ["patch-notes.html", "pricing.html", "signin.html", "account.html", "admin.html"];
+const NAVLESS = ["patch-notes.html", "pricing.html", "signin.html", "join.html", "forgot.html", "reset.html", "account.html", "admin.html"];
 
 function fail(file, message) {
   return common.violation(RULE, file, null, message);

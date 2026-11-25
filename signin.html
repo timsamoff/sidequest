@@ -10,14 +10,14 @@ gtag('js', new Date());
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sign in | Sidequest</title>
-<meta name="description" content="Sign in to your Sidequest account with an email link or Google.">
+<meta name="description" content="Sign in to your Sidequest account.">
 <link rel="canonical" href="https://offware.io/sidequest/signin.html">
 <meta name="robots" content="noindex, nofollow">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#4F3416" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#4D3428" media="(prefers-color-scheme: dark)">
 <meta property="og:title" content="Sign in | Sidequest">
-<meta property="og:description" content="Sign in to your Sidequest account with an email link or Google.">
+<meta property="og:description" content="Sign in to your Sidequest account.">
 <meta property="og:image" content="https://offware.io/sidequest/assets/sidequest-icon-512.png">
 <meta property="og:url" content="https://offware.io/sidequest/signin.html">
 <meta property="og:type" content="website">
@@ -28,7 +28,7 @@ gtag('js', new Date());
 <meta property="og:image:alt" content="The Sidequest icon, a branching path with a milestone node.">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Sign in | Sidequest">
-<meta name="twitter:description" content="Sign in to your Sidequest account with an email link or Google.">
+<meta name="twitter:description" content="Sign in to your Sidequest account.">
 <meta name="twitter:image" content="https://offware.io/sidequest/assets/sidequest-icon-512.png">
 <link rel="icon" type="image/svg+xml" href="assets/sidequest-icon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
@@ -100,7 +100,6 @@ gtag('js', new Date());
 <div class="pagehead">
   <div class="wrap">
     <h1>Sign in</h1>
-    <p>Sign in with a link sent to your email, or with Google. A new email creates an account.</p>
   </div>
 </div>
 <section class="section" aria-label="Sign in">
@@ -108,23 +107,39 @@ gtag('js', new Date());
     <div class="grid stack narrow">
       <article class="posting way acct">
         <div id="signinPanel">
-          <form id="emailForm" novalidate>
-            <div class="field">
-              <label for="email">Email</label>
-              <input type="email" id="email" name="email" autocomplete="email" required>
-            </div>
-            <div class="cta-row tight">
-              <button class="btn door" type="submit">Email me a sign-in link</button>
-            </div>
+          <form id="pwForm" novalidate>
+          <div class="field" id="loginField">
+            <label for="login">Username or email</label>
+            <input type="text" id="login" name="login" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+          </div>
+          <div class="field" id="passwordField">
+            <label for="password">Password</label>
+            <input type="password" id="password" name="password" autocomplete="current-password" required>
+          </div>
+          <div class="cta-row tight">
+            <button class="btn door wide" type="submit">Sign in</button>
+          </div>
           </form>
           <p class="formmsg" id="formMsg" role="status" aria-live="polite"></p>
+          <p class="smalllinks"><a href="forgot.html">Forgot your password?</a></p>
           <p class="ordivider"><span>or</span></p>
           <button class="btn ghost wide" id="googleBtn" type="button">Continue with Google</button>
+          <button class="btn ghost wide gap" id="linkToggle" type="button" aria-expanded="false" aria-controls="emailForm">Email me a sign-in link</button>
+          <form id="emailForm" novalidate hidden>
+          <div class="field" id="emailField">
+            <label for="email">Email</label>
+            <input type="email" id="email" name="email" autocomplete="email" required>
+          </div>
+          <div class="cta-row tight">
+            <button class="btn ghost" type="submit">Send the link</button>
+          </div>
+          </form>
+          <p class="smalllinks newhere">New to Sidequest? <a href="join.html">Create an account</a></p>
         </div>
         <div id="sentPanel" hidden>
           <h2 id="sentHeading" tabindex="-1">Check your email</h2>
           <p>A sign-in link is on its way to <strong id="sentTo"></strong>. It works once and expires in 10 minutes. If it isn’t in your inbox, look in your spam folder.</p>
-          <button class="btn ghost small" id="againBtn" type="button">Use a different email</button>
+          <button class="btn ghost small" id="againBtn" type="button">Back to sign in</button>
         </div>
       </article>
     </div>

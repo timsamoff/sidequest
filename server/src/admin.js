@@ -15,24 +15,26 @@ export async function accountInfo(db, user, now) {
     plan: plan,
     purchases: purchases.results,
     guilds: guilds ? guilds.n : 0,
-    google: methods.results.some((r) => r.p === "google")
+    google: methods.results.some((r) => r.p === "google"),
+    password: methods.results.some((r) => r.p === "credential")
   };
 }
 
 export async function listUsers(db, now) {
   const rows = await db.prepare(
-    'SELECT u.id, u.email, u.name, u.role, u."createdAt" AS created, '
+    'SELECT u.id, u.email, u.name, u.username, u.role, u."createdAt" AS created, '
     + '(SELECT MAX(s."createdAt") FROM "session" s WHERE s."userId" = u.id) AS last_sign_in, '
     + '(SELECT COUNT(*) FROM "session" s WHERE s."userId" = u.id) AS sessions, '
     + "(SELECT COUNT(*) FROM guild_member g WHERE g.user_id = u.id) AS guilds, "
     + '(SELECT 1 FROM "account" a WHERE a."userId" = u.id AND a."providerId" = \'google\' LIMIT 1) AS google, '
+    + '(SELECT 1 FROM "account" a WHERE a."userId" = u.id AND a."providerId" = \'credential\' LIMIT 1) AS password, '
     + "(SELECT 1 FROM entitlement e WHERE e.user_id = u.id AND e.plan = 'paid' AND "
     + "((e.status = 'active' AND (e.period_end IS NULL OR e.period_end > ?)) OR e.status = 'grace') LIMIT 1) AS paid "
     + 'FROM "user" u ORDER BY u."createdAt" DESC'
   ).bind(now).all();
   return rows.results.map((r) => ({
-    id: r.id, email: r.email, name: r.name, admin: r.role === "admin", created: r.created,
-    lastSignIn: r.last_sign_in, sessions: r.sessions, guilds: r.guilds, google: !!r.google,
+    id: r.id, email: r.email, name: r.name, username: r.username, admin: r.role === "admin", created: r.created,
+    lastSignIn: r.last_sign_in, sessions: r.sessions, guilds: r.guilds, google: !!r.google, password: !!r.password,
     plan: r.paid ? "paid" : "free"
   }));
 }
