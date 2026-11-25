@@ -4,6 +4,7 @@ import { Guild } from "./guild.js";
 import { createAuth } from "./auth.js";
 import { guildApi, syncSocket } from "./guild-api.js";
 import { planFor } from "./guilds.js";
+import { polarWebhook, claimPurchases } from "./payments.js";
 
 export { Guild };
 
@@ -25,7 +26,12 @@ async function api(request, env, url) {
   if (url.pathname.startsWith("/api/auth/")) return createAuth(env).handler(request);
   if (url.pathname === "/api/me") {
     const user = await sessionUser(request, env);
+    // Picks up a purchase made after sign-up with the same email.
+    if (user) await claimPurchases(env.DB, user, Date.now());
     return json(user ? { user: user, plan: await planFor(env.DB, user.id, Date.now()) } : { user: null });
+  }
+  if (url.pathname === "/api/polar/webhook") {
+    return request.method === "POST" ? polarWebhook(request, env) : json({ error: "method_not_allowed" }, 405);
   }
   const sock = url.pathname.match(/^\/api\/v1\/guilds\/([^/]+)\/sync$/);
   if (sock) return syncSocket(request, env, sock[1], await sessionUser(request, env));

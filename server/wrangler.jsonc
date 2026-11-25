@@ -19,7 +19,8 @@
     "ENVIRONMENT": "staging",
     "BASE_URL": "https://sidequest-staging.offware.io",
     "GOOGLE_CLIENT_ID": "54932813609-logt6f0j6upfsv8sl3v8a8c5o29j33nd.apps.googleusercontent.com",
-    "EMAIL_FROM": "support@offware.io"
+    "EMAIL_FROM": "support@offware.io",
+    "POLAR_PRODUCT_ID": "3e3f988d-992a-43c9-a185-cc1e0a63d641"
   },
   "d1_databases": [
     {
