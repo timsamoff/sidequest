@@ -5,7 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { readFileSync, readdirSync } from "node:fs";
 import * as A from "../src/admin.js";
 import { planFor } from "../src/guilds.js";
-import { hashPassword, verifyPassword, dropPassword } from "../src/auth.js";
+import { hashPassword, verifyPassword } from "../src/auth.js";
 
 const NOW = 1800000000000;
 
@@ -48,18 +48,15 @@ test("migrations 0005 and 0006 add the admin, username, and rate-limit pieces", 
   assert.equal(db.raw.prepare("SELECT value FROM meta WHERE key = 'schema'").get().value, "6");
 });
 
-test("accountInfo reports plan, purchases, guilds, and Google sign-in", async () => {
+test("accountInfo reports plan, purchases, and guilds", async () => {
   const db = makeDb();
   const ann = addUser(db, "ann", "ann@example.com");
   addPurchase(db, "o1", ann.email, ann.id);
-  db.raw.prepare('INSERT INTO "account" (id, "accountId", "providerId", "userId", "createdAt", "updatedAt") VALUES (?, ?, ?, ?, 0, 0)')
-    .run("a1", "g1", "google", ann.id);
   const info = await A.accountInfo(db, ann, NOW);
   assert.equal(info.plan, "paid");
   assert.equal(info.purchases.length, 1);
   assert.equal(info.purchases[0].order_id, "o1");
   assert.equal(info.guilds, 0);
-  assert.equal(info.google, true);
 });
 
 test("listUsers shows each person's plan and admin flag, newest first", async () => {
@@ -120,23 +117,4 @@ test("password hashes verify the right password and reject the wrong one", async
   assert.equal(await verifyPassword({ hash, password: "correct horse battery" }), true);
   assert.equal(await verifyPassword({ hash, password: "wrong horse battery" }), false);
   assert.equal(await verifyPassword({ hash: "garbage", password: "x" }), false);
-});
-
-test("dropPassword removes only the password sign-in", async () => {
-  const db = makeDb();
-  const ann = addUser(db, "ann", "ann@example.com");
-  const add = db.raw.prepare('INSERT INTO "account" (id, "accountId", "providerId", "userId", "createdAt", "updatedAt") VALUES (?, ?, ?, ?, 0, 0)');
-  add.run("a1", ann.id, "credential", ann.id);
-  add.run("a2", "g1", "google", ann.id);
-  await dropPassword(db, ann.id);
-  assert.deepEqual(db.raw.prepare('SELECT "providerId" AS p FROM "account"').all().map((r) => r.p), ["google"]);
-});
-
-test("accountInfo reports whether the account has a password", async () => {
-  const db = makeDb();
-  const ann = addUser(db, "ann", "ann@example.com");
-  assert.equal((await A.accountInfo(db, ann, NOW)).password, false);
-  db.raw.prepare('INSERT INTO "account" (id, "accountId", "providerId", "userId", "createdAt", "updatedAt") VALUES (?, ?, ?, ?, 0, 0)')
-    .run("a1", ann.id, "credential", ann.id);
-  assert.equal((await A.accountInfo(db, ann, NOW)).password, true);
 });

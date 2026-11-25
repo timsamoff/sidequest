@@ -1,4 +1,4 @@
-// Polar purchases: webhook signature check, recording orders, claiming them by verified email, and
+// Polar purchases: webhook signature check, recording orders, claiming them by email, and
 // refunds. Every database function takes a D1 database first, so the node tests can run the same code.
 
 const TOLERANCE_MS = 5 * 60 * 1000;
@@ -37,14 +37,14 @@ export async function verifyPolarSignature(headers, body, secret, now) {
   return false;
 }
 
-// Links unclaimed purchases to the account with that verified email, then grants the paid plan for
+// Links unclaimed purchases to the account with that email, then grants the paid plan for
 // each one still paid. Safe to run again: the entitlement is unique per order.
 function claimStatements(db, where, args, now) {
   return [
     db.prepare(
-      "UPDATE purchase SET user_id = (SELECT id FROM \"user\" WHERE lower(email) = purchase.email AND emailVerified = 1), "
+      "UPDATE purchase SET user_id = (SELECT id FROM \"user\" WHERE lower(email) = purchase.email), "
       + "updated_at = ? WHERE user_id IS NULL AND " + where
-      + " AND EXISTS (SELECT 1 FROM \"user\" WHERE lower(email) = purchase.email AND emailVerified = 1)"
+      + " AND EXISTS (SELECT 1 FROM \"user\" WHERE lower(email) = purchase.email)"
     ).bind(now, ...args),
     db.prepare(
       "INSERT OR IGNORE INTO entitlement (id, user_id, plan, status, source, source_ref, period_end, created_at, updated_at) "

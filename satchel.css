@@ -457,7 +457,6 @@ main { overflow-x: clip; }
 .field input { font: inherit; color: var(--ink); width: 100%; min-height: var(--target); padding: var(--space-8) var(--space-12); background: var(--control-bg); border: 1px solid var(--control-line); border-radius: var(--radius-input); }
 .cta-row.tight { margin-top: var(--space-14); }
 .btn.wide { width: 100%; }
-.btn.gap { margin-top: var(--space-10); }
 .hint { font-size: var(--text-80); color: var(--muted); }
 .smalllinks { margin: var(--space-10) 0 0; font-size: var(--text-sm); }
 .smalllinks.newhere { margin-top: var(--space-22); text-align: center; }
@@ -465,11 +464,6 @@ main { overflow-x: clip; }
 .formmsg { min-height: 1.5em; margin: var(--space-10) 0 0; font-size: var(--text-sm); color: var(--muted); }
 .formmsg:empty { min-height: 0; }
 .formmsg.bad { color: var(--late); font-weight: 600; }
-.ordivider { display: flex; align-items: center; gap: var(--space-12); margin: var(--space-18) 0; color: var(--muted); font-size: var(--text-sm); }
-.ordivider::before, .ordivider::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
-.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-6) var(--space-16); margin: 0 0 var(--space-8); }
-.facts dt { color: var(--muted); font-size: var(--text-sm); align-self: baseline; }
-.facts dd { margin: 0; overflow-wrap: anywhere; }
 .sub { display: block; color: var(--muted); font-size: var(--text-sm); }
 .tablehead { display: flex; align-items: baseline; gap: var(--space-12); margin: var(--space-24) 0 var(--space-10); }
 .tablehead h2 { font-size: var(--text-xl); }

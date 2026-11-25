@@ -3,6 +3,8 @@
 (function () {
   "use strict";
   var page = document.body.getAttribute("data-page");
+  var USERNAME_RE = /^[a-zA-Z0-9_.]{3,32}$/;
+  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
   function api(path, body) {
     var opts = { credentials: "same-origin", headers: {} };
@@ -13,7 +15,12 @@
     }
     return window.fetch(path, opts).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (data) {
-        if (!res.ok) { var err = new Error(data.message || data.error || "Request failed"); err.status = res.status; err.code = data.code; throw err; }
+        if (!res.ok) {
+          var err = new Error(data.message || data.error || "Request failed");
+          err.status = res.status;
+          err.code = data.code;
+          throw err;
+        }
         return data;
       });
     });
@@ -46,6 +53,30 @@
   }
 
   function show(id, on) { var n = document.getElementById(id); if (n) n.hidden = !on; }
+  function val(id) { return document.getElementById(id).value.trim(); }
+
+  function busy(form, on) {
+    var btn = form.querySelector("button[type=submit]");
+    if (btn) btn.disabled = on;
+  }
+
+  // Swaps a form panel for its result panel and moves focus to the new heading.
+  function swap(hideId, showId, headingId) {
+    show(hideId, false);
+    show(showId, true);
+    var h = headingId && document.getElementById(headingId);
+    if (h) h.focus();
+  }
+
+  function passwordProblem(pw) {
+    if (pw.length < 10) return "Passwords need at least 10 characters.";
+    if (pw.length > 128) return "Passwords can have up to 128 characters.";
+    return "";
+  }
+
+  function skipIfSignedIn() {
+    api("/api/me").then(function (me) { if (me.user) window.location.replace("account.html"); }).catch(function () {});
+  }
 
   function signOut(everywhere) {
     return api(everywhere ? "/api/auth/revoke-sessions" : "/api/auth/sign-out", {})
@@ -53,123 +84,49 @@
       .then(function () { window.location.href = "signin.html"; });
   }
 
-  var USERNAME_RE = /^[a-zA-Z0-9_.]{3,32}$/;
-  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  function tooMany(err) { return err.status === 429 ? "Too many tries. Wait a few minutes, then try again." : ""; }
 
-  function val(id) { return document.getElementById(id).value.trim(); }
-
-  // Sends a signed-in visitor on to the account page.
-  function skipIfSignedIn() {
-    api("/api/me").then(function (me) { if (me.user) window.location.replace("account.html"); }).catch(function () {});
-  }
-
-  // Swaps a form panel for its confirmation panel and moves focus to the new heading.
-  function swap(hideId, showId, headingId) {
-    show(hideId, false);
-    show(showId, true);
-    var h = document.getElementById(headingId);
-    if (h) h.focus();
-  }
-
-  function busy(form, on) {
-    var btn = form.querySelector("button[type=submit]");
-    if (btn) btn.disabled = on;
-  }
-
-  // Checks a new password and its confirmation. Returns an error message, or "" when both are fine.
-  function passwordProblem(pw, pw2) {
-    if (pw.length < 10) return "Passwords need at least 10 characters.";
-    if (pw.length > 128) return "Passwords can have up to 128 characters.";
-    if (pw !== pw2) return "The two passwords don’t match.";
-    return "";
-  }
-
-  // Sign in: username or email with a password, Google, or an emailed link.
+  // Sign in with a username or email and a password.
   function signinPage() {
-    var params = new URLSearchParams(window.location.search);
-    if (params.get("error")) say("formMsg", "That link has expired or was already used. Sign in again.", true);
     skipIfSignedIn();
-
-    var pwForm = document.getElementById("pwForm");
-    pwForm.addEventListener("submit", function (e) {
+    var form = document.getElementById("pwForm");
+    form.addEventListener("submit", function (e) {
       e.preventDefault();
       var login = val("login"), pw = document.getElementById("password").value;
-      if (!login || !pw) { say("formMsg", "Enter your username or email and your password.", true); return; }
+      if (!login || !pw) { say("formMsg", "Enter your username and password.", true); return; }
       var byEmail = login.indexOf("@") >= 0;
-      busy(pwForm, true);
+      busy(form, true);
       say("formMsg", "Signing in…");
       api(byEmail ? "/api/auth/sign-in/email" : "/api/auth/sign-in/username",
-        byEmail ? { email: login, password: pw, callbackURL: "/account.html" } : { username: login, password: pw })
+        byEmail ? { email: login, password: pw } : { username: login, password: pw })
         .then(function () { window.location.href = "account.html"; })
         .catch(function (err) {
-          busy(pwForm, false);
-          if (err.code === "EMAIL_NOT_VERIFIED") say("formMsg", "Confirm your email first. A new confirmation link is on its way.", true);
-          else if (err.status === 429) say("formMsg", "Too many tries. Wait a few minutes, then try again.", true);
-          else say("formMsg", "That username or password isn’t right.", true);
+          busy(form, false);
+          say("formMsg", tooMany(err) || "That username or password isn’t right.", true);
         });
-    });
-
-    var toggle = document.getElementById("linkToggle");
-    var emailForm = document.getElementById("emailForm");
-    toggle.addEventListener("click", function () {
-      var open = emailForm.hidden;
-      emailForm.hidden = !open;
-      toggle.setAttribute("aria-expanded", String(open));
-      if (open) document.getElementById("email").focus();
-    });
-    emailForm.addEventListener("submit", function (e) {
-      e.preventDefault();
-      var addr = val("email");
-      if (!EMAIL_RE.test(addr)) { say("formMsg", "Enter a valid email address.", true); return; }
-      busy(emailForm, true);
-      say("formMsg", "Sending…");
-      api("/api/auth/sign-in/magic-link", { email: addr, callbackURL: "/account.html", errorCallbackURL: "/signin.html" })
-        .then(function () {
-          document.getElementById("sentTo").textContent = addr;
-          swap("signinPanel", "sentPanel", "sentHeading");
-        })
-        .catch(function (err) {
-          say("formMsg", err.status === 429 ? "Too many links requested. Wait a few minutes." : "The link couldn’t be sent. Try again in a minute.", true);
-        })
-        .then(function () { busy(emailForm, false); });
-    });
-    document.getElementById("againBtn").addEventListener("click", function () {
-      say("formMsg", "");
-      swap("sentPanel", "signinPanel", "login");
-    });
-
-    document.getElementById("googleBtn").addEventListener("click", function () {
-      api("/api/auth/sign-in/social", { provider: "google", callbackURL: "/account.html", errorCallbackURL: "/signin.html" })
-        .then(function (data) { if (data.url) window.location.href = data.url; })
-        .catch(function () { say("formMsg", "Google sign-in isn’t available right now.", true); });
     });
   }
 
-  // Create an account: a username, email, and password, then a confirmation email.
+  // Create an account, then go straight to the account page.
   function joinPage() {
     skipIfSignedIn();
     var form = document.getElementById("joinForm");
     form.addEventListener("submit", function (e) {
       e.preventDefault();
-      var name = val("username"), addr = val("email");
-      var pw = document.getElementById("password").value, pw2 = document.getElementById("password2").value;
+      var name = val("username"), addr = val("email"), pw = document.getElementById("password").value;
       if (!USERNAME_RE.test(name)) { say("formMsg", "Usernames are 3-32 letters, numbers, periods, or underscores.", true); return; }
       if (!EMAIL_RE.test(addr)) { say("formMsg", "Enter a valid email address.", true); return; }
-      var problem = passwordProblem(pw, pw2);
+      var problem = passwordProblem(pw);
       if (problem) { say("formMsg", problem, true); return; }
       busy(form, true);
       say("formMsg", "Creating your account…");
-      api("/api/auth/sign-up/email", { email: addr, password: pw, name: name, username: name, callbackURL: "/account.html" })
-        .then(function () {
-          document.getElementById("sentTo").textContent = addr;
-          swap("joinPanel", "sentPanel", "sentHeading");
-        })
+      api("/api/auth/sign-up/email", { email: addr, password: pw, name: "", username: name })
+        .then(function () { window.location.href = "account.html"; })
         .catch(function (err) {
           busy(form, false);
           if (err.code === "USERNAME_IS_ALREADY_TAKEN") say("formMsg", "That username is taken. Try another.", true);
           else if (/EXISTS/.test(err.code || "")) say("formMsg", "An account already uses that email. Sign in, or reset your password.", true);
-          else if (err.status === 429) say("formMsg", "Too many tries. Wait a while, then try again.", true);
-          else say("formMsg", "The account couldn’t be created. Try again.", true);
+          else say("formMsg", tooMany(err) || "The account couldn’t be created. Try again.", true);
         });
     });
   }
@@ -188,7 +145,7 @@
           document.getElementById("sentTo").textContent = addr;
           swap("forgotPanel", "sentPanel", "sentHeading");
         })
-        .catch(function () { busy(form, false); say("formMsg", "Too many requests. Wait a few minutes.", true); });
+        .catch(function (err) { busy(form, false); say("formMsg", tooMany(err), true); });
     });
   }
 
@@ -199,38 +156,32 @@
     var form = document.getElementById("resetForm");
     form.addEventListener("submit", function (e) {
       e.preventDefault();
-      var pw = document.getElementById("password").value, pw2 = document.getElementById("password2").value;
-      var problem = passwordProblem(pw, pw2);
+      var pw = document.getElementById("password").value;
+      var problem = passwordProblem(pw);
       if (problem) { say("formMsg", problem, true); return; }
       busy(form, true);
       api("/api/auth/reset-password", { newPassword: pw, token: token })
         .then(function () { swap("resetPanel", "donePanel", "doneHeading"); })
         .catch(function (err) {
           busy(form, false);
-          if (err.status === 400 && /TOKEN/.test(err.code || "")) swap("resetPanel", "badPanel", "badHeading");
+          if (/TOKEN/.test(err.code || "")) swap("resetPanel", "badPanel", "badHeading");
           else say("formMsg", "The password couldn’t be saved. Try again.", true);
         });
     });
   }
 
-  // Account: profile, sign-in methods and password, plan, and sign-out.
+  // Account: one profile form, a password form, the plan, and sign-out.
   function accountPage() {
-    var hasPassword = false;
+    var saved = { username: "", name: "", email: "" };
     api("/api/account").then(function (data) {
       if (!data.user) { window.location.replace("signin.html"); return; }
       var u = data.user;
-      hasPassword = data.password;
-      document.getElementById("acctEmail").textContent = u.email;
-      document.getElementById("username").value = u.username || "";
-      document.getElementById("name").value = u.name || "";
-      var methods = [];
-      if (data.password) methods.push("Password");
-      methods.push("Email link");
-      if (data.google) methods.push("Google");
-      document.getElementById("acctMethods").textContent = methods.join(", ");
-      document.getElementById("acctGuilds").textContent = data.guilds === 1 ? "1 guild" : data.guilds + " guilds";
+      saved = { username: u.username || "", name: u.name || "", email: u.email };
+      document.getElementById("username").value = saved.username;
+      document.getElementById("name").value = saved.name;
+      document.getElementById("name").placeholder = saved.username;
+      document.getElementById("email").value = saved.email;
       show("adminLink", u.admin);
-      setPasswordMode();
 
       var chip = document.getElementById("planChip");
       chip.textContent = data.plan === "paid" ? "Paid" : "Free";
@@ -253,72 +204,70 @@
       show("acctBody", true);
     }).catch(function () { say("acctLoadingMsg", "Your account couldn’t be loaded. Reload the page to try again.", true); });
 
-    // An account with no password yet sets one without the current-password field.
-    function setPasswordMode() {
-      document.getElementById("pwHeading").textContent = hasPassword ? "Change password" : "Set a password";
-      document.getElementById("pwSubmit").textContent = hasPassword ? "Change password" : "Set password";
-      show("currentPasswordField", hasPassword);
-    }
-
-    document.getElementById("usernameForm").addEventListener("submit", function (e) {
+    // Saves only what changed: the username and display name together, then the email if it differs.
+    var profile = document.getElementById("profileForm");
+    profile.addEventListener("submit", function (e) {
       e.preventDefault();
-      var name = val("username");
-      if (!USERNAME_RE.test(name)) { say("usernameMsg", "Usernames are 3-32 letters, numbers, periods, or underscores.", true); return; }
-      say("usernameMsg", "Saving…");
-      api("/api/auth/update-user", { username: name })
-        .then(function () { say("usernameMsg", "Saved."); })
-        .catch(function (err) {
-          say("usernameMsg", err.code === "USERNAME_IS_ALREADY_TAKEN" ? "That username is taken. Try another." : "Your username couldn’t be saved. Try again.", true);
-        });
-    });
-    document.getElementById("nameForm").addEventListener("submit", function (e) {
-      e.preventDefault();
-      var name = val("name");
-      if (name.length > 60) { say("nameMsg", "Keep your name to 60 characters or fewer.", true); return; }
-      say("nameMsg", "Saving…");
-      api("/api/auth/update-user", { name: name })
-        .then(function () { say("nameMsg", "Saved."); })
-        .catch(function () { say("nameMsg", "Your name couldn’t be saved. Try again.", true); });
-    });
-    document.getElementById("pwForm").addEventListener("submit", function (e) {
-      e.preventDefault();
-      var form = e.target;
-      var cur = document.getElementById("currentPassword").value;
-      var pw = document.getElementById("newPassword").value, pw2 = document.getElementById("newPassword2").value;
-      if (hasPassword && !cur) { say("pwMsg", "Enter your current password.", true); return; }
-      var problem = passwordProblem(pw, pw2);
-      if (problem) { say("pwMsg", problem, true); return; }
-      busy(form, true);
-      say("pwMsg", "Saving…");
-      var call = hasPassword
-        ? api("/api/auth/change-password", { currentPassword: cur, newPassword: pw, revokeOtherSessions: true })
-        : api("/api/account/password", { newPassword: pw });
-      call.then(function () {
-        say("pwMsg", hasPassword ? "Password changed. Your other devices were signed out." : "Password set. You can now sign in with it.");
-        form.reset();
-        hasPassword = true;
-        setPasswordMode();
+      var next = { username: val("username"), name: val("name"), email: val("email") };
+      if (!USERNAME_RE.test(next.username)) { say("profileMsg", "Usernames are 3-32 letters, numbers, periods, or underscores.", true); return; }
+      if (next.name.length > 60) { say("profileMsg", "Keep your display name to 60 characters or fewer.", true); return; }
+      if (!EMAIL_RE.test(next.email)) { say("profileMsg", "Enter a valid email address.", true); return; }
+      var steps = Promise.resolve();
+      if (next.username !== saved.username || next.name !== saved.name) {
+        var change = { name: next.name };
+        if (next.username !== saved.username) { change.username = next.username; change.displayUsername = next.username; }
+        steps = steps.then(function () { return api("/api/auth/update-user", change); });
+      }
+      if (next.email.toLowerCase() !== saved.email.toLowerCase()) {
+        steps = steps.then(function () { return api("/api/auth/change-email", { newEmail: next.email }); });
+      }
+      busy(profile, true);
+      say("profileMsg", "Saving…");
+      steps.then(function () {
+        saved = next;
+        document.getElementById("name").placeholder = next.username;
+        say("profileMsg", "Saved.");
       }).catch(function (err) {
-        say("pwMsg", err.code === "INVALID_PASSWORD" ? "Your current password isn’t right." : "The password couldn’t be saved. Try again.", true);
-      }).then(function () { busy(form, false); });
+        if (err.code === "USERNAME_IS_ALREADY_TAKEN") say("profileMsg", "That username is taken. Try another.", true);
+        else if (/EXISTS/.test(err.code || "")) say("profileMsg", "Another account already uses that email.", true);
+        else say("profileMsg", "Your changes couldn’t be saved. Try again.", true);
+      }).then(function () { busy(profile, false); });
     });
+
+    var pwForm = document.getElementById("pwForm");
+    pwForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var cur = document.getElementById("currentPassword").value, pw = document.getElementById("newPassword").value;
+      if (!cur) { say("pwMsg", "Enter your current password.", true); return; }
+      var problem = passwordProblem(pw);
+      if (problem) { say("pwMsg", problem, true); return; }
+      busy(pwForm, true);
+      say("pwMsg", "Saving…");
+      api("/api/auth/change-password", { currentPassword: cur, newPassword: pw, revokeOtherSessions: true })
+        .then(function () { pwForm.reset(); say("pwMsg", "Password changed. Your other devices were signed out."); })
+        .catch(function (err) {
+          say("pwMsg", err.code === "INVALID_PASSWORD" ? "Your current password isn’t right." : "The password couldn’t be changed. Try again.", true);
+        })
+        .then(function () { busy(pwForm, false); });
+    });
+
     document.getElementById("signOutBtn").addEventListener("click", function () { signOut(false); });
     document.getElementById("signOutAllBtn").addEventListener("click", function () {
       if (window.confirm("Sign out on every device, including this one?")) signOut(true);
     });
   }
 
-  // Admin: users and purchases. The server refuses every admin call from anyone who isn't an admin.
+  // Admin: accounts and purchases. The server refuses every admin call from anyone who isn't an admin.
   function adminPage() {
+    var who = null;
     document.getElementById("signOutBtn").addEventListener("click", function () { signOut(false); });
     document.getElementById("deniedSignOut").addEventListener("click", function () { signOut(false); });
-    var who = null;
     load();
 
     function load() {
       api("/api/me").then(function (me) {
         if (!me.user) { window.location.replace("signin.html"); return null; }
-        who = me.user.email;
+        who = me.user.username || me.user.email;
         return Promise.all([api("/api/admin/users"), api("/api/admin/purchases")]).then(function (r) {
           drawUsers(r[0].users);
           drawPurchases(r[1].purchases, r[0].users);
@@ -328,8 +277,7 @@
       }).catch(function (err) {
         if (err.status === 403) {
           document.getElementById("deniedEmail").textContent = who;
-          show("adminLoading", false);
-          show("adminDenied", true);
+          swap("adminLoading", "adminDenied");
           return;
         }
         say("adminLoadingMsg", "The admin data couldn’t be loaded. Reload the page to try again.", true);
@@ -341,17 +289,17 @@
       body.textContent = "";
       document.getElementById("userCount").textContent = users.length === 1 ? "1 person" : users.length + " people";
       users.forEach(function (u) {
+        var label = u.username || u.email;
         var tr = el("tr");
-        var who = el("td");
-        who.appendChild(el("span", { class: "who" }, u.email));
-        var extra = [u.username ? "@" + u.username : "", u.name && u.name !== u.username ? u.name : ""].filter(Boolean).join(", ");
-        if (extra) who.appendChild(el("span", { class: "sub" }, extra));
-        if (u.admin) who.appendChild(el("span", { class: "chip info" }, "Admin"));
-        tr.appendChild(who);
+        var cell = el("td");
+        cell.appendChild(el("span", { class: "who" }, label));
+        var extra = [u.username ? u.email : "", u.name].filter(Boolean).join(", ");
+        if (extra) cell.appendChild(el("span", { class: "sub" }, extra));
+        if (u.admin) cell.appendChild(el("span", { class: "chip info" }, "Admin"));
+        tr.appendChild(cell);
         var plan = el("td");
         plan.appendChild(el("span", { class: "chip " + (u.plan === "paid" ? "active" : "done") }, u.plan === "paid" ? "Paid" : "Free"));
         tr.appendChild(plan);
-        tr.appendChild(el("td", null, [u.password ? "Password" : "", "Email link", u.google ? "Google" : ""].filter(Boolean).join(", ")));
         tr.appendChild(el("td", { class: "num" }, String(u.guilds)));
         tr.appendChild(el("td", { class: "num" }, String(u.sessions)));
         tr.appendChild(el("td", null, day(u.created)));
@@ -360,20 +308,20 @@
         var paidBtn = el("button", { type: "button", class: "btn ghost small" }, u.plan === "paid" ? "Remove paid" : "Give paid");
         paidBtn.addEventListener("click", function () {
           var giving = u.plan !== "paid";
-          if (!giving && !window.confirm("Remove the paid plan from " + u.email + "? This also cancels any purchase’s access.")) return;
+          if (!giving && !window.confirm("Remove the paid plan from " + label + "? This also cancels any purchase’s access.")) return;
           paidBtn.disabled = true;
           api("/api/admin/users/" + encodeURIComponent(u.id) + "/paid", { paid: giving })
             .then(load)
-            .catch(function () { paidBtn.disabled = false; say("adminMsg", "The plan couldn’t be changed for " + u.email + ".", true); });
+            .catch(function () { paidBtn.disabled = false; say("adminMsg", "The plan couldn’t be changed for " + label + ".", true); });
         });
         var outBtn = el("button", { type: "button", class: "btn ghost small" }, "Sign out everywhere");
         outBtn.disabled = u.sessions === 0;
         outBtn.addEventListener("click", function () {
-          if (!window.confirm("Sign " + u.email + " out on every device?")) return;
+          if (!window.confirm("Sign " + label + " out on every device?")) return;
           outBtn.disabled = true;
           api("/api/auth/admin/revoke-user-sessions", { userId: u.id })
             .then(load)
-            .catch(function () { outBtn.disabled = false; say("adminMsg", u.email + " couldn’t be signed out.", true); });
+            .catch(function () { outBtn.disabled = false; say("adminMsg", label + " couldn’t be signed out.", true); });
         });
         acts.appendChild(paidBtn);
         acts.appendChild(outBtn);
@@ -397,7 +345,7 @@
         tr.appendChild(st);
         tr.appendChild(el("td", { class: "num" }, money(p.amount, p.currency)));
         var owner = p.user_id && byId[p.user_id];
-        tr.appendChild(el("td", null, owner ? owner.email : "Waiting for sign-up"));
+        tr.appendChild(el("td", null, owner ? (owner.username || owner.email) : "Waiting for sign-up"));
         body.appendChild(tr);
       });
     }

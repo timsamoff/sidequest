@@ -40,22 +40,6 @@ async function api(request, env, url) {
     const info = await accountInfo(env.DB, user, Date.now());
     return json(Object.assign({ user: user, checkout: env.POLAR_CHECKOUT_URL || null }, info));
   }
-  // Link and Google accounts add a first password here; changing one goes through Better Auth directly.
-  if (url.pathname === "/api/account/password" && request.method === "POST") {
-    if (request.headers.get("origin") !== env.BASE_URL) return json({ error: "bad_origin" }, 403);
-    const user = await sessionUser(request, env);
-    if (!user) return json({ error: "signed_out" }, 401);
-    let body;
-    try { body = await request.json(); } catch (e) { return json({ error: "bad_json" }, 400); }
-    const pw = typeof body.newPassword === "string" ? body.newPassword : "";
-    if (pw.length < 10 || pw.length > 128) return json({ error: "Passwords need 10 to 128 characters." }, 400);
-    try {
-      await createAuth(env).api.setPassword({ body: { newPassword: pw }, headers: request.headers });
-    } catch (e) {
-      return json({ error: e.message || "set_failed" }, 400);
-    }
-    return json({ ok: true });
-  }
   if (url.pathname.startsWith("/api/admin/")) {
     const user = await sessionUser(request, env);
     if (!user) return json({ error: "signed_out" }, 401);

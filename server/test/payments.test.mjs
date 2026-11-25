@@ -108,7 +108,7 @@ test("sign up before buying: the payment grants the plan at once", async () => {
   assert.deepEqual([e.plan, e.status, e.source, e.source_ref, e.period_end], ["paid", "active", "polar", "o1", null]);
 });
 
-test("buy before sign-up: the purchase waits and is claimed by a verified account", async () => {
+test("buy before sign-up: the purchase waits and is claimed by an account with that email", async () => {
   const db = makeDb();
   await P.applyPolarEvent(db, event("order.paid", "o1"), PRODUCT, NOW);
   assert.equal(purchase(db, "o1").user_id, null);
@@ -118,13 +118,14 @@ test("buy before sign-up: the purchase waits and is claimed by a verified accoun
   assert.equal(await plan(db, "ann"), "paid");
 });
 
-test("an unverified email cannot claim a purchase", async () => {
+// Emails are never confirmed (Tim, 2026-11-25), so an unconfirmed account still claims its purchase.
+test("an unconfirmed email still claims a purchase", async () => {
   const db = makeDb();
   await P.applyPolarEvent(db, event("order.paid", "o1"), PRODUCT, NOW);
   const ann = addUser(db, "ann", "ann@example.com", false);
   await P.claimPurchases(db, ann, NOW);
-  assert.equal(purchase(db, "o1").user_id, null);
-  assert.equal(await plan(db, "ann"), "free");
+  assert.equal(purchase(db, "o1").user_id, "ann");
+  assert.equal(await plan(db, "ann"), "paid");
 });
 
 test("a repeat delivery and a repeat claim change nothing", async () => {
