@@ -105,6 +105,7 @@ export async function polarWebhook(request, env) {
     if (row && row.email) {
       try {
         await sendEmail(env, row.email, "Your Sidequest refund", refundMail(formatAmount(row.amount, row.currency)));
+        console.log("refund email sent", orderId);
       } catch (e) {
         console.log("refund email failed", orderId, e.message);
       }
