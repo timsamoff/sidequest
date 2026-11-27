@@ -25,6 +25,9 @@ function buildFaviconDataUri(html) {
   return "data:image/svg+xml;base64," + Buffer.from(svg, "utf8").toString("base64");
 }
 
+// Signed-in modules the single-file build never carries; it stays local-only. A bundled import of one fails the build.
+const LOCAL_ONLY_EXCLUDED = ["sync.js"];
+
 // Dependency order, matching each file's imports; hoisting makes it mostly irrelevant for declarations, but top-level side effects (dialogs.js DOM wiring) must run after what they depend on.
 const MODULE_ORDER = [
   "dates.js",
@@ -111,6 +114,9 @@ function build() {
   MODULE_ORDER.forEach(function (name) {
     var full = path.join(APP_DIR, name);
     var src = fs.readFileSync(full, "utf8");
+    LOCAL_ONLY_EXCLUDED.forEach(function (x) {
+      if (src.indexOf('"./' + x + '"') >= 0 || src.indexOf("'./" + x + "'") >= 0) throw new Error("build-artifact: " + name + " imports " + x + ", which the single-file build leaves out.");
+    });
     // One scope means a second top-level declaration of a name silently replaces the first for every caller.
     (src.match(/^(?:export\s+)?(?:function|var)\s+[A-Za-z_$][\w$]*/gm) || []).forEach(function (d) {
       var id = d.replace(/^(?:export\s+)?(?:function|var)\s+/, "");
@@ -138,7 +144,7 @@ function build() {
   // later but not added to MODULE_ORDER above must fail the build loudly,
   // not silently ship an incomplete bundle.
   var actualFiles = fs.readdirSync(APP_DIR).filter(function (f) { return f.endsWith(".js") && f !== "sw.js"; });
-  var missing = actualFiles.filter(function (f) { return MODULE_ORDER.indexOf(f) === -1; });
+  var missing = actualFiles.filter(function (f) { return MODULE_ORDER.indexOf(f) === -1 && LOCAL_ONLY_EXCLUDED.indexOf(f) === -1; });
   if (missing.length) {
     throw new Error("build-artifact: app/ contains file(s) not listed in MODULE_ORDER: " + missing.join(", ") + ". Add them to the build script before building.");
   }

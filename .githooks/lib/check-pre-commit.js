@@ -633,6 +633,12 @@ function checkSocialMetaDrift() {
 
 const ARTIFACT_BUNDLE = "app/sidequest.html";
 const ARTIFACT_SOURCE_PATTERN = /^(app\/[\w-]+\.js|css\/[\w-]+\.css)$/;
+// Files the build never bundles: the service worker and LOCAL_ONLY_EXCLUDED in scripts/build-artifact.js.
+function artifactNotBundled() {
+  const m = /LOCAL_ONLY_EXCLUDED = \[([^\]]*)\]/.exec(common.diskRead("scripts/build-artifact.js") || "");
+  const names = m ? (m[1].match(/"[\w.-]+"/g) || []).map((s) => "app/" + s.slice(1, -1)) : [];
+  return ["app/sw.js"].concat(names);
+}
 
 // Runs the landing-site parity check when the landing pages, README, or tokens are staged, reading staged content first.
 function checkLandingParity() {
@@ -643,9 +649,10 @@ function checkLandingParity() {
 
 function checkArtifactBuildDrift() {
   const violations = [];
+  const skip = artifactNotBundled();
   const touchedInputs = common.stagedFiles()
     .map((f) => f.path)
-    .filter((p) => ARTIFACT_SOURCE_PATTERN.test(p));
+    .filter((p) => ARTIFACT_SOURCE_PATTERN.test(p) && !skip.includes(p));
   if (!touchedInputs.length) return violations;
 
   const exception = common.findException("artifact-build-drift");

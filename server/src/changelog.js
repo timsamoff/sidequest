@@ -129,8 +129,9 @@ function apply(store, c) {
   }
   if (c.type === "create") {
     if (getRec(store, c.coll, c.id)) return "exists";
-    const ord = placeAfter(store, c.coll, c.id, c.after);
-    if (ord === null) return "gone";
+    // A record placed after one deleted elsewhere goes last rather than being lost.
+    let ord = placeAfter(store, c.coll, c.id, c.after);
+    if (ord === null) ord = placeAfter(store, c.coll, c.id, undefined);
     const json = JSON.stringify(c.record);
     if (json.length > LIMITS.recordBytes) return "too_big";
     store.run("INSERT INTO rec (coll, id, ord, json) VALUES (?, ?, ?, ?)", c.coll, c.id, ord, json);

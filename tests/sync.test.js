@@ -1,0 +1,219 @@
+// The sync client (app/sync.js) against the real server change log, over fake sockets: comparison, ordering,
+// offline edits from two devices, rejected edits, big uploads, and unsent edits surviving a reload.
+const { DatabaseSync } = require("node:sqlite");
+
+let fails = 0;
+const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++; };
+const NOW = 1800000000000;
+
+async function main() {
+  const S = await import("../app/sync.js");
+  const C = await import("../server/src/changelog.js");
+  const P = await import("../server/src/sync-protocol.js");
+
+  function makeStore() {
+    const raw = new DatabaseSync(":memory:");
+    const store = {
+      all: (q, ...a) => raw.prepare(q).all(...a),
+      run: (q, ...a) => { raw.prepare(q).run(...a); },
+      tx: (fn) => { raw.exec("BEGIN"); try { const r = fn(); raw.exec("COMMIT"); return r; } catch (e) { raw.exec("ROLLBACK"); throw e; } }
+    };
+    C.initSchema(store);
+    return store;
+  }
+
+  // Messages are delivered through one queue, so tests control when the network moves.
+  const queue = [];
+  async function drain() { let guard = 0; while (queue.length && guard++ < 100000) queue.shift()(); }
+  const deliver = (sock, m) => queue.push(() => { if (sock.open && sock.onmessage) sock.onmessage({ data: JSON.stringify(m) }); });
+
+  function makeServer() { return { store: makeStore(), sockets: new Set() }; }
+  function socketFor(server) {
+    return () => {
+      const sock = { open: true, session: { userId: "u1", role: "guildmaster", device: null } };
+      sock.send = (raw) => {
+        if (!sock.open) throw new Error("closed");
+        queue.push(() => {
+          if (!sock.open) return;
+          const out = P.onMessage(server.store, sock.session, raw, NOW);
+          sock.session = out.session;
+          out.replies.forEach((r) => deliver(sock, r));
+          out.broadcast.forEach((b) => server.sockets.forEach((o) => { if (o.session.device) deliver(o, b); }));
+        });
+      };
+      sock.close = () => { if (!sock.open) return; sock.open = false; server.sockets.delete(sock); queue.push(() => sock.onclose && sock.onclose({ code: 1000 })); };
+      sock.drop = () => { sock.open = false; server.sockets.delete(sock); sock.onclose && sock.onclose({ code: 1006 }); };
+      server.sockets.add(sock);
+      queue.push(() => sock.onopen && sock.onopen());
+      return sock;
+    };
+  }
+  const noTimers = { set: () => 0, clear: () => {} };
+  function client(server, extra) {
+    let sock = null;
+    const factory = socketFor(server);
+    const sync = S.createGuildSync(Object.assign({ device: "device-" + Math.random().toString(36).slice(2, 10), timers: noTimers, socket: () => (sock = factory()) }, extra));
+    sync.sock = () => sock;
+    return sync;
+  }
+
+  function baseState() {
+    return {
+      v: 5, start: "2026-11-02", days: 7, hist: {}, hand: [], pins: [],
+      quests: [], tasks: [], decisions: [], workshop: [], bin: [], jobs: [],
+      settings: { blockWord: "Sprint", wipLimit: 0, binDays: 30, theme: "auto", lastBackup: "", since: "2026-11-01", brandmark: "", audio: true, contact: { name: "", email: "" }, seenVersion: "1.5.0" }
+    };
+  }
+  const q = (id, name, extra) => Object.assign({ id: id, name: name || id, status: "active", notes: "" }, extra);
+  const strip = (doc) => {
+    const colls = {};
+    Object.keys(doc.colls || {}).forEach((k) => { if (doc.colls[k].length) colls[k] = doc.colls[k]; });
+    return { root: doc.root, colls: colls };
+  };
+  const serverDoc = (server) => { const s = C.snapshot(server.store); return strip({ root: s.root, colls: s.colls }); };
+  const roundTrip = (a, b) => { const d = JSON.parse(JSON.stringify(a)); S.diffDocs(a, b).forEach((c) => S.applyChange(d, c)); return S.deepEqual(strip(d), strip(b)); };
+
+  // --- The document mapping ---
+  {
+    const s = baseState();
+    s.jobs = [{ id: "j1", text: "Buy milk" }];
+    s.settings.brandmark = "data:image/png;base64,AAAA";
+    const personal = S.docFromState(s, true), shared = S.docFromState(s, false);
+    ok(personal.colls.errands.length === 1 && !("errands" in shared.colls), "errands go only to the personal guild");
+    ok(!shared.root.me && personal.root.me.settings.audio === true, "person settings go only to the personal guild");
+    ok(personal.root.guild.settings.blockWord === "Sprint" && !("blockWord" in personal.root.me.settings), "guild settings sit with the guild");
+    ok(!("theme" in personal.root.me.settings) && !("lastBackup" in personal.root.me.settings) && !("since" in personal.root.me.settings), "device settings never sync");
+    ok(personal.colls.files[0].data === s.settings.brandmark && !("brandmark" in personal.root.me.settings), "the brandmark is its own record");
+    const local = baseState(); local.settings.theme = "dark"; local.settings.lastBackup = "2026-11-20";
+    const back = S.stateFromDoc(personal, local);
+    ok(back.settings.theme === "dark" && back.settings.lastBackup === "2026-11-20", "device settings come from this device");
+    ok(back.settings.brandmark === s.settings.brandmark && back.jobs.length === 1 && back.settings.blockWord === "Sprint", "state comes back from the document");
+  }
+
+  // --- The comparison ---
+  {
+    const a = { root: { guild: { hist: { d1: [3, 2] } } }, colls: { quests: [q("a"), q("b"), q("c"), q("d")] } };
+    const b = { root: { guild: { hist: { d1: [3, 2], d2: [3, 1] } } }, colls: { quests: [q("b"), q("c"), q("d"), q("a")] } };
+    const list = S.diffDocs(a, b);
+    ok(list.length === 2 && list.some((c) => c.type === "move" && c.id === "a" && c.after === "d"), "moving the first record to the end is one move");
+    ok(list.some((c) => c.type === "set" && c.path.join("/") === "guild/hist/d2"), "a new history day is one small set");
+    const c = { root: {}, colls: { quests: [q("x"), q("b", "Renamed"), q("d"), q("n")] } };
+    ok(roundTrip(a, c), "create, remove, rename, and reorder rebuild the same document");
+    const d = { root: {}, colls: { quests: [q("a", "a", { due: "2026-12-01" })] } }, e = { root: {}, colls: { quests: [q("a")] } };
+    const un = S.diffDocs(d, e);
+    ok(un.length === 1 && un[0].type === "unset" && un[0].path[0] === "due", "a field taken away is unset");
+    ok(S.diffDocs(a, JSON.parse(JSON.stringify(a))).length === 0, "an unchanged document makes no changes");
+    const shuffled = { root: {}, colls: { quests: [q("d"), q("b"), q("a"), q("c")] } };
+    ok(roundTrip(a, shuffled), "any reordering rebuilds the same order");
+  }
+
+  // --- Two devices ---
+  {
+    const server = makeServer();
+    const A = client(server), B = client(server);
+    A.connect(); B.connect(); await drain();
+    ok(A.status() === "synced" && B.status() === "synced", "both devices connect and sync");
+    let doc = A.display(); doc.colls.quests = [q("q1", "Paint the shed")];
+    A.update(doc); await drain();
+    ok(B.display().colls.quests[0].name === "Paint the shed", "a quest made on one device appears on the other");
+    ok(A.pendingCount() === 0 && A.status() === "synced", "the sender's queue empties once the server confirms");
+
+    // Both go offline and edit different fields of the same quest.
+    A.sock().drop(); B.sock().drop();
+    let da = A.display(); da.colls.quests[0].name = "Paint the big shed"; A.update(da);
+    let db = B.display(); db.colls.quests[0].notes = "Two coats"; B.update(db);
+    A.wake(); B.wake(); await drain();
+    const qa = A.display().colls.quests[0], qb = B.display().colls.quests[0];
+    ok(qa.name === "Paint the big shed" && qa.notes === "Two coats" && S.deepEqual(qa, qb), "offline edits to different fields both survive");
+    ok(S.deepEqual(strip(A.display()), serverDoc(server)), "the device matches the server");
+
+    // Same field: the edit the server takes last wins on both devices.
+    A.sock().drop(); B.sock().drop();
+    da = A.display(); da.colls.quests[0].name = "From A"; A.update(da);
+    db = B.display(); db.colls.quests[0].name = "From B"; B.update(db);
+    A.wake(); await drain(); B.wake(); await drain();
+    ok(A.display().colls.quests[0].name === "From B" && B.display().colls.quests[0].name === "From B", "the later save of the same field wins everywhere");
+
+    // A deletes the quest while B, offline, edits it: the edit is refused and B lets the quest go.
+    B.sock().drop();
+    da = A.display(); da.colls.quests = []; A.update(da); await drain();
+    db = B.display(); db.colls.quests[0].notes = "Three coats"; B.update(db);
+    B.wake(); await drain();
+    ok(B.display().colls.quests.length === 0 && B.pendingCount() === 0, "an edit to a quest deleted elsewhere is dropped");
+
+    // A new record placed after one deleted elsewhere still arrives, last in the list.
+    da = A.display(); da.colls.quests = [q("k1"), q("k2")]; A.update(da); await drain();
+    B.sock().drop();
+    da = A.display(); da.colls.quests = [q("k2")]; A.update(da); await drain();
+    db = B.display(); db.colls.quests = [q("k1"), q("n1"), q("k2")]; B.update(db);
+    B.wake(); await drain();
+    const ids = A.display().colls.quests.map((x) => x.id).join(",");
+    ok(ids === "k2,n1" && S.deepEqual(strip(B.display()), serverDoc(server)), "a record placed after a deleted one is kept, not lost");
+  }
+
+  // --- Rejections are reported ---
+  {
+    const server = makeServer();
+    const seen = [];
+    const A = client(server, { onReject: (list) => seen.push(...list) });
+    A.connect(); await drain();
+    let doc = A.display(); doc.colls.quests = [q("big", "x".repeat(140000))]; A.update(doc); await drain();
+    ok(seen.length === 1 && seen[0].reason === "too_big" && (A.display().colls.quests || []).length === 0, "a change the server refuses is reported and undone");
+  }
+
+  // --- A first upload bigger than one push ---
+  {
+    const server = makeServer();
+    const A = client(server);
+    const s = baseState();
+    for (let i = 0; i < 450; i++) s.tasks.push({ id: "t" + i, what: "Task " + i, quest: "q1" });
+    A.update(S.docFromState(s, true));
+    A.connect(); await drain();
+    ok(A.pendingCount() === 0 && (C.snapshot(server.store).colls.tasks || []).length === 450, "450 tasks upload in several pushes");
+    const order = C.snapshot(server.store).colls.tasks.map((t) => t.id);
+    ok(order[0] === "t0" && order[449] === "t449", "the upload keeps the order");
+    const B = client(server); B.connect(); await drain();
+    ok(B.display().colls.tasks.length === 450, "a new device gets everything");
+  }
+
+  // --- Offline edits stay small and survive a reload ---
+  {
+    const server = makeServer();
+    let saved = null;
+    const A = client(server, { onPersist: (d) => { saved = d; } });
+    A.connect(); await drain();
+    let doc = A.display(); doc.colls.quests = [q("q1")]; A.update(doc); await drain();
+    A.sock().drop();
+    for (let i = 0; i < 30; i++) { doc = A.display(); doc.colls.quests[0].notes = "draft " + i; A.update(doc); }
+    ok(A.pendingCount() === 1, "thirty saves of one field while offline queue as one edit");
+    A.close();
+    const again = client(server, { saved: saved });
+    ok(again.device === A.device && again.display().colls.quests[0].notes === "draft 29", "unsent edits come back after a reload");
+    again.connect(); await drain();
+    doc = again.display(); doc.colls.quests[0].name = "After reload"; again.update(doc); await drain();
+    const sq = C.snapshot(server.store).colls.quests[0];
+    ok(sq.notes === "draft 29" && sq.name === "After reload", "edits after a reload are not mistaken for duplicates");
+  }
+
+  // --- A device far behind gets a snapshot and keeps its own edits ---
+  {
+    const server = makeServer();
+    let saved = null;
+    const A = client(server), B = client(server, { onPersist: (d) => { saved = d; } });
+    A.connect(); B.connect(); await drain();
+    let doc = A.display(); doc.colls.quests = [q("q1")]; A.update(doc); await drain();
+    B.close();
+    for (let i = 0; i < 5; i++) { doc = A.display(); doc.colls.quests[0].name = "v" + i; A.update(doc); await drain(); }
+    C.compact(server.store, NOW + 1);
+    const B2 = client(server, { saved: saved });
+    let mine = B2.display(); mine.colls.quests[0].notes = "offline note"; B2.update(mine);
+    B2.connect(); await drain();
+    const got = B2.display().colls.quests[0];
+    ok(got.name === "v4" && got.notes === "offline note", "after the log is compacted, a late device catches up and keeps its edit");
+  }
+
+  console.log(fails ? fails + " failed" : "all passed");
+  process.exit(fails ? 1 : 0);
+}
+
+main().catch((e) => { console.log("FAIL crashed: " + (e && e.stack || e)); process.exit(1); });

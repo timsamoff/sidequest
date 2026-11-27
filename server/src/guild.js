@@ -15,6 +15,8 @@ export class Guild extends DurableObject {
       tx: (fn) => ctx.storage.transactionSync(fn)
     };
     initSchema(this.store);
+    // Keepalive pings are answered without waking the object, so an idle connection costs nothing.
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"t":"ping"}', '{"t":"pong"}'));
   }
 
   async fetch(request) {

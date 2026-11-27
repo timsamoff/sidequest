@@ -1,0 +1,370 @@
+// Sync for signed-in use: turns state into a guild document, finds what changed since the last save, and
+// keeps a guild's copy current over its WebSocket. Left out of the single-file build, which stays local-only.
+
+export var SYNC_PROTO = 1;
+// State list fields and the collection each one is stored as on the server.
+export var COLLS = { quests: "quests", tasks: "tasks", decisions: "decisions", workshop: "ideas", bin: "bin", jobs: "errands" };
+// Collections that follow the person, so they are only ever written to the personal guild.
+export var PERSONAL_COLLS = ["errands", "files"];
+export var GUILD_SETTINGS = ["blockWord", "wipLimit", "binDays"];
+// Settings that belong to one device and never sync.
+export var DEVICE_SETTINGS = ["theme", "lastBackup", "since", "dismissedUpdateVersion", "seenVersion", "affirmationBucket"];
+var PUSH_MAX = 200, PUSH_BYTES = 900000, PING_MS = 50000, BACKOFF_MAX = 30000;
+
+function plain(v) { return v !== null && typeof v === "object" && !Array.isArray(v); }
+function clone(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
+
+export function deepEqual(a, b) {
+  if (a === b) return true;
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  var ka = Object.keys(a), kb = Object.keys(b);
+  if (ka.length !== kb.length) return false;
+  for (var i = 0; i < ka.length; i++) {
+    if (!Object.prototype.hasOwnProperty.call(b, ka[i]) || !deepEqual(a[ka[i]], b[ka[i]])) return false;
+  }
+  return true;
+}
+
+// The document one guild holds for this state. `personal` adds errands, the hand, pins, and person settings.
+export function docFromState(s, personal) {
+  var colls = {}, gs = {};
+  Object.keys(COLLS).forEach(function (k) {
+    if (personal || PERSONAL_COLLS.indexOf(COLLS[k]) < 0) colls[COLLS[k]] = Array.isArray(s[k]) ? s[k] : [];
+  });
+  GUILD_SETTINGS.forEach(function (k) { gs[k] = s.settings[k]; });
+  var root = { guild: { start: s.start, days: s.days, hist: s.hist || {}, settings: gs } };
+  if (personal) {
+    var me = {};
+    Object.keys(s.settings).forEach(function (k) {
+      if (GUILD_SETTINGS.indexOf(k) < 0 && DEVICE_SETTINGS.indexOf(k) < 0 && k !== "brandmark") me[k] = s.settings[k];
+    });
+    root.me = { hand: s.hand || [], pins: s.pins || [], settings: me };
+    // The brandmark gets its own record, since an image would crowd the root past its size limit.
+    colls.files = s.settings.brandmark ? [{ id: "brandmark", data: s.settings.brandmark }] : [];
+  }
+  return clone({ root: root, colls: colls });
+}
+
+// Builds raw state from a guild document; `local` supplies the device settings. The caller runs normalize().
+export function stateFromDoc(doc, local) {
+  var root = doc.root || {}, g = root.guild || {}, me = root.me || {}, colls = doc.colls || {};
+  var settings = {};
+  DEVICE_SETTINGS.forEach(function (k) { if (local && local.settings && local.settings[k] !== undefined) settings[k] = local.settings[k]; });
+  Object.assign(settings, me.settings || {}, g.settings || {});
+  var files = colls.files || [], mark = files.filter(function (f) { return f.id === "brandmark"; })[0];
+  settings.brandmark = mark ? mark.data : "";
+  var s = { v: 5, start: g.start, days: g.days, hist: g.hist || {}, hand: me.hand || [], pins: me.pins || [], settings: settings };
+  Object.keys(COLLS).forEach(function (k) { s[k] = colls[COLLS[k]] || []; });
+  return clone(s);
+}
+
+// Longest increasing run of `seq`, returned as the set of its positions; those records keep their place.
+function lisPositions(seq) {
+  var tails = [], prev = new Array(seq.length);
+  for (var i = 0; i < seq.length; i++) {
+    var lo = 0, hi = tails.length;
+    while (lo < hi) { var mid = (lo + hi) >> 1; if (seq[tails[mid]] < seq[i]) lo = mid + 1; else hi = mid; }
+    prev[i] = lo > 0 ? tails[lo - 1] : -1;
+    tails[lo] = i;
+  }
+  var keep = {}, k = tails.length ? tails[tails.length - 1] : -1;
+  while (k >= 0) { keep[k] = true; k = prev[k]; }
+  return keep;
+}
+
+function diffRoot(prev, next, path, out) {
+  Object.keys(prev).forEach(function (k) {
+    if (!Object.prototype.hasOwnProperty.call(next, k)) out.push({ type: "unset", path: path.concat(k) });
+  });
+  Object.keys(next).forEach(function (k) {
+    var a = prev[k], b = next[k];
+    if (plain(a) && plain(b) && path.length < 6) diffRoot(a, b, path.concat(k), out);
+    else if (!deepEqual(a, b)) out.push({ type: "set", path: path.concat(k), value: b });
+  });
+}
+
+function diffColl(name, prev, next, out) {
+  var prevAt = {}, nextHas = {};
+  prev.forEach(function (r, i) { if (!(r.id in prevAt)) prevAt[r.id] = i; });
+  next.forEach(function (r) { nextHas[r.id] = true; });
+  prev.forEach(function (r) { if (!nextHas[r.id]) out.push({ type: "remove", coll: name, id: r.id }); });
+  var seen = {}, list = next.filter(function (r) { if (seen[r.id]) return false; seen[r.id] = true; return true; });
+  var olds = [], oldPos = [];
+  list.forEach(function (r, i) { if (r.id in prevAt) { olds.push(prevAt[r.id]); oldPos.push(i); } });
+  var keepIdx = lisPositions(olds), stays = {};
+  Object.keys(keepIdx).forEach(function (k) { stays[oldPos[k]] = true; });
+  list.forEach(function (r, i) {
+    var after = i ? list[i - 1].id : null;
+    if (!(r.id in prevAt)) { out.push({ type: "create", coll: name, id: r.id, record: r, after: after }); return; }
+    if (!stays[i]) out.push({ type: "move", coll: name, id: r.id, after: after });
+    var old = prev[prevAt[r.id]];
+    Object.keys(old).forEach(function (f) {
+      if (!Object.prototype.hasOwnProperty.call(r, f)) out.push({ type: "unset", coll: name, id: r.id, path: [f] });
+    });
+    Object.keys(r).forEach(function (f) {
+      if (f !== "id" && !deepEqual(old[f], r[f])) out.push({ type: "set", coll: name, id: r.id, path: [f], value: r[f] });
+    });
+  });
+}
+
+// The changes that turn document `prev` into `next`, in an order the server can apply one by one.
+export function diffDocs(prev, next) {
+  var out = [];
+  diffRoot(prev.root || {}, next.root || {}, [], out);
+  var pc = prev.colls || {}, nc = next.colls || {};
+  var names = Object.keys(nc);
+  Object.keys(pc).forEach(function (n) { if (names.indexOf(n) < 0) names.push(n); });
+  names.forEach(function (n) { diffColl(n, pc[n] || [], nc[n] || [], out); });
+  return clone(out);
+}
+
+function setPath(obj, path, value) {
+  var cur = obj;
+  for (var i = 0; i < path.length - 1; i++) {
+    if (cur[path[i]] === undefined) cur[path[i]] = {};
+    if (!plain(cur[path[i]])) return false;
+    cur = cur[path[i]];
+  }
+  cur[path[path.length - 1]] = value;
+  return true;
+}
+
+function unsetPath(obj, path) {
+  var cur = obj;
+  for (var i = 0; i < path.length - 1; i++) { if (!plain(cur[path[i]])) return; cur = cur[path[i]]; }
+  delete cur[path[path.length - 1]];
+}
+
+function placeAt(list, rec, after) {
+  if (after === undefined) { list.push(rec); return true; }
+  if (after === null) { list.unshift(rec); return true; }
+  for (var i = 0; i < list.length; i++) if (list[i].id === after) { list.splice(i + 1, 0, rec); return true; }
+  return false;
+}
+
+// Applies one change to a document the way the server does. Returns a reason when it cannot, or null.
+export function applyChange(doc, c) {
+  if (c.coll == null) {
+    doc.root = doc.root || {};
+    if (c.type === "set") return setPath(doc.root, c.path, clone(c.value)) ? null : "bad_path";
+    if (c.type === "unset") { unsetPath(doc.root, c.path); return null; }
+    return "bad_change";
+  }
+  doc.colls = doc.colls || {};
+  var list = doc.colls[c.coll] = doc.colls[c.coll] || [];
+  var at = -1;
+  for (var i = 0; i < list.length; i++) if (list[i].id === c.id) { at = i; break; }
+  if (c.type === "create") {
+    if (at >= 0) return "exists";
+    // A record placed after one deleted elsewhere goes last rather than being lost.
+    if (!placeAt(list, clone(c.record), c.after)) list.push(clone(c.record));
+    return null;
+  }
+  if (at < 0) return "gone";
+  if (c.type === "remove") { list.splice(at, 1); return null; }
+  if (c.type === "move") {
+    var rec = list.splice(at, 1)[0];
+    if (placeAt(list, rec, c.after)) return null;
+    list.splice(at, 0, rec);
+    return "gone";
+  }
+  if (c.type === "set") return setPath(list[at], c.path, clone(c.value)) ? null : "bad_path";
+  if (c.type === "unset") { unsetPath(list[at], c.path); return null; }
+  return "bad_change";
+}
+
+export function newDeviceId() {
+  var bytes = new Uint8Array(12);
+  window.crypto.getRandomValues(bytes);
+  return "d" + Array.from(bytes, function (b) { return b.toString(16).padStart(2, "0"); }).join("");
+}
+
+function samePath(a, b) { return a.length === b.length && a.every(function (k, i) { return k === b[i]; }); }
+function overlaps(a, b) { var n = Math.min(a.length, b.length); for (var i = 0; i < n; i++) if (a[i] !== b[i]) return false; return true; }
+
+// Keeps one guild in step with the server. `saved` is what dump() returned last time, so unsent edits and
+// their numbers survive a reload; reusing a number the server has seen would drop the edit as a duplicate.
+export function createGuildSync(opts) {
+  var saved = opts.saved || {};
+  var device = saved.device || opts.device || newDeviceId();
+  var base = saved.base || { root: {}, colls: {} }, seq = typeof saved.seq === "number" ? saved.seq : null;
+  var pending = saved.pending || [], lastN = saved.lastN || 0, display = null;
+  var ws = null, inFlight = 0, awaiting = null, status = "offline", stopped = true, retry = 0, retryTimer = null, pingTimer = null;
+  var timers = opts.timers || { set: function (f, ms) { return setTimeout(f, ms); }, clear: function (t) { clearTimeout(t); } };
+
+  function rebuild() {
+    display = clone(base);
+    pending.forEach(function (p) { applyChange(display, p.change); });
+  }
+  rebuild();
+
+  function setStatus(s) { if (s !== status) { status = s; if (opts.onStatus) opts.onStatus(s); } }
+  function changed(why) { if (opts.onChange) opts.onChange(clone(display), why); }
+  function persist() { if (opts.onPersist) opts.onPersist(dump()); }
+
+  function dump() { return clone({ device: device, base: base, seq: seq, pending: pending, lastN: lastN }); }
+
+  // An unsent edit to the same field as a newer one is replaced in place, so a long offline stretch stays small.
+  function enqueue(c) {
+    for (var i = pending.length - 1; i >= inFlight; i--) {
+      var p = pending[i].change;
+      if (c.coll == null ? p.coll != null : (p.coll !== c.coll || p.id !== c.id)) continue;
+      if (c.type === "set" && p.type === "set" && samePath(p.path, c.path)) { p.value = c.value; return; }
+      if (c.coll != null || !p.path || !c.path || overlaps(p.path, c.path)) break;
+    }
+    pending.push({ n: ++lastN, change: c });
+  }
+
+  // Records a local edit: `doc` is docFromState() of the state just saved.
+  function update(doc) {
+    var list = diffDocs(display, doc);
+    if (!list.length) return 0;
+    list.forEach(enqueue);
+    rebuild();
+    persist();
+    flush();
+    return list.length;
+  }
+
+  function send(msg) { try { ws.send(JSON.stringify(msg)); return true; } catch (e) { return false; } }
+
+  function flush() {
+    if (!ws || status !== "synced" && status !== "syncing" || inFlight || !pending.length) {
+      if (ws && !inFlight && !pending.length && status === "syncing") setStatus("synced");
+      return;
+    }
+    var batch = [], bytes = 0;
+    for (var i = 0; i < pending.length && batch.length < PUSH_MAX; i++) {
+      var item = Object.assign({ n: pending[i].n }, pending[i].change), size = JSON.stringify(item).length;
+      if (batch.length && bytes + size > PUSH_BYTES) break;
+      batch.push(item); bytes += size;
+    }
+    inFlight = batch.length;
+    setStatus("syncing");
+    if (!send({ t: "push", changes: batch })) inFlight = 0;
+  }
+
+  function dropThrough(n) { pending = pending.filter(function (p) { return p.n > n; }); }
+
+  function takeEntries(entries) {
+    var mine = false, theirs = false;
+    entries.forEach(function (e) {
+      if (seq !== null && e.seq <= seq) return;
+      applyChange(base, e.change);
+      seq = e.seq;
+      if (e.device === device) { mine = true; pending = pending.filter(function (p) { return p.n !== e.n; }); }
+      else theirs = true;
+    });
+    return { mine: mine, theirs: theirs };
+  }
+
+  function onMessage(raw) {
+    var msg;
+    try { msg = JSON.parse(raw); } catch (e) { return; }
+    if (!msg || typeof msg !== "object") return;
+    if (msg.t === "snapshot" || (msg.t === "changes" && msg.ackN !== undefined)) {
+      // The answer to hello: what the server has, and how far it got with this device's numbers.
+      if (msg.t === "snapshot") { base = { root: msg.root || {}, colls: msg.colls || {} }; seq = msg.seq; }
+      else takeEntries(msg.changes || []);
+      if (msg.seq !== undefined) seq = msg.seq;
+      dropThrough(msg.ackN || 0);
+      if (msg.ackN > lastN) lastN = msg.ackN;
+      inFlight = 0; awaiting = null;
+      rebuild(); persist();
+      setStatus(pending.length ? "syncing" : "synced");
+      changed("server");
+      flush();
+      return;
+    }
+    if (msg.t === "changes") {
+      if (seq !== null && msg.changes && msg.changes.length && msg.changes[0].seq > seq + 1) { reconnectNow(); return; }
+      var got = takeEntries(msg.changes || []);
+      rebuild(); persist();
+      if (got.theirs) changed("server");
+      if (awaiting && !pending.some(function (p) { return awaiting.indexOf(p.n) >= 0; })) { awaiting = null; inFlight = 0; flush(); }
+      return;
+    }
+    if (msg.t === "ack") {
+      var rejected = [];
+      (msg.results || []).forEach(function (r) {
+        if (r.ok && !r.dup) return;
+        var p = pending.filter(function (x) { return x.n === r.n; })[0];
+        if (!p) return;
+        if (!r.ok && r.reason !== "gap") rejected.push({ change: p.change, reason: r.reason });
+        if (r.ok || r.reason !== "gap") pending = pending.filter(function (x) { return x !== p; });
+      });
+      // Accepted edits stay queued until their broadcast arrives, so the page never flickers back.
+      var accepted = (msg.results || []).filter(function (r) { return r.ok && !r.dup; }).map(function (r) { return r.n; });
+      inFlight = 0;
+      if (rejected.length) { rebuild(); changed("rejected"); if (opts.onReject) opts.onReject(rejected); }
+      persist();
+      // The next batch waits until this one's broadcast has come back, so its edits are not sent twice.
+      awaiting = accepted.filter(function (n) { return pending.some(function (p) { return p.n === n; }); });
+      if (awaiting.length) inFlight = awaiting.length;
+      else { awaiting = null; flush(); }
+      return;
+    }
+    if (msg.t === "error" && opts.onError) opts.onError(msg.code);
+  }
+
+  function schedulePing() {
+    if (pingTimer) timers.clear(pingTimer);
+    pingTimer = timers.set(function () { if (ws) send({ t: "ping" }); schedulePing(); }, PING_MS);
+  }
+
+  function open() {
+    if (stopped || ws) return;
+    setStatus("connecting");
+    var sock;
+    try { sock = opts.socket(); } catch (e) { scheduleRetry(); return; }
+    ws = sock;
+    sock.onopen = function () {
+      retry = 0;
+      send({ t: "hello", proto: SYNC_PROTO, device: device, since: seq === null ? undefined : seq });
+      schedulePing();
+    };
+    sock.onmessage = function (ev) { if (ws === sock) onMessage(ev.data); };
+    sock.onclose = function (ev) {
+      if (ws !== sock) return;
+      ws = null; inFlight = 0; awaiting = null;
+      if (pingTimer) { timers.clear(pingTimer); pingTimer = null; }
+      setStatus("offline");
+      if (ev && ev.code === 4002) { stopped = true; if (opts.onError) opts.onError("proto"); return; }
+      scheduleRetry();
+    };
+    sock.onerror = function () { /* onclose follows */ };
+  }
+
+  function scheduleRetry() {
+    if (stopped || retryTimer) return;
+    var wait = Math.min(BACKOFF_MAX, 1000 * Math.pow(2, retry++));
+    retryTimer = timers.set(function () { retryTimer = null; open(); }, wait);
+  }
+
+  function reconnectNow() {
+    if (retryTimer) { timers.clear(retryTimer); retryTimer = null; }
+    if (ws) { var s = ws; ws = null; try { s.close(); } catch (e) { /* already closed */ } }
+    retry = 0;
+    open();
+  }
+
+  return {
+    update: update,
+    dump: dump,
+    display: function () { return clone(display); },
+    status: function () { return status; },
+    pendingCount: function () { return pending.length; },
+    device: device,
+    connect: function () { stopped = false; open(); },
+    // Called on focus and on coming back online, so a dropped connection doesn't wait out its backoff.
+    wake: function () { if (!stopped && !ws) reconnectNow(); },
+    close: function () {
+      stopped = true;
+      if (retryTimer) { timers.clear(retryTimer); retryTimer = null; }
+      if (pingTimer) { timers.clear(pingTimer); pingTimer = null; }
+      if (ws) { var s = ws; ws = null; try { s.close(1000, "closed"); } catch (e) { /* already closed */ } }
+      setStatus("offline");
+    }
+  };
+}
