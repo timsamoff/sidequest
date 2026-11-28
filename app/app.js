@@ -1,6 +1,6 @@
 import { state, ui, save, changed, autoVault, purgeBin, APP_NAME, APP_VERSION, loadFromDbIfAvailable, checkForAppUpdate, pickAffirmation, savesHeld } from "./state.js";
-import { account } from "./guild-view.js";
-import { renderGuildChrome, wireGuildSwitcher } from "./guilds-ui.js";
+import { account, guildOf, showsQuest, multiGuild } from "./guild-view.js";
+import { renderGuildChrome, wireGuildSwitcher, guildLabel, guildByTag, guildColor } from "./guilds-ui.js";
 import { CORE, BOTTOM, isCore, validPage, pageTitle, findAnyTask, findQuest, isLooseIssue, lateTasks, questNameTaken } from "./model.js";
 import { $, el, on, focusKey, setFocusKey, scrollTop, scrollToRow, notify, editInline, playSfx, inClaude, isStandalone, isNarrow, NARROW_QUERY } from "./dom.js";
 import { TODAY } from "./dates.js";
@@ -24,6 +24,9 @@ export function leaveSearch() { if (ui.view === "search") { ui.query = ""; var b
 // A framed copy scrolls its host page, so there the quest just opened is brought back into view.
 function framed() { try { return window.self !== window.top; } catch (e) { return true; } }
 export function go(view) {
+  // A quest from another guild (a pin, a search result, a link) opens in its guild.
+  var target = view.indexOf("quest:") === 0 ? findQuest(view.slice(6)) : null;
+  if (target && !showsQuest(target) && account.switchGuild) { account.switchGuild(guildOf(target)); notify("Now in " + guildLabel(guildOf(target)) + "."); }
   var fromList = ui.view === "projects", inQuest = ui.view.indexOf("quest:") === 0, toQuest = view.indexOf("quest:") === 0;
   if (fromList && toQuest) { ui.listY = window.pageYOffset || 0; ui.listQuest = view.slice(6); }
   else if (!(inQuest && (toQuest || view === "projects"))) { ui.listY = null; ui.listQuest = ""; }
@@ -89,6 +92,11 @@ export function renderChrome() {
     var b = el("button", { type: "button", "class": "tab" + (extra ? " " + extra : ""), "data-view": key });
     if (key === active) b.setAttribute("aria-current", "page");
     b.appendChild(el("span", null, label));
+    if (extra === "pinnedtab" && multiGuild()) {
+      var pq = findQuest(key.slice(6)), pg = guildByTag(guildOf(pq));
+      var sw = el("span", { "class": "gswatch pinswatch", title: pg ? pg.name : "" }); sw.style.setProperty("--gcolor", guildColor(pg && pg.color));
+      b.appendChild(sw);
+    }
     if (key === "today") { var n = lateTasks().length; if (n) b.appendChild(el("span", { "class": "badge tabbadge", "aria-label": n + " overdue" }, String(n))); }
     on(b, "click", function () { goTab(key); });
     host.appendChild(b);

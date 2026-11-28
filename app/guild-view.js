@@ -19,5 +19,9 @@ export function showsQuest(q) { return showsGuild(guildOf(q)); }
 // `status` is "", "local" (signed out on a server copy), or a sync state from createGuildSync().
 export var account = { user: null, status: "", signInUrl: "", signOut: null };
 export function setAccount(a) { Object.keys(a).forEach(function (k) { account[k] = a[k]; }); }
+// The guilds a quest can go to, as { tag, name } with "" for the personal guild.
+export function guildChoices() { return (account.guilds || []).map(function (g) { return { tag: g.personal ? "" : g.id, name: g.name }; }); }
+export function multiGuild() { return guildChoices().length > 1; }
+export function guildNameOf(tag) { var c = guildChoices().filter(function (x) { return x.tag === tag; })[0]; return c ? c.name : ""; }
 // Where a new quest goes until the guild picker asks: the open guild, or the personal guild from All guilds.
 export function newGuild() { return viewGuild(); }

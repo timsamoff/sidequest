@@ -891,6 +891,8 @@ li.tutorialtarget .qlink { text-decoration: underline; text-decoration-color: va
   .app .topbar > .tbleft { position: relative; }
   .app:has(#mguildName:not([hidden])) .topbar { padding-bottom: calc(var(--space-30) + 14px); }
 }
+.pinswatch { display: inline-block; flex: none; width: .55em; height: .55em; margin-left: var(--space-6); border-radius: 50%; background: var(--gcolor); box-shadow: 0 0 0 1px rgba(0, 0, 0, .35); }
+.actions .gswatch { display: inline-block; width: .6em; height: .6em; margin-right: var(--space-6); border-radius: 50%; background: var(--gcolor); box-shadow: 0 0 0 1px rgba(0, 0, 0, .35); }
 
 /* The launch splash: markup in index.html, behavior in app/splash.js. Also used inline by the landing site. */
 /* Viewport-relative sizing so the ~75% panel works in either orientation. */
@@ -1116,6 +1118,10 @@ function showsQuest(q) { return showsGuild(guildOf(q)); }
 // `status` is "", "local" (signed out on a server copy), or a sync state from createGuildSync().
 var account = { user: null, status: "", signInUrl: "", signOut: null };
 function setAccount(a) { Object.keys(a).forEach(function (k) { account[k] = a[k]; }); }
+// The guilds a quest can go to, as { tag, name } with "" for the personal guild.
+function guildChoices() { return (account.guilds || []).map(function (g) { return { tag: g.personal ? "" : g.id, name: g.name }; }); }
+function multiGuild() { return guildChoices().length > 1; }
+function guildNameOf(tag) { var c = guildChoices().filter(function (x) { return x.tag === tag; })[0]; return c ? c.name : ""; }
 // Where a new quest goes until the guild picker asks: the open guild, or the personal guild from All guilds.
 function newGuild() { return viewGuild(); }
 
@@ -1950,12 +1956,13 @@ function task(id, block, questId, what, done, steps, extra) {
 // A quest's lifecycle: "candidate" or "active". Promoted in place -- the
 // same record and id carry through candidate -> active -> vaulted, never a second record.
 function quest(id, name, status, extra) {
-  var p = { id: id, name: name, status: status, guild: "", start: "", days: 7, due: "", notes: "", vault: null, linkedQuestIds: [], hist: {}, lastSlip: null, wasPinned: false, justReopened: false, hideDone: { tasks: false, issues: false }, touched: "", sig: "", client: { org: "", poc: "", phone: "", email: "", address: "", website: "", coin: "", per: "Hour" } };
+  var p = { id: id, name: name, status: status, guild: "", by: "", start: "", days: 7, due: "", notes: "", vault: null, linkedQuestIds: [], hist: {}, lastSlip: null, wasPinned: false, justReopened: false, hideDone: { tasks: false, issues: false }, touched: "", sig: "", client: { org: "", poc: "", phone: "", email: "", address: "", website: "", coin: "", per: "Hour" } };
   if (extra) Object.keys(extra).forEach(function (k) { p[k] = extra[k]; });
   return p;
 }
 // The name other modules import. The single-file build cannot rename an import (`quest as makeQuest`), so this is a real export.
-function makeQuest(id, name, status, extra) { return quest(id, name, status, Object.assign({ guild: newGuild() }, extra)); }
+// `by` records the signed-in maker, who alone may move a Candidate to another guild.
+function makeQuest(id, name, status, extra) { return quest(id, name, status, Object.assign({ guild: newGuild(), by: account.user ? account.user.id : "" }, extra)); }
 function sampleData() {
   var n = new Date(), D = 86400000;
   var thisMon = Date.UTC(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7));
@@ -2200,7 +2207,7 @@ function normalize(s) {
         wasPinned: x.wasPinned === true,
         // A view choice per list: hide the resolved rows on this quest's page.
         hideDone: { tasks: !!(x.hideDone && x.hideDone.tasks === true), issues: !!(x.hideDone && x.hideDone.issues === true) },
-        touched: isISO(x.touched) ? x.touched : "", sig: S(x.sig, 20), guild: guildTag(x.guild),
+        touched: isISO(x.touched) ? x.touched : "", sig: S(x.sig, 20), guild: guildTag(x.guild), by: S(x.by, 64),
         // Validated below, once every quest's real id is known.
         linkedQuestIds: Array.isArray(linked) ? linked.filter(function (id) { return typeof id === "string"; }).slice(0, 60) : [],
         savedLinkIds: saved ? saved.filter(function (id) { return typeof id === "string"; }).slice(0, 60) : null,
@@ -3984,9 +3991,17 @@ function issueDialog(prefillQuestId) {
     return { msg: "“" + t.what + "” added as an issue to " + dispQuest(t) + "." };
   }, (fixedQuest ? "Log an issue on this quest." : "Log an issue on any open quest.") + " No due date is required, and the issue stays out of the Backlog. Find it in the Issues section of the quest’s details.");
 }
+// With more than one guild the dialog names the guild; from All guilds there's no default, so a guild must be picked.
+function guildField() {
+  if (!multiGuild()) return [];
+  var opts = guildChoices().map(function (c) { return { value: c.tag || "personal", label: c.name }; });
+  if (allGuildsOpen()) opts.unshift({ value: "", label: "Choose a guild" });
+  return [{ key: "guild", label: "Guild", type: "select", options: opts, value: allGuildsOpen() ? "" : (newGuild() || "personal") }];
+}
+
 function questDialog() {
   formDialog("New quest", [
-    { key: "name", label: "Quest name" },
+    { key: "name", label: "Quest name" }].concat(guildField(), [
     { key: "notes", label: "Notes", type: "textarea", rows: 5 },
     { key: "giverHeading", label: "Quest giver", type: "heading", collapsible: true, help: "quest-giver", emptyText: "Add Quest giver details", summaryKeys: ["giverOrg", "giverPoc"] },
     { key: "giverOrg", label: "Organization" },
@@ -3997,13 +4012,16 @@ function questDialog() {
     { key: "giverAddress", label: "Address", type: "textarea", rows: 3 },
     { key: "giverCoin", label: "Bounty", type: "money" },
     { key: "giverPer", label: "Per", type: "select", options: [{ value: "Hour", label: "Hour" }, { value: "Quest", label: "Quest" }] }
-  ], "Add quest", function (v) {
+  ]), "Add quest", function (v) {
     if (!v.name) return { field: "name", error: "Enter a title for the quest." };
-    if (questNameTaken(v.name)) return { field: "name", error: "A quest named “" + questNameTaken(v.name).name + "” already exists. Choose another name." };
+    if (multiGuild() && !v.guild) return { field: "guild", error: "Choose the guild this quest belongs to." };
+    var g = multiGuild() ? (v.guild === "personal" ? "" : v.guild) : newGuild();
+    if (questNameTaken(v.name, null, g)) return { field: "name", error: "A quest named “" + questNameTaken(v.name, null, g).name + "” already exists. Choose another name." };
     if (v.giverEmail && !isEmail(v.giverEmail)) return { field: "giverEmail", error: "The Quest giver email isn’t an address. Enter one like name@example.com, or leave it empty." };
     var coin = parseMoney(v.giverCoin, state.settings.coinFormat);
     var client = { org: v.giverOrg.slice(0, 200), poc: v.giverPoc.slice(0, 200), phone: v.giverPhone.slice(0, 200), email: v.giverEmail.slice(0, 200), address: v.giverAddress.slice(0, 500), website: v.giverWebsite.slice(0, 200), coin: coin, per: v.giverPer === "Quest" ? "Quest" : "Hour" };
-    state.quests.push(makeQuest(uid(), v.name.slice(0, 120), "candidate", { notes: v.notes.slice(0, 10000), client: client, start: iso(TODAY) })); changed();
+    state.quests.push(makeQuest(uid(), v.name.slice(0, 120), "candidate", { notes: v.notes.slice(0, 10000), client: client, start: iso(TODAY), guild: g })); changed();
+    if (g) return { msg: "“" + v.name + "” has been added to " + guildNameOf(g) + " as a candidate quest." };
     return { msg: "“" + v.name + "” has been added as a candidate quest to Quests." };
   }, "New quests appear in the Candidate quests section on the Quests page. The quest name is the only required field.");
 }
@@ -4306,6 +4324,26 @@ function wireGuildSwitcher() {
   window.addEventListener("resize", function () { closeLining(); });
 }
 
+// One button per guild; `except` leaves out the quest's own guild for Copy and Move. The open guild comes first.
+function pickGuild(title, intro, onPick, except) {
+  var open = openGuild();
+  var list = guildChoices().filter(function (c) { return c.tag !== except; });
+  list.sort(function (a, b) { return (b.tag === open) - (a.tag === open); });
+  openModal(title, function (body) {
+    body.appendChild(el("p", { "class": "first" }, intro));
+    var acts = el("div", { "class": "actions" });
+    list.forEach(function (c) {
+      var g = guildByTag(c.tag), b = el("button", { type: "button", "class": "small" + (c.tag === open ? " primary" : "") });
+      var sw = el("span", { "class": "gswatch", "aria-hidden": "true" }); sw.style.setProperty("--gcolor", guildColor(g && g.color));
+      b.appendChild(sw); b.appendChild(document.createTextNode(c.name));
+      on(b, "click", function () { closeModal(); onPick(c.tag); });
+      acts.appendChild(b);
+    });
+    acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Cancel"), "click", closeModal));
+    body.appendChild(acts);
+  });
+}
+
 function colorField(value) {
   var wrap = el("div", { "class": "colorpick", role: "radiogroup", "aria-label": "Guild color" });
   GUILD_COLORS.forEach(function (c) {
@@ -4597,6 +4635,7 @@ function startTutorial() {
 
 
 
+
 // Records the main burndown's and each quest's task counts on every change
 // (see recordHist() in model.js for how that history is kept and read back).
 function recordHistory() {
@@ -4773,6 +4812,32 @@ function restoreEntry(e) {
   }
   var where = e.kind === "idea" ? "the Workshop" : e.item.status === "candidate" ? "Candidate quests" : "the Quests page";
   changed(); notify(KIND_LABEL[e.kind] + " restored to " + where + ".");
+}
+
+// Copies a quest with its tasks and decisions into another guild under new ids; links, pins, and history stay behind.
+function copyQuestTo(p, g) {
+  var id = uid(), steps = {};
+  var q = JSON.parse(JSON.stringify(p));
+  Object.assign(q, { id: id, guild: g, name: uniqueQuestName(p.name, g), linkedQuestIds: [], hist: {}, wasPinned: false, touched: "", by: account.user ? account.user.id : "" });
+  var tasks = state.tasks.filter(function (t) { return t.questId === p.id; }).map(function (t) {
+    var c = JSON.parse(JSON.stringify(t));
+    c.id = uid(); c.questId = id;
+    c.steps = c.steps.map(function (s) { var n = Object.assign({}, s, { id: uid() }); steps[s.id] = n.id; return n; });
+    return c;
+  });
+  var decs = state.decisions.filter(function (d) { return steps[d.step]; }).map(function (d) { return Object.assign(JSON.parse(JSON.stringify(d)), { id: uid(), step: steps[d.step] }); });
+  state.quests.push(q); state.tasks = state.tasks.concat(tasks); state.decisions = state.decisions.concat(decs);
+  changed(); notify("Copied to " + guildNameOf(g) + " as “" + q.name + "”.");
+}
+
+// Only the Candidate's maker may move it, to fix a quest added to the wrong guild before anyone builds on it.
+function canMoveQuest(p) { return p.status === "candidate" && !p.vault && multiGuild() && !!account.user && p.by === account.user.id; }
+function moveQuestTo(p, g) {
+  var clash = questNameTaken(p.name, null, g);
+  if (clash) { notify("A quest named “" + clash.name + "” already exists in " + guildNameOf(g) + ". Rename this one first.", null, "problem"); return; }
+  p.guild = g; p.linkedQuestIds = []; removeLinksTo([p.id]);
+  changed(); notify("Moved to " + guildNameOf(g) + ".");
+  if (!showsQuest(p) && account.switchGuild) account.switchGuild(g);
 }
 
 // The open guild's Bin entries; ideas are personal, so theirs belong to the personal guild.
@@ -6258,6 +6323,7 @@ function openHandEditor() {
 
 
 
+
 // A vaulted quest’s tasks carry the vault mark, which the export’s task queries skip, so it is lifted while one runs.
 function whileUnvaulted(p, fn) {
   var marked = state.tasks.filter(function (t) { return t.questId === p.id && t.vault; }), saved = marked.map(function (t) { return t.vault; });
@@ -6844,6 +6910,14 @@ function renderQuestPage(root, id) {
   // The status dropdown is in the page title row (app.js); only a vaulted quest needs a button here.
   var ar = el("div", { "class": "actions questactions", style: "margin-top:14px" });
   if (readOnly) ar.appendChild(on(el("button", { type: "button", "class": "small primary", title: "Bring back to Quests" }, "Restore"), "click", function () { restoreEntry({ kind: "quest", list: "quests", item: p }); }));
+  if (!readOnly && multiGuild()) {
+    ar.appendChild(on(el("button", { type: "button", "class": "small", title: "Copy this quest and its tasks into another guild" }, "Copy to guild"), "click", function () {
+      pickGuild("Copy to guild", "Copy “" + p.name + "” and its tasks into which guild? This quest stays where it is.", function (g) { copyQuestTo(p, g); }, guildOf(p));
+    }));
+    if (canMoveQuest(p)) ar.appendChild(on(el("button", { type: "button", "class": "small", title: "Move this Candidate to another guild" }, "Move to guild"), "click", function () {
+      pickGuild("Move to guild", "Move “" + p.name + "” and its tasks to which guild? A Candidate you made can move until it’s promoted.", function (g) { moveQuestTo(p, g); }, guildOf(p));
+    }));
+  }
   // Sits outside .questmain so it renders last when stacked; CSS puts it back under the left column on wide screens.
   if (split) { split.appendChild(questChartsPanel(p)); if (ar.firstChild) split.appendChild(ar); } else { root.appendChild(ar); }
 }
@@ -7355,6 +7429,7 @@ function renderSettings(page) {
 
 
 
+
 /* views */
 // Added to the plan after its quest started: a scope change, marked on the task itself.
 // "1 of 3 steps", then "Est 6 h" -- with a bullet between them only when both show.
@@ -7836,11 +7911,17 @@ function renderWorkshop(root) {
     if (p.note) nm.appendChild(el("p", { "class": "hint notetext noteclamp", style: "margin-top:2px" }, p.note));
     row.appendChild(nm);
     var acts = el("div", { "class": "li-actions" });
-    acts.appendChild(on(el("button", { type: "button", "class": "small primary", title: "Make this a candidate quest" }, "Make quest"), "click", function () {
-      if (questNameTaken(p.text)) { notify("A quest named “" + questNameTaken(p.text).name + "” already exists. Rename this idea first.", null, "problem"); return; }
+    // Ideas are personal, so with more than one guild the new quest's guild is asked for.
+    function makeIn(g) {
+      var clash = questNameTaken(p.text, null, g);
+      if (clash) { notify("A quest named “" + clash.name + "” already exists" + (g ? " in " + guildNameOf(g) : "") + ". Rename this idea first.", null, "problem"); return; }
       state.workshop = state.workshop.filter(function (x) { return x.id !== p.id; });
-      state.quests.push(makeQuest(uid(), p.text, "candidate", { notes: p.note, start: iso(TODAY) })); changed();
-      notify("“" + p.text + "” is now a candidate quest. Find it under Candidate quests on the Quests page.");
+      state.quests.push(makeQuest(uid(), p.text, "candidate", { notes: p.note, start: iso(TODAY), guild: g })); changed();
+      notify(g ? "“" + p.text + "” is now a candidate quest in " + guildNameOf(g) + "." : "“" + p.text + "” is now a candidate quest. Find it under Candidate quests on the Quests page.");
+    }
+    acts.appendChild(on(el("button", { type: "button", "class": "small primary", title: "Make this a candidate quest" }, "Make quest"), "click", function () {
+      if (multiGuild()) pickGuild("Make quest", "Which guild should “" + p.text + "” go to?", makeIn);
+      else makeIn(newGuild());
     }));
     var rm = el("button", { type: "button", "class": "small danger", title: "Send this idea to the Vault" }, "Vault");
     on(rm, "click", function () { removeToVault(p, "Idea"); });
@@ -8378,6 +8459,9 @@ function leaveSearch() { if (ui.view === "search") { ui.query = ""; var b = $("s
 // A framed copy scrolls its host page, so there the quest just opened is brought back into view.
 function framed() { try { return window.self !== window.top; } catch (e) { return true; } }
 function go(view) {
+  // A quest from another guild (a pin, a search result, a link) opens in its guild.
+  var target = view.indexOf("quest:") === 0 ? findQuest(view.slice(6)) : null;
+  if (target && !showsQuest(target) && account.switchGuild) { account.switchGuild(guildOf(target)); notify("Now in " + guildLabel(guildOf(target)) + "."); }
   var fromList = ui.view === "projects", inQuest = ui.view.indexOf("quest:") === 0, toQuest = view.indexOf("quest:") === 0;
   if (fromList && toQuest) { ui.listY = window.pageYOffset || 0; ui.listQuest = view.slice(6); }
   else if (!(inQuest && (toQuest || view === "projects"))) { ui.listY = null; ui.listQuest = ""; }
@@ -8443,6 +8527,11 @@ function renderChrome() {
     var b = el("button", { type: "button", "class": "tab" + (extra ? " " + extra : ""), "data-view": key });
     if (key === active) b.setAttribute("aria-current", "page");
     b.appendChild(el("span", null, label));
+    if (extra === "pinnedtab" && multiGuild()) {
+      var pq = findQuest(key.slice(6)), pg = guildByTag(guildOf(pq));
+      var sw = el("span", { "class": "gswatch pinswatch", title: pg ? pg.name : "" }); sw.style.setProperty("--gcolor", guildColor(pg && pg.color));
+      b.appendChild(sw);
+    }
     if (key === "today") { var n = lateTasks().length; if (n) b.appendChild(el("span", { "class": "badge tabbadge", "aria-label": n + " overdue" }, String(n))); }
     on(b, "click", function () { goTab(key); });
     host.appendChild(b);

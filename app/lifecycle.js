@@ -4,9 +4,10 @@ import { playConfetti } from "./confetti.js";
 import { TODAY, iso } from "./dates.js";
 import { closeModal, confirmDialog, openModal } from "./dialogs.js";
 import { el, notify, on, playSfx, setFocusKey, uid } from "./dom.js";
+import { uniqueQuestName } from "./model.js";
 import { activeQuests, allLiveQuests, guildKeys, questNameTaken, findQuest, isPinned, openIssues, questRemainingUnits, questState, questTasksAllDone, questTotalUnits, recordHist, remainingUnits, short, totalUnits } from "./model.js";
 import { changed, guildValues, normalize, removeLinksTo, removeQuestTasks, save, setState, state } from "./state.js";
-import { guildOf, showsGuild, showsQuest } from "./guild-view.js";
+import { account, guildNameOf, guildOf, multiGuild, showsGuild, showsQuest } from "./guild-view.js";
 import { KIND_LABEL } from "./views.js";
 
 // Records the main burndown's and each quest's task counts on every change
@@ -185,6 +186,32 @@ export function restoreEntry(e) {
   }
   var where = e.kind === "idea" ? "the Workshop" : e.item.status === "candidate" ? "Candidate quests" : "the Quests page";
   changed(); notify(KIND_LABEL[e.kind] + " restored to " + where + ".");
+}
+
+// Copies a quest with its tasks and decisions into another guild under new ids; links, pins, and history stay behind.
+export function copyQuestTo(p, g) {
+  var id = uid(), steps = {};
+  var q = JSON.parse(JSON.stringify(p));
+  Object.assign(q, { id: id, guild: g, name: uniqueQuestName(p.name, g), linkedQuestIds: [], hist: {}, wasPinned: false, touched: "", by: account.user ? account.user.id : "" });
+  var tasks = state.tasks.filter(function (t) { return t.questId === p.id; }).map(function (t) {
+    var c = JSON.parse(JSON.stringify(t));
+    c.id = uid(); c.questId = id;
+    c.steps = c.steps.map(function (s) { var n = Object.assign({}, s, { id: uid() }); steps[s.id] = n.id; return n; });
+    return c;
+  });
+  var decs = state.decisions.filter(function (d) { return steps[d.step]; }).map(function (d) { return Object.assign(JSON.parse(JSON.stringify(d)), { id: uid(), step: steps[d.step] }); });
+  state.quests.push(q); state.tasks = state.tasks.concat(tasks); state.decisions = state.decisions.concat(decs);
+  changed(); notify("Copied to " + guildNameOf(g) + " as “" + q.name + "”.");
+}
+
+// Only the Candidate's maker may move it, to fix a quest added to the wrong guild before anyone builds on it.
+export function canMoveQuest(p) { return p.status === "candidate" && !p.vault && multiGuild() && !!account.user && p.by === account.user.id; }
+export function moveQuestTo(p, g) {
+  var clash = questNameTaken(p.name, null, g);
+  if (clash) { notify("A quest named “" + clash.name + "” already exists in " + guildNameOf(g) + ". Rename this one first.", null, "problem"); return; }
+  p.guild = g; p.linkedQuestIds = []; removeLinksTo([p.id]);
+  changed(); notify("Moved to " + guildNameOf(g) + ".");
+  if (!showsQuest(p) && account.switchGuild) account.switchGuild(g);
 }
 
 // The open guild's Bin entries; ideas are personal, so theirs belong to the personal guild.

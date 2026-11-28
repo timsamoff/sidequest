@@ -4,7 +4,7 @@ import { notify, newPin, inClaude, playSfx } from "./dom.js";
 import { recordHistory, recordQuestHistory, sweepQuestCompletion } from "./lifecycle.js";
 import { renderAll } from "./app.js";
 import { isDialCode, setPhoneMemory } from "./phone.js";
-import { newGuild, guildsOn } from "./guild-view.js";
+import { newGuild, guildsOn, account } from "./guild-view.js";
 
 export var KEY2 = "sidequest-template-v1", UIKEY = "sidequest-template-ui";
 export var STATUSES = ["Not started", "In progress", "Completed"];
@@ -24,12 +24,13 @@ export function task(id, block, questId, what, done, steps, extra) {
 // A quest's lifecycle: "candidate" or "active". Promoted in place -- the
 // same record and id carry through candidate -> active -> vaulted, never a second record.
 export function quest(id, name, status, extra) {
-  var p = { id: id, name: name, status: status, guild: "", start: "", days: 7, due: "", notes: "", vault: null, linkedQuestIds: [], hist: {}, lastSlip: null, wasPinned: false, justReopened: false, hideDone: { tasks: false, issues: false }, touched: "", sig: "", client: { org: "", poc: "", phone: "", email: "", address: "", website: "", coin: "", per: "Hour" } };
+  var p = { id: id, name: name, status: status, guild: "", by: "", start: "", days: 7, due: "", notes: "", vault: null, linkedQuestIds: [], hist: {}, lastSlip: null, wasPinned: false, justReopened: false, hideDone: { tasks: false, issues: false }, touched: "", sig: "", client: { org: "", poc: "", phone: "", email: "", address: "", website: "", coin: "", per: "Hour" } };
   if (extra) Object.keys(extra).forEach(function (k) { p[k] = extra[k]; });
   return p;
 }
 // The name other modules import. The single-file build cannot rename an import (`quest as makeQuest`), so this is a real export.
-export function makeQuest(id, name, status, extra) { return quest(id, name, status, Object.assign({ guild: newGuild() }, extra)); }
+// `by` records the signed-in maker, who alone may move a Candidate to another guild.
+export function makeQuest(id, name, status, extra) { return quest(id, name, status, Object.assign({ guild: newGuild(), by: account.user ? account.user.id : "" }, extra)); }
 export function sampleData() {
   var n = new Date(), D = 86400000;
   var thisMon = Date.UTC(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7));
@@ -274,7 +275,7 @@ export function normalize(s) {
         wasPinned: x.wasPinned === true,
         // A view choice per list: hide the resolved rows on this quest's page.
         hideDone: { tasks: !!(x.hideDone && x.hideDone.tasks === true), issues: !!(x.hideDone && x.hideDone.issues === true) },
-        touched: isISO(x.touched) ? x.touched : "", sig: S(x.sig, 20), guild: guildTag(x.guild),
+        touched: isISO(x.touched) ? x.touched : "", sig: S(x.sig, 20), guild: guildTag(x.guild), by: S(x.by, 64),
         // Validated below, once every quest's real id is known.
         linkedQuestIds: Array.isArray(linked) ? linked.filter(function (id) { return typeof id === "string"; }).slice(0, 60) : [],
         savedLinkIds: saved ? saved.filter(function (id) { return typeof id === "string"; }).slice(0, 60) : null,

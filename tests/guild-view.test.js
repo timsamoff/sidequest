@@ -136,6 +136,43 @@ async function main() {
   doc.querySelectorAll("#guildList button")[3].click();
   ok(/paid plan/.test(doc.getElementById("modalBody").textContent), "New guild on a free plan points to the paid plan");
   D.closeModal();
+  // Protections against the wrong guild, Copy, Move, and opening a quest from another guild.
+  const Dg = await import("../app/dialogs.js?run=" + counter), Lf = L;
+  G.setAccount({ user: { id: "u1" }, switchGuild: (t) => { switched.push(t); G.setGuildView(t); } });
+  G.setGuildView(G.ALL_GUILDS);
+  Dg.questDialog();
+  const sel = doc.getElementById("f-guild");
+  ok(sel && sel.value === "" && sel.options.length === 3, "from All guilds, New quest has a Guild line with no default");
+  doc.getElementById("f-name").value = "Brand new";
+  doc.querySelector("#modalBody .actions button.primary").click();
+  ok(/Choose the guild/.test(doc.getElementById("modalBody").textContent) && !s.quests.some((q) => q.name === "Brand new"), "it won't add a quest until a guild is picked");
+  sel.value = "work";
+  doc.querySelector("#modalBody .actions button.primary").click();
+  const made2 = s.quests.find((q) => q.name === "Brand new");
+  ok(made2 && made2.guild === "work" && made2.by === "u1", "the quest goes to the picked guild and records its maker");
+  G.setGuildView("");
+  Dg.questDialog();
+  ok(doc.getElementById("f-guild").value === "personal", "in a guild, New quest defaults to that guild");
+  D.closeModal();
+
+  const before = s.tasks.length;
+  s.tasks.push(St.task("ct1", 1, "p1", "Copy me", "", [St.st("cs1", "Step", false)]));
+  s.decisions.push({ id: "cd1", step: "cs1", q: "Which?", a: "" });
+  Lf.copyQuestTo(s.quests.find((q) => q.id === "p1"), "work");
+  const copy = s.quests.find((q) => q.guild === "work" && q.name === "Paint the shed");
+  const ctask = copy && s.tasks.find((t) => t.questId === copy.id && t.what === "Copy me");
+  ok(copy && copy.id !== "p1" && ctask && ctask.id !== "ct1", "Copy to guild makes a new quest with new task ids in the target guild");
+  ok(ctask && s.decisions.some((d) => d.step === ctask.steps[0].id && d.id !== "cd1") && s.quests.find((q) => q.id === "p1").guild === "", "decisions follow the copy, and the original stays put");
+
+  const cand = St.makeQuest("mv1", "Wrong place", "candidate", { guild: "" });
+  s.quests.push(cand);
+  ok(Lf.canMoveQuest(cand) && !Lf.canMoveQuest(St.quest("mv2", "Theirs", "candidate", { by: "someone" })) && !Lf.canMoveQuest(s.quests.find((q) => q.id === "w1")), "only the maker of a Candidate may move it");
+  Lf.moveQuestTo(cand, "work");
+  ok(cand.guild === "work", "Move to guild retags the Candidate");
+
+  G.setGuildView("");
+  A.go("quest:w1");
+  ok(G.openGuild() === "work" && /Now in Work/.test(doc.body.textContent), "opening a quest from another guild switches to it with a toast");
   G.setAccount({ guilds: [{ id: "me1", name: "My guild", role: "guildmaster", personal: true }] });
   A.renderChrome();
   ok(doc.getElementById("guildStrap").hidden, "one guild hides the strap");
@@ -144,7 +181,7 @@ async function main() {
 
   G.clearGuildView();
   ok(St.withSharedGuilds(restored) === restored, "signed out, a restore replaces everything as before");
-  ok(M.liveQuests().length === 4, "signing out shows everything again");
+  ok(M.liveQuests().length === s.quests.filter((q) => !q.vault).length && M.liveQuests().length > 4, "signing out shows everything again");
 
   console.log(fails ? fails + " failed" : "all passed");
   process.exit(fails ? 1 : 0);

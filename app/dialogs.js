@@ -1,5 +1,5 @@
 import { state, ui, changed, isISO, task, makeQuest } from "./state.js";
-import { guildOf } from "./guild-view.js";
+import { guildOf, guildChoices, guildNameOf, multiGuild, allGuildsOpen, newGuild } from "./guild-view.js";
 import { iso, addDays, fmtY, TODAY } from "./dates.js";
 import {
   wpC, questNameTaken, questDueLimit, liveQuests, findQuest, dispQuest, nextTask, findTask,
@@ -251,9 +251,17 @@ export function issueDialog(prefillQuestId) {
     return { msg: "“" + t.what + "” added as an issue to " + dispQuest(t) + "." };
   }, (fixedQuest ? "Log an issue on this quest." : "Log an issue on any open quest.") + " No due date is required, and the issue stays out of the Backlog. Find it in the Issues section of the quest’s details.");
 }
+// With more than one guild the dialog names the guild; from All guilds there's no default, so a guild must be picked.
+function guildField() {
+  if (!multiGuild()) return [];
+  var opts = guildChoices().map(function (c) { return { value: c.tag || "personal", label: c.name }; });
+  if (allGuildsOpen()) opts.unshift({ value: "", label: "Choose a guild" });
+  return [{ key: "guild", label: "Guild", type: "select", options: opts, value: allGuildsOpen() ? "" : (newGuild() || "personal") }];
+}
+
 export function questDialog() {
   formDialog("New quest", [
-    { key: "name", label: "Quest name" },
+    { key: "name", label: "Quest name" }].concat(guildField(), [
     { key: "notes", label: "Notes", type: "textarea", rows: 5 },
     { key: "giverHeading", label: "Quest giver", type: "heading", collapsible: true, help: "quest-giver", emptyText: "Add Quest giver details", summaryKeys: ["giverOrg", "giverPoc"] },
     { key: "giverOrg", label: "Organization" },
@@ -264,13 +272,16 @@ export function questDialog() {
     { key: "giverAddress", label: "Address", type: "textarea", rows: 3 },
     { key: "giverCoin", label: "Bounty", type: "money" },
     { key: "giverPer", label: "Per", type: "select", options: [{ value: "Hour", label: "Hour" }, { value: "Quest", label: "Quest" }] }
-  ], "Add quest", function (v) {
+  ]), "Add quest", function (v) {
     if (!v.name) return { field: "name", error: "Enter a title for the quest." };
-    if (questNameTaken(v.name)) return { field: "name", error: "A quest named “" + questNameTaken(v.name).name + "” already exists. Choose another name." };
+    if (multiGuild() && !v.guild) return { field: "guild", error: "Choose the guild this quest belongs to." };
+    var g = multiGuild() ? (v.guild === "personal" ? "" : v.guild) : newGuild();
+    if (questNameTaken(v.name, null, g)) return { field: "name", error: "A quest named “" + questNameTaken(v.name, null, g).name + "” already exists. Choose another name." };
     if (v.giverEmail && !isEmail(v.giverEmail)) return { field: "giverEmail", error: "The Quest giver email isn’t an address. Enter one like name@example.com, or leave it empty." };
     var coin = parseMoney(v.giverCoin, state.settings.coinFormat);
     var client = { org: v.giverOrg.slice(0, 200), poc: v.giverPoc.slice(0, 200), phone: v.giverPhone.slice(0, 200), email: v.giverEmail.slice(0, 200), address: v.giverAddress.slice(0, 500), website: v.giverWebsite.slice(0, 200), coin: coin, per: v.giverPer === "Quest" ? "Quest" : "Hour" };
-    state.quests.push(makeQuest(uid(), v.name.slice(0, 120), "candidate", { notes: v.notes.slice(0, 10000), client: client, start: iso(TODAY) })); changed();
+    state.quests.push(makeQuest(uid(), v.name.slice(0, 120), "candidate", { notes: v.notes.slice(0, 10000), client: client, start: iso(TODAY), guild: g })); changed();
+    if (g) return { msg: "“" + v.name + "” has been added to " + guildNameOf(g) + " as a candidate quest." };
     return { msg: "“" + v.name + "” has been added as a candidate quest to Quests." };
   }, "New quests appear in the Candidate quests section on the Quests page. The quest name is the only required field.");
 }

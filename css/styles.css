@@ -656,3 +656,5 @@ li.tutorialtarget .qlink { text-decoration: underline; text-decoration-color: va
   .app .topbar > .tbleft { position: relative; }
   .app:has(#mguildName:not([hidden])) .topbar { padding-bottom: calc(var(--space-30) + 14px); }
 }
+.pinswatch { display: inline-block; flex: none; width: .55em; height: .55em; margin-left: var(--space-6); border-radius: 50%; background: var(--gcolor); box-shadow: 0 0 0 1px rgba(0, 0, 0, .35); }
+.actions .gswatch { display: inline-block; width: .6em; height: .6em; margin-right: var(--space-6); border-radius: 50%; background: var(--gcolor); box-shadow: 0 0 0 1px rgba(0, 0, 0, .35); }

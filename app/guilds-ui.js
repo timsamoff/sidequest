@@ -1,6 +1,6 @@
 // The guild switcher: the open guild's name, the strap that opens the guild list, and New guild.
 // It draws from `account` (filled by session.js), so it shows nothing signed out or in the single-file build.
-import { account, ALL_GUILDS, openGuild } from "./guild-view.js";
+import { account, ALL_GUILDS, openGuild, guildChoices } from "./guild-view.js";
 import { $, el, on, setMsg } from "./dom.js";
 import { openModal, closeModal } from "./dialogs.js";
 
@@ -98,6 +98,26 @@ export function wireGuildSwitcher() {
     if (!e.target.closest("#guildLining") && !e.target.closest(".gstrap")) closeLining();
   });
   window.addEventListener("resize", function () { closeLining(); });
+}
+
+// One button per guild; `except` leaves out the quest's own guild for Copy and Move. The open guild comes first.
+export function pickGuild(title, intro, onPick, except) {
+  var open = openGuild();
+  var list = guildChoices().filter(function (c) { return c.tag !== except; });
+  list.sort(function (a, b) { return (b.tag === open) - (a.tag === open); });
+  openModal(title, function (body) {
+    body.appendChild(el("p", { "class": "first" }, intro));
+    var acts = el("div", { "class": "actions" });
+    list.forEach(function (c) {
+      var g = guildByTag(c.tag), b = el("button", { type: "button", "class": "small" + (c.tag === open ? " primary" : "") });
+      var sw = el("span", { "class": "gswatch", "aria-hidden": "true" }); sw.style.setProperty("--gcolor", guildColor(g && g.color));
+      b.appendChild(sw); b.appendChild(document.createTextNode(c.name));
+      on(b, "click", function () { closeModal(); onPick(c.tag); });
+      acts.appendChild(b);
+    });
+    acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Cancel"), "click", closeModal));
+    body.appendChild(acts);
+  });
 }
 
 function colorField(value) {

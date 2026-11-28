@@ -1,6 +1,6 @@
 /* a quest's page and the task detail */
 import { go, renderView } from "./app.js";
-import { guildOf } from "./guild-view.js";
+import { guildOf, multiGuild } from "./guild-view.js";
 import { questRangeBlock } from "./chart.js";
 import { TODAY, fmt, fmtY, iso, parseISO } from "./dates.js";
 import { decisionDialog, decisionEditDialog, formDialog, issueDialog, linkQuestDialog, openModal, slipDialog, taskDialog } from "./dialogs.js";
@@ -8,7 +8,8 @@ import { phoneField } from "./phone.js";
 import { autosize, emailField, editInline, el, formatMoney, helpLink, moneyInput, notify, on, pencilButton, playSfx, scrollToRow, setFocusKey, uid, setMsg } from "./dom.js";
 import { buildExportSnapshot, exportFileName, exportHasIssues, exportSides, renderExportDocument } from "./export.js";
 import { saveFile } from "./files.js";
-import { removeNow, restoreEntry } from "./lifecycle.js";
+import { canMoveQuest, copyQuestTo, moveQuestTo, removeNow, restoreEntry } from "./lifecycle.js";
+import { pickGuild } from "./guilds-ui.js";
 import { blockForDate, dateProblems, decisionFor, dispQuest, estimateWarning, findQuest, fmtHoursLong, isClosed, isDusty, isLate, launchItems, linkedQuests, liveQuests, pset, questEstimate, questMeta, questTasks, setStatus, short, sortTasks, syncFromSteps, taskEnd, taskStart, unlinkQuests, wd, wl } from "./model.js";
 import { STATUSES, UNPURSUED, changed, isISO, save, state, ui } from "./state.js";
 import { addedChip, burnParts, stepsAndEst, wireMilestoneDiamonds, withHelp } from "./views.js";
@@ -599,6 +600,14 @@ export function renderQuestPage(root, id) {
   // The status dropdown is in the page title row (app.js); only a vaulted quest needs a button here.
   var ar = el("div", { "class": "actions questactions", style: "margin-top:14px" });
   if (readOnly) ar.appendChild(on(el("button", { type: "button", "class": "small primary", title: "Bring back to Quests" }, "Restore"), "click", function () { restoreEntry({ kind: "quest", list: "quests", item: p }); }));
+  if (!readOnly && multiGuild()) {
+    ar.appendChild(on(el("button", { type: "button", "class": "small", title: "Copy this quest and its tasks into another guild" }, "Copy to guild"), "click", function () {
+      pickGuild("Copy to guild", "Copy “" + p.name + "” and its tasks into which guild? This quest stays where it is.", function (g) { copyQuestTo(p, g); }, guildOf(p));
+    }));
+    if (canMoveQuest(p)) ar.appendChild(on(el("button", { type: "button", "class": "small", title: "Move this Candidate to another guild" }, "Move to guild"), "click", function () {
+      pickGuild("Move to guild", "Move “" + p.name + "” and its tasks to which guild? A Candidate you made can move until it’s promoted.", function (g) { moveQuestTo(p, g); }, guildOf(p));
+    }));
+  }
   // Sits outside .questmain so it renders last when stacked; CSS puts it back under the left column on wide screens.
   if (split) { split.appendChild(questChartsPanel(p)); if (ar.firstChild) split.appendChild(ar); } else { root.appendChild(ar); }
 }

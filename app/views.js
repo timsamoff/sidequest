@@ -9,7 +9,8 @@ import { binEntries, binVaultEntry, deleteFromBin, emptyBin, questStatusSelect, 
 import { questNameTaken, activeQuests, backlogTasks, candidateQuests, checkpointStep, checkpoints, counted, dispQuest, findQuest, findTask, fmtHours, globalActual, isClosed, isDusty, isLate, isPinned, lateTasks, live, liveQuests, nextTask, openIssues, ordered, pinPage, planCounted, planned, pset, questMeta, questRemainingUnits, questTotalUnits, remainingUnits, short, sortTasks, taskEnd, taskStart, totalUnits, unpinPage, validPage, wl } from "./model.js";
 import { addRowControls, buildDetail, setRowOpen } from "./quest-page.js";
 import { APP_VERSION, changed, guildValues, makeQuest, quest, releaseFileUrl, save, state, ui } from "./state.js";
-import { viewGuild } from "./guild-view.js";
+import { viewGuild, multiGuild, guildNameOf, newGuild } from "./guild-view.js";
+import { pickGuild } from "./guilds-ui.js";
 import { startTutorial } from "./tutorial.js";
 
 /* views */
@@ -493,11 +494,17 @@ export function renderWorkshop(root) {
     if (p.note) nm.appendChild(el("p", { "class": "hint notetext noteclamp", style: "margin-top:2px" }, p.note));
     row.appendChild(nm);
     var acts = el("div", { "class": "li-actions" });
-    acts.appendChild(on(el("button", { type: "button", "class": "small primary", title: "Make this a candidate quest" }, "Make quest"), "click", function () {
-      if (questNameTaken(p.text)) { notify("A quest named “" + questNameTaken(p.text).name + "” already exists. Rename this idea first.", null, "problem"); return; }
+    // Ideas are personal, so with more than one guild the new quest's guild is asked for.
+    function makeIn(g) {
+      var clash = questNameTaken(p.text, null, g);
+      if (clash) { notify("A quest named “" + clash.name + "” already exists" + (g ? " in " + guildNameOf(g) : "") + ". Rename this idea first.", null, "problem"); return; }
       state.workshop = state.workshop.filter(function (x) { return x.id !== p.id; });
-      state.quests.push(makeQuest(uid(), p.text, "candidate", { notes: p.note, start: iso(TODAY) })); changed();
-      notify("“" + p.text + "” is now a candidate quest. Find it under Candidate quests on the Quests page.");
+      state.quests.push(makeQuest(uid(), p.text, "candidate", { notes: p.note, start: iso(TODAY), guild: g })); changed();
+      notify(g ? "“" + p.text + "” is now a candidate quest in " + guildNameOf(g) + "." : "“" + p.text + "” is now a candidate quest. Find it under Candidate quests on the Quests page.");
+    }
+    acts.appendChild(on(el("button", { type: "button", "class": "small primary", title: "Make this a candidate quest" }, "Make quest"), "click", function () {
+      if (multiGuild()) pickGuild("Make quest", "Which guild should “" + p.text + "” go to?", makeIn);
+      else makeIn(newGuild());
     }));
     var rm = el("button", { type: "button", "class": "small danger", title: "Send this idea to the Vault" }, "Vault");
     on(rm, "click", function () { removeToVault(p, "Idea"); });
