@@ -4,7 +4,7 @@ import { notify, newPin, inClaude, playSfx } from "./dom.js";
 import { recordHistory, recordQuestHistory, sweepQuestCompletion } from "./lifecycle.js";
 import { renderAll } from "./app.js";
 import { isDialCode, setPhoneMemory } from "./phone.js";
-import { newGuild, guildsOn, account } from "./guild-view.js";
+import { newGuild, guildsOn, account, guildNameOf } from "./guild-view.js";
 
 export var KEY2 = "sidequest-template-v1", UIKEY = "sidequest-template-ui";
 export var STATUSES = ["Not started", "In progress", "Completed"];
@@ -153,7 +153,7 @@ export function defaults() {
     tasks: d.tasks, hist: d.hist,
     decisions: d.decisions, quests: d.quests, workshop: d.workshop, jobs: d.jobs, hand: [], bin: [],
     pins: ["quest:pApp"],
-    settings: { theme: "auto", dateFormat: "us", coinFormat: "us", blockWord: "Sprint", hideWelcome: false, showSplash: true, animatedBurndown: true, animatedReroll: true, lastBackup: "", since: iso(TODAY), binDays: 30, dustDays: 30, wipLimit: 0, contact: { name: "", company: "", phone: "", email: "", address: "", website: "" }, brandmark: "", audio: true, completionFx: true, hideDoneErrands: false, hideDoneTasks: true, hideBacklog: false, dialCode: "1", affirmationBucket: [], dismissedUpdateVersion: "", seenVersion: "" }
+    settings: { theme: "auto", dateFormat: "us", coinFormat: "us", blockWord: "Sprint", hideWelcome: false, showSplash: true, animatedBurndown: true, animatedReroll: true, lastBackup: "", since: iso(TODAY), binDays: 30, dustDays: 30, wipLimit: 0, contact: { name: "", company: "", phone: "", email: "", address: "", website: "" }, brandmark: "", audio: true, completionFx: true, hideDoneErrands: false, hideDoneTasks: true, hideBacklog: false, dialCode: "1", affirmationBucket: [], dismissedUpdateVersion: "", seenVersion: "", guildOrgs: {} }
   };
 }
 
@@ -372,6 +372,10 @@ export function normalize(s) {
       if (rawPurge === 0) d.settings.binDays = 90;
       else if (BIN_DAYS.indexOf(rawPurge) >= 0) d.settings.binDays = rawPurge;
     }
+    // A person's Organization for each shared guild, set on the Calling card while that guild is open.
+    if (s.settings.guildOrgs && typeof s.settings.guildOrgs === "object") Object.keys(s.settings.guildOrgs).slice(0, 400).forEach(function (g) {
+      if (guildTag(g) && typeof s.settings.guildOrgs[g] === "string") d.settings.guildOrgs[g] = S(s.settings.guildOrgs[g], 200);
+    });
     if (s.settings.contact && typeof s.settings.contact === "object") {
       var c = s.settings.contact;
       d.settings.contact = { name: S(c.name, 200), company: S(c.company, 200), phone: S(c.phone, 200), email: S(c.email, 200), address: S(c.address, 500), website: S(c.website, 200) };
@@ -485,6 +489,12 @@ function writeLocal(json, stamp) {
   try { window.localStorage.setItem(KEY2, json); window.localStorage.setItem(SAVED_AT_KEY, stamp); return true; } catch (e) { return false; }
 }
 export function setState(newState) { state = newState; }
+// The Calling card for guild `g`: in a shared guild, Organization starts as the guild's name until changed.
+export function callingCard(g) {
+  var c = Object.assign({}, state.settings.contact);
+  if (g) { var o = state.settings.guildOrgs[g]; c.company = typeof o === "string" ? o : guildNameOf(g); }
+  return c;
+}
 // Signed in, a restored backup or a fresh start replaces only the personal guild; shared guilds carry over,
 // since dropping them here would delete their quests for every member.
 export function withSharedGuilds(next) {

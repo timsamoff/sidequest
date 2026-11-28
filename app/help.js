@@ -52,11 +52,11 @@ export function helpTopics() {
     ["Terms", [
       "{#actual}**Actual:** The burndown line showing the tasks you have left. See “Timeline page”.",
       "{#badge-added}**Added badge:** Marks a task added after the quest started. See “Inside a quest”.",
-      "{#adventurer}**Adventurer:** Your contact information and brandmark, used on exports. See “Options page”.",
       "{#backlog}**Backlog:** Open tasks without a due date. See “Tasks page”.",
       "{#before-you-launch}**Before you launch:** The section that lists a quest’s **Launch critical** tasks. These tasks must be completed before launch. See “Inside a quest”.",
       "{#bin}**Bin:** Holds quests and ideas deleted from the **Vault** for a set number of days before they’re deleted for good. See “Vault page”.",
       "{#bounty}**Bounty:** The amount a quest pays. This does not appear on exports. See “Quest giver and Quest links”.",
+      "{#calling-card}**Calling card:** Your contact information and brandmark, used on exports. In a guild, the Organization starts as the guild’s name. See “Options page”.",
       "{#candidate-quest}**Candidate quest:** A quest you’re considering but haven’t started. See “Quests page”.",
       "{#complete}**Complete:** A quest you’ve finished. See “The quest lifecycle”.",
       "{#copy-ai-prompt}**Copy AI prompt:** Copies a prompt to paste into any AI chat. Describe your job, answer its questions, and the AI will generate a quest in JSON format. Results may vary depending on the AI tool you use. See “Quests page”.",
@@ -183,7 +183,7 @@ export function helpTopics() {
       "**Bin:** Select **Bin** beside the filters in the **Vault** to see quests and ideas you’ve sent there. **Send to Vault** returns an item to the **Vault**. **Delete forever** removes one item right away, and **Empty the Bin** removes everything in it. Items are permanently deleted after the duration set in **Options**."
     ]],
     ["Options page", [
-      "**Adventurer:** This is where you can add your contact information and brandmark or logo. You can choose whether or not to include it when creating a **Quest giver export**.",
+      "**Calling card:** This is where you can add your contact information and brandmark or logo. You can choose whether or not to include it when creating a **Quest giver export**. In a guild, the Organization starts as the guild’s name, and you can change it for that guild.",
       "**Schedule defaults:** Set the default length of a **stretch of work**. You can adjust the stretch duration for individual quests.",
       ">You can also choose what to call a stretch of work: Block, Sprint, Iteration, Phase, or Week.",
       ">**Warn when quests in progress exceed:** Set the maximum number of quests you want to have in progress at a time. If you try to move another quest to **In progress** beyond that number, Sidequest warns you. You can still proceed.",

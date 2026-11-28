@@ -189,6 +189,19 @@ async function main() {
   await new Promise((r) => setTimeout(r, 0));
   ok(/Work has 2 other members\. Work and all its quests will be deleted permanently for everyone/.test(doc.getElementById("modalBody").textContent) && /can.t be undone/.test(doc.getElementById("modalBody").textContent), "deleting warns how many other members lose the guild");
   D.closeModal();
+  // The Calling card: one per person, but in a shared guild Organization starts as the guild's name.
+  G.setAccount({ guilds: [{ id: "me1", name: "My guild", role: "guildmaster", personal: true }, { id: "work", name: "Work", role: "guildmaster", personal: false }] });
+  s.settings.contact = { name: "Tim", company: "Offware", phone: "", email: "", address: "", website: "" }; s.settings.guildOrgs = {};
+  ok(St.callingCard("").company === "Offware" && St.callingCard("work").company === "Work" && St.callingCard("work").name === "Tim", "a guild's Calling card starts with the guild's name as its Organization");
+  G.setGuildView("work"); A.go("settings");
+  const orgIn = doc.getElementById("set-contact-company");
+  ok(orgIn.value === "Work" && /For Work only/.test(orgIn.parentNode.textContent) && /Calling card/.test(doc.body.textContent), "Options shows the open guild's Organization under Calling card");
+  orgIn.value = "Work Co"; orgIn.dispatchEvent(new dom.window.Event("input"));
+  ok(s.settings.guildOrgs.work === "Work Co" && s.settings.contact.company === "Offware", "changing it there changes only that guild's Organization");
+  const Ex = await import("../app/export.js?run=" + counter);
+  const snap = Ex.buildExportSnapshot(s.quests.find((q) => q.id === "w1"));
+  ok(JSON.stringify(snap).indexOf("Work Co") >= 0 && JSON.stringify(Ex.buildExportSnapshot(s.quests.find((q) => q.id === "p1"))).indexOf("Offware") >= 0, "an export uses the Organization of the quest's guild");
+  ok(St.normalize(JSON.parse(JSON.stringify(s))).settings.guildOrgs.work === "Work Co", "the guild Organizations survive normalize");
   G.setAccount({ guilds: [{ id: "me1", name: "My guild", role: "guildmaster", personal: true }] });
   A.renderChrome();
   ok(doc.getElementById("guildStrap").hidden, "one guild hides the strap");

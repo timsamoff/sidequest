@@ -2091,7 +2091,7 @@ function defaults() {
     tasks: d.tasks, hist: d.hist,
     decisions: d.decisions, quests: d.quests, workshop: d.workshop, jobs: d.jobs, hand: [], bin: [],
     pins: ["quest:pApp"],
-    settings: { theme: "auto", dateFormat: "us", coinFormat: "us", blockWord: "Sprint", hideWelcome: false, showSplash: true, animatedBurndown: true, animatedReroll: true, lastBackup: "", since: iso(TODAY), binDays: 30, dustDays: 30, wipLimit: 0, contact: { name: "", company: "", phone: "", email: "", address: "", website: "" }, brandmark: "", audio: true, completionFx: true, hideDoneErrands: false, hideDoneTasks: true, hideBacklog: false, dialCode: "1", affirmationBucket: [], dismissedUpdateVersion: "", seenVersion: "" }
+    settings: { theme: "auto", dateFormat: "us", coinFormat: "us", blockWord: "Sprint", hideWelcome: false, showSplash: true, animatedBurndown: true, animatedReroll: true, lastBackup: "", since: iso(TODAY), binDays: 30, dustDays: 30, wipLimit: 0, contact: { name: "", company: "", phone: "", email: "", address: "", website: "" }, brandmark: "", audio: true, completionFx: true, hideDoneErrands: false, hideDoneTasks: true, hideBacklog: false, dialCode: "1", affirmationBucket: [], dismissedUpdateVersion: "", seenVersion: "", guildOrgs: {} }
   };
 }
 
@@ -2310,6 +2310,10 @@ function normalize(s) {
       if (rawPurge === 0) d.settings.binDays = 90;
       else if (BIN_DAYS.indexOf(rawPurge) >= 0) d.settings.binDays = rawPurge;
     }
+    // A person's Organization for each shared guild, set on the Calling card while that guild is open.
+    if (s.settings.guildOrgs && typeof s.settings.guildOrgs === "object") Object.keys(s.settings.guildOrgs).slice(0, 400).forEach(function (g) {
+      if (guildTag(g) && typeof s.settings.guildOrgs[g] === "string") d.settings.guildOrgs[g] = S(s.settings.guildOrgs[g], 200);
+    });
     if (s.settings.contact && typeof s.settings.contact === "object") {
       var c = s.settings.contact;
       d.settings.contact = { name: S(c.name, 200), company: S(c.company, 200), phone: S(c.phone, 200), email: S(c.email, 200), address: S(c.address, 500), website: S(c.website, 200) };
@@ -2423,6 +2427,12 @@ function writeLocal(json, stamp) {
   try { window.localStorage.setItem(KEY2, json); window.localStorage.setItem(SAVED_AT_KEY, stamp); return true; } catch (e) { return false; }
 }
 function setState(newState) { state = newState; }
+// The Calling card for guild `g`: in a shared guild, Organization starts as the guild's name until changed.
+function callingCard(g) {
+  var c = Object.assign({}, state.settings.contact);
+  if (g) { var o = state.settings.guildOrgs[g]; c.company = typeof o === "string" ? o : guildNameOf(g); }
+  return c;
+}
 // Signed in, a restored backup or a fresh start replaces only the personal guild; shared guilds carry over,
 // since dropping them here would delete their quests for every member.
 function withSharedGuilds(next) {
@@ -3200,7 +3210,7 @@ function filledOrNull(fields) {
 function exportSides(p) {
   var cl = p.client;
   return {
-    by: !!(filledOrNull(state.settings.contact) || state.settings.brandmark),
+    by: !!(filledOrNull(callingCard(guildOf(p))) || state.settings.brandmark),
     forWhom: !!filledOrNull({ org: cl.org, poc: cl.poc, phone: cl.phone, email: cl.email, address: cl.address, website: cl.website })
   };
 }
@@ -3211,7 +3221,7 @@ function buildExportSnapshot(p, opts) {
   var includeBy = !opts || opts.preparedBy !== false, includeFor = !opts || opts.preparedFor !== false;
   var tree = buildExportTree(p, null, !!opts && opts.issues === true);
   var sections = flattenSections(tree);
-  var contact = includeBy ? filledOrNull(state.settings.contact) : null;
+  var contact = includeBy ? filledOrNull(callingCard(guildOf(p))) : null;
   // coin/per (the pay rate) never print on the export -- excluded here so they
   // can't make filledOrNull treat an otherwise-empty Quest giver as filled in.
   var client = !includeFor ? null : filledOrNull({ org: p.client.org, poc: p.client.poc, phone: p.client.phone, email: p.client.email, address: p.client.address, website: p.client.website });
@@ -5790,11 +5800,11 @@ function helpTopics() {
     ["Terms", [
       "{#actual}**Actual:** The burndown line showing the tasks you have left. See “Timeline page”.",
       "{#badge-added}**Added badge:** Marks a task added after the quest started. See “Inside a quest”.",
-      "{#adventurer}**Adventurer:** Your contact information and brandmark, used on exports. See “Options page”.",
       "{#backlog}**Backlog:** Open tasks without a due date. See “Tasks page”.",
       "{#before-you-launch}**Before you launch:** The section that lists a quest’s **Launch critical** tasks. These tasks must be completed before launch. See “Inside a quest”.",
       "{#bin}**Bin:** Holds quests and ideas deleted from the **Vault** for a set number of days before they’re deleted for good. See “Vault page”.",
       "{#bounty}**Bounty:** The amount a quest pays. This does not appear on exports. See “Quest giver and Quest links”.",
+      "{#calling-card}**Calling card:** Your contact information and brandmark, used on exports. In a guild, the Organization starts as the guild’s name. See “Options page”.",
       "{#candidate-quest}**Candidate quest:** A quest you’re considering but haven’t started. See “Quests page”.",
       "{#complete}**Complete:** A quest you’ve finished. See “The quest lifecycle”.",
       "{#copy-ai-prompt}**Copy AI prompt:** Copies a prompt to paste into any AI chat. Describe your job, answer its questions, and the AI will generate a quest in JSON format. Results may vary depending on the AI tool you use. See “Quests page”.",
@@ -5921,7 +5931,7 @@ function helpTopics() {
       "**Bin:** Select **Bin** beside the filters in the **Vault** to see quests and ideas you’ve sent there. **Send to Vault** returns an item to the **Vault**. **Delete forever** removes one item right away, and **Empty the Bin** removes everything in it. Items are permanently deleted after the duration set in **Options**."
     ]],
     ["Options page", [
-      "**Adventurer:** This is where you can add your contact information and brandmark or logo. You can choose whether or not to include it when creating a **Quest giver export**.",
+      "**Calling card:** This is where you can add your contact information and brandmark or logo. You can choose whether or not to include it when creating a **Quest giver export**. In a guild, the Organization starts as the guild’s name, and you can change it for that guild.",
       "**Schedule defaults:** Set the default length of a **stretch of work**. You can adjust the stretch duration for individual quests.",
       ">You can also choose what to call a stretch of work: Block, Sprint, Iteration, Phase, or Week.",
       ">**Warn when quests in progress exceed:** Set the maximum number of quests you want to have in progress at a time. If you try to move another quest to **In progress** beyond that number, Sidequest warns you. You can still proceed.",
@@ -7283,7 +7293,7 @@ function renderSettings(page) {
   var side = el("aside", { "class": "setside" });
   var root = el("div", { "class": "setmain" });
   split.appendChild(side); split.appendChild(root); page.appendChild(split);
-  side.appendChild(withHelp(el("h2", { "class": "first" }, "Adventurer"), "adventurer", "Adventurer"));
+  side.appendChild(withHelp(el("h2", { "class": "first" }, "Calling card"), "calling-card", "Calling card"));
   var contactBox = el("div");
   var cg = el("div", { "class": "setgrid" });
   function cfield(key, id, label, type, full) {
@@ -7301,7 +7311,14 @@ function renderSettings(page) {
     on(inp, "input", function () { state.settings.contact[key] = inp.value.slice(0, 200); save(true); });
     w.appendChild(inp); cg.appendChild(w);
   }
-  cfield("company", "set-contact-company", "Organization");
+  // In a shared guild, Organization is that guild's: it starts as the guild's name and can be changed.
+  var orgGuild = viewGuild();
+  if (orgGuild) {
+    var ow = el("div", { "class": "field" }); ow.appendChild(el("label", { "for": "set-contact-company" }, "Organization"));
+    var org = el("input", { type: "text", id: "set-contact-company" }); org.value = callingCard(orgGuild).company;
+    on(org, "input", function () { state.settings.guildOrgs[orgGuild] = org.value.slice(0, 200); save(true); });
+    ow.appendChild(org); ow.appendChild(el("p", { "class": "hint" }, "For " + guildNameOf(orgGuild) + " only.")); cg.appendChild(ow);
+  } else cfield("company", "set-contact-company", "Organization");
   cfield("name", "set-contact-name", "Name");
   cfield("phone", "set-contact-phone", "Phone", "phone", true);
   cfield("email", "set-contact-email", "Email", "email", true);
@@ -7312,7 +7329,7 @@ function renderSettings(page) {
   on(addr, "input", function () { state.settings.contact.address = addr.value.slice(0, 500); save(true); });
   aw.appendChild(addr); contactBox.appendChild(aw);
   contactBox.appendChild(brandmarkField());
-  side.appendChild(collapsibleSection("contact", function () { var c = state.settings.contact; return [c.company, c.name].filter(Boolean).join(" · "); }, contactBox, "Add your contact details"));
+  side.appendChild(collapsibleSection("contact", function () { var c = callingCard(viewGuild()); return [c.company, c.name].filter(Boolean).join(" · "); }, contactBox, "Add your contact details"));
 
   var msg = el("p", { "class": "msg schedulesmsg", role: "status", "aria-live": "polite" });
   var hasAccount = accountSection(root);

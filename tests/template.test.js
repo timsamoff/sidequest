@@ -2833,7 +2833,7 @@ async function exportClick(k, projectName) {
   ok(k.$("overlay").hidden && open.length === 1 && open[0].querySelector("summary").textContent === "Quests page", "Read more closes the modal and opens the Field guide at the Quests page topic");
   k.tab("settings");
   ok(!!k.d.querySelector("#view .labelrow .helpq[data-term='stretch-of-work']"), "Options has a ? beside the name for each stretch of work");
-  ok(!!k.d.querySelector("#view .helpq[data-term='adventurer']"), "Options has a ? beside Adventurer");
+  ok(!!k.d.querySelector("#view .helpq[data-term='calling-card']"), "Options has a ? beside Calling card");
   k.tab("schedule");
   ok(!!k.d.querySelector("#view .helpq[data-term='backlog']"), "the Tasks page has a ? beside Backlog");
   k.tab("timeline");

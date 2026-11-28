@@ -1,4 +1,4 @@
-import { state } from "./state.js";
+import { state, callingCard } from "./state.js";
 import { guildOf } from "./guild-view.js";
 import { fmt, fmtY, iso, parseISO, TODAY } from "./dates.js";
 import {
@@ -165,7 +165,7 @@ function filledOrNull(fields) {
 export function exportSides(p) {
   var cl = p.client;
   return {
-    by: !!(filledOrNull(state.settings.contact) || state.settings.brandmark),
+    by: !!(filledOrNull(callingCard(guildOf(p))) || state.settings.brandmark),
     forWhom: !!filledOrNull({ org: cl.org, poc: cl.poc, phone: cl.phone, email: cl.email, address: cl.address, website: cl.website })
   };
 }
@@ -176,7 +176,7 @@ export function buildExportSnapshot(p, opts) {
   var includeBy = !opts || opts.preparedBy !== false, includeFor = !opts || opts.preparedFor !== false;
   var tree = buildExportTree(p, null, !!opts && opts.issues === true);
   var sections = flattenSections(tree);
-  var contact = includeBy ? filledOrNull(state.settings.contact) : null;
+  var contact = includeBy ? filledOrNull(callingCard(guildOf(p))) : null;
   // coin/per (the pay rate) never print on the export -- excluded here so they
   // can't make filledOrNull treat an otherwise-empty Quest giver as filled in.
   var client = !includeFor ? null : filledOrNull({ org: p.client.org, poc: p.client.poc, phone: p.client.phone, email: p.client.email, address: p.client.address, website: p.client.website });

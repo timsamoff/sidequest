@@ -8,8 +8,8 @@ import { backupControls, backupPanel } from "./files.js";
 import { importPanel } from "./imports.js";
 import { WORDS, wd } from "./model.js";
 import { collapsibleSection } from "./quest-page.js";
-import { APP_NAME, APP_VERSION, BIN_DAYS, changed, defaults, guildValues, save, setState, state, ui, withSharedGuilds } from "./state.js";
-import { account, allGuildsOpen, viewGuild } from "./guild-view.js";
+import { APP_NAME, APP_VERSION, BIN_DAYS, changed, defaults, guildValues, save, setState, state, ui, withSharedGuilds, callingCard } from "./state.js";
+import { account, allGuildsOpen, viewGuild, guildNameOf } from "./guild-view.js";
 import { guildManager } from "./guilds-ui.js";
 import { withHelp } from "./views.js";
 
@@ -178,7 +178,7 @@ export function renderSettings(page) {
   var side = el("aside", { "class": "setside" });
   var root = el("div", { "class": "setmain" });
   split.appendChild(side); split.appendChild(root); page.appendChild(split);
-  side.appendChild(withHelp(el("h2", { "class": "first" }, "Adventurer"), "adventurer", "Adventurer"));
+  side.appendChild(withHelp(el("h2", { "class": "first" }, "Calling card"), "calling-card", "Calling card"));
   var contactBox = el("div");
   var cg = el("div", { "class": "setgrid" });
   function cfield(key, id, label, type, full) {
@@ -196,7 +196,14 @@ export function renderSettings(page) {
     on(inp, "input", function () { state.settings.contact[key] = inp.value.slice(0, 200); save(true); });
     w.appendChild(inp); cg.appendChild(w);
   }
-  cfield("company", "set-contact-company", "Organization");
+  // In a shared guild, Organization is that guild's: it starts as the guild's name and can be changed.
+  var orgGuild = viewGuild();
+  if (orgGuild) {
+    var ow = el("div", { "class": "field" }); ow.appendChild(el("label", { "for": "set-contact-company" }, "Organization"));
+    var org = el("input", { type: "text", id: "set-contact-company" }); org.value = callingCard(orgGuild).company;
+    on(org, "input", function () { state.settings.guildOrgs[orgGuild] = org.value.slice(0, 200); save(true); });
+    ow.appendChild(org); ow.appendChild(el("p", { "class": "hint" }, "For " + guildNameOf(orgGuild) + " only.")); cg.appendChild(ow);
+  } else cfield("company", "set-contact-company", "Organization");
   cfield("name", "set-contact-name", "Name");
   cfield("phone", "set-contact-phone", "Phone", "phone", true);
   cfield("email", "set-contact-email", "Email", "email", true);
@@ -207,7 +214,7 @@ export function renderSettings(page) {
   on(addr, "input", function () { state.settings.contact.address = addr.value.slice(0, 500); save(true); });
   aw.appendChild(addr); contactBox.appendChild(aw);
   contactBox.appendChild(brandmarkField());
-  side.appendChild(collapsibleSection("contact", function () { var c = state.settings.contact; return [c.company, c.name].filter(Boolean).join(" · "); }, contactBox, "Add your contact details"));
+  side.appendChild(collapsibleSection("contact", function () { var c = callingCard(viewGuild()); return [c.company, c.name].filter(Boolean).join(" · "); }, contactBox, "Add your contact details"));
 
   var msg = el("p", { "class": "msg schedulesmsg", role: "status", "aria-live": "polite" });
   var hasAccount = accountSection(root);
