@@ -133,12 +133,11 @@ async function main() {
   ok(!doc.getElementById("guildStrap").hidden && !doc.querySelector("#guildStrap .gdot").hidden, "two guilds show the strap, with a dot for unseen changes");
   doc.getElementById("guildStrap").click();
   const items = Array.from(doc.querySelectorAll("#guildList button")).map((b) => b.textContent);
-  ok(items.length === 4 && /All guilds/.test(items[0]) && /Guildmaster: Ann/.test(items[2]) && /Add guild/.test(items[3]), "the list has All guilds, own, joined with its Guildmaster, and Add guild");
+  ok(items.length === 3 && /All guilds/.test(items[0]) && /Guildmaster: Ann/.test(items[2]), "the list has All guilds, own guilds, and joined guilds with their Guildmaster, and no Add guild");
   doc.querySelectorAll("#guildList button")[1].click();
   ok(switched[0] === "", "picking a guild switches to it");
-  doc.getElementById("guildStrap").click();
-  doc.querySelectorAll("#guildList button")[3].click();
-  ok(/paid plan/.test(doc.getElementById("modalBody").textContent), "New guild on a free plan points to the paid plan");
+  (await import("../app/guilds-ui.js?run=" + counter)).newGuildDialog();
+  ok(/paid plan/.test(doc.getElementById("modalBody").textContent), "Add guild on a free plan points to the paid plan");
   D.closeModal();
   // Protections against the wrong guild, Copy, Move, and opening a quest from another guild.
   const Dg = await import("../app/dialogs.js?run=" + counter), Lf = L;
@@ -188,7 +187,7 @@ async function main() {
   ok(/Add guild/.test(box.textContent), "and offers Add guild");
   Array.from(box.querySelectorAll("button")).find((b) => b.textContent === "Delete").click();
   await new Promise((r) => setTimeout(r, 0));
-  ok(/Work has 2 other members/.test(doc.getElementById("modalBody").textContent) && /can.t be undone/.test(doc.getElementById("modalBody").textContent), "deleting warns how many other members lose the guild");
+  ok(/Work has 2 other members\. Work and all its quests will be deleted permanently for everyone/.test(doc.getElementById("modalBody").textContent) && /can.t be undone/.test(doc.getElementById("modalBody").textContent), "deleting warns how many other members lose the guild");
   D.closeModal();
   G.setAccount({ guilds: [{ id: "me1", name: "My guild", role: "guildmaster", personal: true }] });
   A.renderChrome();

@@ -77,9 +77,6 @@ function fillList() {
     list.appendChild(el("li", { "class": "glabel" }, "Joined"));
     joined.forEach(function (g) { item(list, g.name, g.guildmaster ? "Guildmaster: " + g.guildmaster : "Member", tagOf(g), guildColor(g.color), open === tagOf(g), g.unseen); });
   }
-  var li = el("li"), nb = el("button", { type: "button", "class": "gnew" }, "+ Add guild");
-  on(nb, "click", function () { closeLining(); newGuildDialog(); });
-  li.appendChild(nb); list.appendChild(li);
 }
 
 // The lining drops from under the leather the strap hangs from: the sidebar's brand row or the phone top bar.
@@ -147,18 +144,22 @@ function guildForm(title, intro, initial, submitLabel, submit) {
     var f = el("div", { "class": "field" }), name = el("input", { type: "text", id: "f-guildname", autocomplete: "off", maxlength: "60" });
     name.value = initial.name || "";
     f.appendChild(el("label", { "for": "f-guildname" }, "Guild name")); f.appendChild(name); body.appendChild(f);
-    var nameMsg = el("p", { "class": "msg", role: "alert" }); body.appendChild(nameMsg);
+    // Like formDialog: a name error appears under the name only when there is one, then one message line.
+    var nameMsg = null;
     var c = el("div", { "class": "field" });
     c.appendChild(el("span", { "class": "label" }, "Color")); c.appendChild(colorField(initial.color || GUILD_COLORS[0][0]));
     body.appendChild(c);
-    var msg = el("p", { "class": "msg", role: "status" }); body.appendChild(msg);
-    var acts = el("div", { "class": "actions" });
+    var msg = el("p", { "class": "msg", role: "alert" }); body.appendChild(msg);
+    var acts = el("div", { "class": "actions", style: "margin-top:6px" });
     var go = el("button", { type: "button", "class": "small primary" }, submitLabel);
     on(go, "click", function () {
       var v = name.value.trim();
-      if (!v) { setMsg(nameMsg, "Enter a name for the guild.", "error"); name.focus(); return; }
+      if (!v) {
+        if (!nameMsg) { nameMsg = el("p", { "class": "msg", role: "alert" }); f.parentNode.insertBefore(nameMsg, f.nextSibling); }
+        setMsg(nameMsg, "Enter a name for the guild.", "error"); name.focus(); return;
+      }
       var checked = body.querySelector("input[name=guildcolor]:checked");
-      go.disabled = true; setMsg(msg, "Saving…", "");
+      go.disabled = true; setMsg(msg, "", "");
       submit(v, checked ? checked.value : GUILD_COLORS[0][0]).then(function (err) {
         if (!err) { closeModal(); return; }
         go.disabled = false; setMsg(msg, err, "error");
@@ -216,8 +217,8 @@ function deleteDialog(g) {
     if (!members) { notify(OFFLINE, null, "problem"); return; }
     var n = members.filter(function (m) { return m.role !== "guildmaster"; }).length;
     var text = n
-      ? g.name + " has " + n + (n === 1 ? " other member" : " other members") + ". Deleting it removes " + g.name + " and all its quests for " + (n === 1 ? "them" : "all of them") + " too. This can’t be undone."
-      : g.name + " and all its quests are deleted. This can’t be undone.";
+      ? g.name + " has " + n + (n === 1 ? " other member" : " other members") + ". " + g.name + " and all its quests will be deleted permanently for everyone. This can’t be undone."
+      : g.name + " and all its quests will be deleted permanently. This can’t be undone.";
     confirmDialog("Delete " + g.name + "?", text, "Delete guild", function () {
       account.deleteGuild(g.id).then(function (err) { report(err, g.name + " was deleted."); });
     });
