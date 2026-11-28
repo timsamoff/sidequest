@@ -10,6 +10,7 @@ import { WORDS, wd } from "./model.js";
 import { collapsibleSection } from "./quest-page.js";
 import { APP_NAME, APP_VERSION, BIN_DAYS, changed, defaults, guildValues, save, setState, state, ui, withSharedGuilds } from "./state.js";
 import { account, allGuildsOpen, viewGuild } from "./guild-view.js";
+import { newGuildDialog } from "./guilds-ui.js";
 import { withHelp } from "./views.js";
 
 /* settings */
@@ -157,6 +158,7 @@ function accountSection(root) {
     box.appendChild(el("p", { "class": "first" }, "Signed in as " + (account.user.username || account.user.name || account.user.email) + ". Your quests sync to every device where you sign in."));
     var acts = el("div", { "class": "actions" });
     acts.appendChild(el("a", { "class": "btnlink small primary", href: "account.html" }, "Account page"));
+    if (account.guilds) acts.appendChild(on(el("button", { type: "button", "class": "small" }, "New guild"), "click", newGuildDialog));
     if (account.signOut) acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Sign out"), "click", function () { account.signOut(); }));
     box.appendChild(acts);
   } else {

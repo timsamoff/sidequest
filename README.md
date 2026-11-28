@@ -152,7 +152,7 @@ Your data is saved in your browser on the device you're using. Nothing is sent a
 
 **Signed in**
 
-Sign in from **Options** to sync your quests to every device where you're signed in. Your own guild, your errands, and your ideas are yours alone. Quests in a guild you share are seen by that guild's members. When you sign out, you can keep a copy of your own guild on the device or remove it. Quests from shared guilds aren't kept, and come back when you sign in again.
+Sign in from **Options** to sync your quests to every device where you're signed in. Your own guild, your errands, and your ideas are yours alone. Quests in a guild you share are seen by that guild's members. With more than one guild, the strap under the Sidequest name opens your list of guilds, so you can switch between them or see them all together. When you sign out, you can keep a copy of your own guild on the device or remove it. Quests from shared guilds aren't kept, and come back when you sign in again.
 
 **Claude and Muse**
 

@@ -27,7 +27,8 @@ async function mk() {
     M: await import("../app/model.js" + tag),
     G: await import("../app/guild-view.js" + tag),
     L: await import("../app/lifecycle.js" + tag),
-    A: await import("../app/app.js" + tag)
+    A: await import("../app/app.js" + tag),
+    D: await import("../app/dialogs.js" + tag)
   };
 }
 
@@ -35,7 +36,7 @@ let fails = 0;
 const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++; };
 
 async function main() {
-  const { dom, St, M, G, L, A } = await mk();
+  const { dom, St, M, G, L, A, D } = await mk();
   const today = St.state.start;
   // Two personal quests and two in a shared guild "work", each with one scheduled task.
   const mkq = (id, name, guild, extra) => St.quest(id, name, "active", Object.assign({ guild: guild, start: today }, extra));
@@ -118,6 +119,28 @@ async function main() {
   ok(kept.quests.map((p) => p.id).sort().join(",") === "r1,w1,w2" && kept.quests.find((p) => p.id === "w1").name === "Ship the report", "shared guilds carry over a restore untouched");
   ok(kept.tasks.some((t) => t.questId === "w1") && kept.tasks.some((t) => t.id === "rt") && kept.guildMeta.work.days === 14, "with their tasks and values");
   ok(St.isSampleOrBlank(St.defaults()) && St.isSampleOrBlank({ quests: [], tasks: [] }) && !St.isSampleOrBlank(kept), "sample or blank data is told apart from real data");
+
+  // The switcher draws from the account: the name under the wordmark, the strap with two or more guilds, the list.
+  const doc = dom.window.document, switched = [];
+  G.setAccount({ status: "synced", plan: "free", guilds: [{ id: "me1", name: "My guild", role: "guildmaster", personal: true }, { id: "work", name: "Work", role: "member", personal: false, color: "blue", guildmaster: "Ann", unseen: true }], switchGuild: (t) => switched.push(t) });
+  G.setGuildView("work");
+  A.renderChrome();
+  ok(doc.getElementById("guildName").textContent === "Work" && !doc.getElementById("guildName").hidden, "the open guild's name shows");
+  ok(!doc.getElementById("guildStrap").hidden && !doc.querySelector("#guildStrap .gdot").hidden, "two guilds show the strap, with a dot for unseen changes");
+  doc.getElementById("guildStrap").click();
+  const items = Array.from(doc.querySelectorAll("#guildList button")).map((b) => b.textContent);
+  ok(items.length === 4 && /All guilds/.test(items[0]) && /Guildmaster: Ann/.test(items[2]) && /New guild/.test(items[3]), "the list has All guilds, own, joined with its Guildmaster, and New guild");
+  doc.querySelectorAll("#guildList button")[1].click();
+  ok(switched[0] === "", "picking a guild switches to it");
+  doc.getElementById("guildStrap").click();
+  doc.querySelectorAll("#guildList button")[3].click();
+  ok(/paid plan/.test(doc.getElementById("modalBody").textContent), "New guild on a free plan points to the paid plan");
+  D.closeModal();
+  G.setAccount({ guilds: [{ id: "me1", name: "My guild", role: "guildmaster", personal: true }] });
+  A.renderChrome();
+  ok(doc.getElementById("guildStrap").hidden, "one guild hides the strap");
+  G.setAccount({ guilds: null, status: "" });
+  A.renderChrome();
 
   G.clearGuildView();
   ok(St.withSharedGuilds(restored) === restored, "signed out, a restore replaces everything as before");

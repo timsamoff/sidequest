@@ -1,5 +1,6 @@
 import { state, ui, save, changed, autoVault, purgeBin, APP_NAME, APP_VERSION, loadFromDbIfAvailable, checkForAppUpdate, pickAffirmation, savesHeld } from "./state.js";
 import { account } from "./guild-view.js";
+import { renderGuildChrome, wireGuildSwitcher } from "./guilds-ui.js";
 import { CORE, BOTTOM, isCore, validPage, pageTitle, findAnyTask, findQuest, isLooseIssue, lateTasks, questNameTaken } from "./model.js";
 import { $, el, on, focusKey, setFocusKey, scrollTop, scrollToRow, notify, editInline, playSfx, inClaude, isStandalone, isNarrow, NARROW_QUERY } from "./dom.js";
 import { TODAY } from "./dates.js";
@@ -103,6 +104,7 @@ export function renderChrome() {
   }
   BOTTOM.forEach(function (c) { addTab(nb, c[0], c[1]); });
   if (account.status) nb.appendChild(syncLine());
+  renderGuildChrome();
   var sbtn = $("searchBtn"), searching = ui.view === "search";
   sbtn.innerHTML = searching ? ICON_CANCEL : ICON_SEARCH;
   sbtn.setAttribute("aria-label", searching ? "Cancel search" : "Search"); sbtn.title = searching ? "Cancel search" : "Search";
@@ -357,6 +359,7 @@ Promise.resolve().then(function () {
   window.addEventListener("focus", reloadOnNewDay);
 
   wireMenu("newBtn", "newMenu"); wireMenu("moreBtn", "moreMenu");
+  wireGuildSwitcher();
   wireSearchInput($("searchBox"), "side");
   on($("searchBtn"), "click", function () { if (ui.view === "search") closeSearch(); else openSearch(true); });
   document.addEventListener("keydown", function (e) {

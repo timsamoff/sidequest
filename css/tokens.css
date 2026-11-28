@@ -100,6 +100,9 @@
   --confetti-1: #2F5D8A; --confetti-2: #C62F2F; --confetti-3: #2E8B57;
   --confetti-4: #E8A33D; --confetti-5: #7B5EA7; --confetti-6: #D4587A;
   --scrim: rgba(15, 25, 35, .5);
+  /* Guild colors, picked by a Guildmaster; each follows an existing token, so dark mode comes with it. */
+  --guild-brass: var(--bar-active); --guild-blue: var(--planned); --guild-red: var(--burn);
+  --guild-green: var(--bar-done); --guild-plum: var(--milestone); --guild-orange: var(--actual); --guild-none: var(--pencil-leather);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {

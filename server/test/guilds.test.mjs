@@ -104,7 +104,9 @@ test("accepting: joins as a member, repeats are harmless, bad links are refused"
   const first = await G.acceptInvite(db, bob, inv.token, NOW);
   assert.equal(first.alreadyMember, false);
   assert.equal((await G.acceptInvite(db, bob, inv.token, NOW)).alreadyMember, true);
-  assert.equal((await G.listGuilds(db, "bob")).find((g) => g.id === guild.id).role, "member");
+  const joined = (await G.listGuilds(db, "bob")).find((g) => g.id === guild.id);
+  assert.equal(joined.role, "member");
+  assert.equal(joined.guildmaster, "Ann");
   const late = await G.createInvite(db, ann, guild.id, { days: 1 }, NOW);
   await rejects(G.acceptInvite(db, addUser(db, "cy", "Cy"), late.token, NOW + 2 * DAY), "invite_expired");
 });

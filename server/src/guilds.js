@@ -44,7 +44,7 @@ function newToken() {
 }
 
 function guildRow(r) {
-  return { id: r.id, name: r.name, color: r.color, personal: !!r.personal_for, role: r.role, joinedAt: r.joined_at };
+  return { id: r.id, name: r.name, color: r.color, personal: !!r.personal_for, role: r.role, joinedAt: r.joined_at, guildmaster: r.gm_name || "" };
 }
 
 // A person is paid while a paid entitlement is active and in period, or in its grace period.
@@ -70,7 +70,10 @@ export async function ensurePersonalGuild(db, user, now) {
 
 export async function listGuilds(db, userId) {
   const res = await db.prepare(
-    "SELECT g.id, g.name, g.color, g.personal_for, m.role, m.joined_at FROM guild_member m "
+    "SELECT g.id, g.name, g.color, g.personal_for, m.role, m.joined_at, "
+    // The Guildmaster's display name, falling back to the username, for the guild switcher.
+    + "(SELECT COALESCE(NULLIF(u.name, ''), u.displayUsername, u.username) FROM guild_member gm JOIN \"user\" u ON u.id = gm.user_id "
+    + "WHERE gm.guild_id = g.id AND gm.role = 'guildmaster' LIMIT 1) AS gm_name FROM guild_member m "
     + "JOIN guild g ON g.id = m.guild_id WHERE m.user_id = ? "
     + "ORDER BY (g.personal_for IS NULL), CASE m.role WHEN 'guildmaster' THEN 0 ELSE 1 END, g.name"
   ).bind(userId).all();

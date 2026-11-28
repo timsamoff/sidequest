@@ -1,8 +1,9 @@
 // Signed-in use on the web app: who is signed in, loading and syncing each guild, first sign-in, and sign-out.
 // It loads from its own script tag, which the single-file build removes along with this file.
-import { state, setState, normalize, save, autoVault, purgeBin, useSyncSave, stopSyncSave, accountMarker, ACCOUNT_KEY, KEY2, isSampleOrBlank } from "./state.js";
-import { renderAll, renderChrome } from "./app.js";
-import { setGuildView, clearGuildView, setAccount } from "./guild-view.js";
+import { state, ui, setState, normalize, save, autoVault, purgeBin, useSyncSave, stopSyncSave, accountMarker, ACCOUNT_KEY, KEY2, isSampleOrBlank } from "./state.js";
+import { renderAll, renderChrome, go } from "./app.js";
+import { setGuildView, clearGuildView, setAccount, openGuild, showsQuest, ALL_GUILDS } from "./guild-view.js";
+import { findQuest } from "./model.js";
 import { createGuildSync, docsFromState, stateFromDocs, diffDocs, mergeDevice, DEVICE_SETTINGS } from "./sync.js";
 import { openStore, idbBackend, saveGuild, loadGuild, forgetGuild, savedGuildIds, clearAll } from "./storage.js";
 import { openModal, closeModal } from "./dialogs.js";
@@ -40,7 +41,7 @@ function startEngine(id, saved) {
     saved: saved,
     socket: function () { return new window.WebSocket(wsUrl(id)); },
     onPersist: function (parts) { return saveGuild(store, id, parts); },
-    onChange: function () { remoteChanged(id); },
+    onChange: function (doc, why) { remoteChanged(id, why); },
     onStatus: showStatus,
     onReject: function () { notify("A change couldn’t be saved to the server and was undone.", null, "problem"); },
     onPersistError: function () {
@@ -64,10 +65,53 @@ function editing() {
   return !document.getElementById("overlay").hidden || tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || !!(a && a.isContentEditable);
 }
 
-function remoteChanged(id) {
+function remoteChanged(id, why) {
   if (waiting[id]) { var w = waiting[id]; delete waiting[id]; w(); }
   if (joining) return;
+  // Someone else's changes in a guild that isn't showing put a dot on it in the switcher.
+  var open = openGuild();
+  if (why === "others" && open !== ALL_GUILDS && tagOf(id) !== open) {
+    marker.unseen = marker.unseen || {};
+    if (!marker.unseen[id]) { marker.unseen[id] = true; writeMarker(); publishGuilds(); renderChrome(); }
+  }
   applyRemote();
+}
+
+// Tells the bundled app the guild list, the plan, and how to switch and make guilds.
+function publishGuilds() {
+  var unseen = marker.unseen || {};
+  setAccount({
+    guilds: (marker.guilds || []).map(function (g) { return Object.assign({}, g, { unseen: !!unseen[g.id] }); }),
+    plan: marker.plan || "free", switchGuild: switchGuild, createGuild: createGuild
+  });
+}
+
+function switchGuild(tag) {
+  marker.open = tag;
+  if (tag === ALL_GUILDS) marker.unseen = {};
+  else if (marker.unseen) delete marker.unseen[tag === "" ? marker.personal : tag];
+  writeMarker();
+  setGuildView(tag);
+  publishGuilds();
+  // A quest page from another guild would show a quest the new view hides.
+  var q = ui.view.indexOf("quest:") === 0 ? findQuest(ui.view.slice(6)) : null;
+  if (q && !showsQuest(q)) go("projects"); else renderAll();
+}
+
+// Resolves null once the guild is made and open, or a message saying why it wasn't.
+function createGuild(name, color) {
+  return api("/api/guilds", { name: name, color: color }).then(function (r) {
+    if (r.status === 402) return "More guilds come with the paid plan.";
+    if (!r.ok || !r.body || !r.body.guild) return (r.body && r.body.message) || "The guild couldn’t be made. Try again.";
+    var made = r.body.guild;
+    return api("/api/guilds").then(function (g) {
+      if (g.ok && g.body && g.body.guilds) { marker.plan = g.body.plan; matchGuilds(g.body.guilds); }
+      if (engines[made.id]) engines[made.id].connect();
+      switchGuild(made.id);
+      notify("“" + made.name + "” is ready.");
+      return null;
+    });
+  }, function () { return "Sidequest couldn’t reach the server. Try again when you’re online."; });
 }
 
 function applyRemote() {
@@ -115,8 +159,11 @@ function connectAll() { Object.keys(engines).forEach(function (id) { engines[id]
 
 // Starts the guilds the server lists and drops local copies of guilds this account has left.
 function matchGuilds(list) {
-  marker.guilds = list.map(function (g) { return { id: g.id, name: g.name, color: g.color, role: g.role, personal: g.personal }; });
+  marker.guilds = list.map(function (g) { return { id: g.id, name: g.name, color: g.color, role: g.role, personal: g.personal, guildmaster: g.guildmaster || "" }; });
+  // An open guild this account has left falls back to the personal guild.
+  if (marker.open && marker.open !== ALL_GUILDS && !list.some(function (g) { return g.id === marker.open; })) { marker.open = ""; setGuildView(""); }
   writeMarker();
+  publishGuilds();
   var listed = {};
   list.forEach(function (g) { listed[g.id] = true; if (!engines[g.id]) startEngine(g.id, null); });
   var dropped = Object.keys(engines).filter(function (id) { return !listed[id] && id !== marker.personal; });
@@ -143,6 +190,7 @@ function bootSignedIn() {
     pairs.forEach(function (p) { startEngine(p[0], p[1]); });
     if (!engines[marker.personal]) startEngine(marker.personal, null);
     takeEngines({ settings: storedDevice() });
+    publishGuilds(); renderChrome();
     return api("/api/me");
   }).then(function (r) {
     var user = r.body && r.body.user;
@@ -150,7 +198,7 @@ function bootSignedIn() {
     if (user && user.id !== marker.userId) { otherAccount(); return null; }
     marker.signedOut = false;
     if (user) setAccount({ user: user });
-    return api("/api/guilds").then(function (g) { if (g.ok && g.body && g.body.guilds) matchGuilds(g.body.guilds); });
+    return api("/api/guilds").then(function (g) { if (g.ok && g.body && g.body.guilds) { marker.plan = g.body.plan; matchGuilds(g.body.guilds); } });
   }, function () { return null; }).then(function () {
     if (!marker.signedOut) connectAll();
     showStatus(); renderChrome();
@@ -204,7 +252,7 @@ function firstSignIn(user) {
   return api("/api/guilds").then(function (g) {
     if (!g.ok || !g.body || !g.body.guilds) throw new Error("guilds");
     personal = g.body.guilds.filter(function (x) { return x.personal; })[0];
-    marker = { userId: user.id, personal: personal.id, open: "", guilds: [] };
+    marker = { userId: user.id, personal: personal.id, open: "", guilds: [], plan: g.body.plan, unseen: {} };
     store = openStore(idbBackend());
     return clearAll(store).then(function () {
       startEngine(personal.id, null);

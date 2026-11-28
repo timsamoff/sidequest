@@ -40,6 +40,7 @@ const MODULE_ORDER = [
   "export.js",
   "search.js",
   "dialogs.js",
+  "guilds-ui.js",
   "confetti.js",
   "tutorial.js",
   "lifecycle.js",

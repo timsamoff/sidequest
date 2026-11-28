@@ -344,16 +344,18 @@ export function createGuildSync(opts) {
     try { msg = JSON.parse(raw); } catch (e) { return; }
     if (!msg || typeof msg !== "object") return;
     if (msg.t === "snapshot" || (msg.t === "changes" && msg.ackN !== undefined)) {
+      var helloGot = null;
       // The answer to hello: what the server has, and how far it got with this device's numbers.
       if (msg.t === "snapshot") { base = { root: msg.root || {}, colls: msg.colls || {} }; seq = msg.seq; baseDirty = true; }
-      else takeEntries(msg.changes || []);
+      else helloGot = takeEntries(msg.changes || []);
       if (msg.seq !== undefined) seq = msg.seq;
       dropThrough(msg.ackN || 0);
       if (msg.ackN > lastN) lastN = msg.ackN;
       inFlight = 0; awaiting = null;
       rebuild(); persist();
       setStatus(pending.length ? "syncing" : "synced");
-      changed("server");
+      // "others" means someone else's changes arrived, which the guild switcher marks with a dot.
+      changed(msg.t === "snapshot" ? "snapshot" : helloGot && helloGot.theirs ? "others" : "server");
       flush();
       return;
     }
@@ -361,7 +363,7 @@ export function createGuildSync(opts) {
       if (seq !== null && msg.changes && msg.changes.length && msg.changes[0].seq > seq + 1) { reconnectNow(); return; }
       var got = takeEntries(msg.changes || []);
       rebuild(); persist();
-      if (got.theirs) changed("server");
+      if (got.theirs) changed("others");
       if (awaiting && !pending.some(function (p) { return awaiting.indexOf(p.n) >= 0; })) { awaiting = null; inFlight = 0; flush(); }
       return;
     }
