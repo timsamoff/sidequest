@@ -623,7 +623,7 @@ li.tutorialtarget .qlink { text-decoration: underline; text-decoration-color: va
 .viewguild { flex: none; align-self: center; margin-left: var(--space-8); font-size: var(--text-sm); color: var(--muted); white-space: nowrap; }
 .viewguild .gswatch, .gdotsmall { display: inline-block; width: .32em; height: .32em; margin: 0 .45em 0 .1em; border-radius: 50%; background: var(--gcolor, var(--guild-none)); vertical-align: middle; }
 .side .brandrow { z-index: 10; }
-.gstrap { position: absolute; z-index: 4; left: 50%; top: calc(100% - 32px); width: 44px; height: 75px; margin-left: -22px; padding: 4px 6px 8px; background: none; border: 0; min-height: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.gstrap { position: absolute; z-index: 4; left: 50%; top: calc(100% - 32px); width: 44px; height: 72px; margin-left: -22px; padding: 4px 6px 8px; background: none; border: 0; min-height: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .gstrapart { position: absolute; inset: 4px 6px 8px; border-radius: var(--radius-track) var(--radius-track) 16px 16px; box-shadow: 0 3px 6px rgba(0, 0, 0, .35); transition: transform .2s linear; }
 .gleather { position: absolute; inset: 0; border-radius: inherit; background: var(--strap) url("../assets/strap.jpg") 0 0 / 128px 128px; }
 /* The wide page header is not leather, so its strap only shows on narrow screens. */
