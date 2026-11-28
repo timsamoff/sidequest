@@ -1,5 +1,5 @@
 import { state, ui, save, changed, autoVault, purgeBin, APP_NAME, APP_VERSION, loadFromDbIfAvailable, checkForAppUpdate, pickAffirmation, savesHeld } from "./state.js";
-import { account, guildOf, showsQuest, multiGuild } from "./guild-view.js";
+import { account, guildOf, showsQuest, multiGuild, openGuild } from "./guild-view.js";
 import { renderGuildChrome, wireGuildSwitcher, guildLabel, guildByTag, guildColor } from "./guilds-ui.js";
 import { CORE, BOTTOM, isCore, validPage, pageTitle, findAnyTask, findQuest, isLooseIssue, lateTasks, questNameTaken } from "./model.js";
 import { $, el, on, focusKey, setFocusKey, scrollTop, scrollToRow, notify, editInline, playSfx, inClaude, isStandalone, isNarrow, NARROW_QUERY } from "./dom.js";
@@ -112,7 +112,6 @@ export function renderChrome() {
   }
   BOTTOM.forEach(function (c) { addTab(nb, c[0], c[1]); });
   if (account.status) nb.appendChild(syncLine());
-  renderGuildChrome();
   var sbtn = $("searchBtn"), searching = ui.view === "search";
   sbtn.innerHTML = searching ? ICON_CANCEL : ICON_SEARCH;
   sbtn.setAttribute("aria-label", searching ? "Cancel search" : "Search"); sbtn.title = searching ? "Cancel search" : "Search";
@@ -125,6 +124,8 @@ export function renderChrome() {
   // The quest's status dropdown follows the pencil in the title row; it moves with the title between the bar and the heading.
   var oldSel = $("questStatusSel"); if (oldSel) oldSel.remove();
   if (cur && !cur.vault) { var qs = questStatusSelect(cur, "queststatus-" + cur.id); qs.id = "questStatusSel"; $("titleRow").appendChild(qs); }
+  var shownQuest = ui.view.indexOf("quest:") === 0 ? findQuest(ui.view.slice(6)) : null;
+  renderGuildChrome(ui.view, shownQuest ? guildOf(shownQuest) : openGuild());
   document.title = title + " · " + APP_NAME;
 }
 // Names are edited in place: safe to change because tasks, pins, links, and

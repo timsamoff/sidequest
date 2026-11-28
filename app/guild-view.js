@@ -20,7 +20,8 @@ export function showsQuest(q) { return showsGuild(guildOf(q)); }
 export var account = { user: null, status: "", signInUrl: "", signOut: null };
 export function setAccount(a) { Object.keys(a).forEach(function (k) { account[k] = a[k]; }); }
 // The guilds a quest can go to, as { tag, name } with "" for the personal guild.
-export function guildChoices() { return (account.guilds || []).map(function (g) { return { tag: g.personal ? "" : g.id, name: g.name }; }); }
+export var PERSONAL_NAME = "Personal Sidequest";
+export function guildChoices() { return (account.guilds || []).map(function (g) { return { tag: g.personal ? "" : g.id, name: g.personal ? PERSONAL_NAME : g.name }; }); }
 export function multiGuild() { return guildChoices().length > 1; }
 export function guildNameOf(tag) { var c = guildChoices().filter(function (x) { return x.tag === tag; })[0]; return c ? c.name : ""; }
 // Where a new quest goes until the guild picker asks: the open guild, or the personal guild from All guilds.

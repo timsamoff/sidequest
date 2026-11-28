@@ -125,7 +125,11 @@ async function main() {
   G.setAccount({ status: "synced", plan: "free", guilds: [{ id: "me1", name: "My guild", role: "guildmaster", personal: true }, { id: "work", name: "Work", role: "member", personal: false, color: "blue", guildmaster: "Ann", unseen: true }], switchGuild: (t) => switched.push(t) });
   G.setGuildView("work");
   A.renderChrome();
-  ok(doc.getElementById("guildName").textContent === "Work" && !doc.getElementById("guildName").hidden, "the open guild's name shows");
+  const vg = doc.getElementById("viewGuild");
+  ok(!vg.hidden && vg.textContent === "Work" && vg.parentNode.id === "titleRow", "a guild page's title shows the open guild beside it");
+  A.go("settings");
+  ok(doc.getElementById("viewGuild").hidden, "personal pages such as Options show no guild");
+  A.go("schedule");
   ok(!doc.getElementById("guildStrap").hidden && !doc.querySelector("#guildStrap .gdot").hidden, "two guilds show the strap, with a dot for unseen changes");
   doc.getElementById("guildStrap").click();
   const items = Array.from(doc.querySelectorAll("#guildList button")).map((b) => b.textContent);

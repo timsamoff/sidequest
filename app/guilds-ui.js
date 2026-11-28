@@ -1,6 +1,6 @@
 // The guild switcher: the open guild's name, the strap that opens the guild list, and New guild.
 // It draws from `account` (filled by session.js), so it shows nothing signed out or in the single-file build.
-import { account, ALL_GUILDS, openGuild, guildChoices } from "./guild-view.js";
+import { account, ALL_GUILDS, openGuild, guildChoices, multiGuild, PERSONAL_NAME } from "./guild-view.js";
 import { $, el, on, setMsg } from "./dom.js";
 import { openModal, closeModal } from "./dialogs.js";
 
@@ -12,18 +12,26 @@ export function guildByTag(tag) { return (account.guilds || []).filter(function 
 export function guildLabel(tag) {
   if (tag === ALL_GUILDS) return "All guilds";
   var g = guildByTag(tag);
-  return g ? g.name : "";
+  return !g ? "" : g.personal ? PERSONAL_NAME : g.name;
 }
+// Pages that belong to the person, not a guild, so their titles carry no guild name.
+var PERSONAL_VIEWS = ["jobs", "workshop", "help", "settings"];
 
-// Updates the name under the wordmark and the straps; called from renderChrome().
-export function renderGuildChrome() {
-  var signedIn = !!account.guilds, open = openGuild(), g = guildByTag(open);
-  var name = signedIn ? guildLabel(open) : "", color = open === ALL_GUILDS ? "var(--lining)" : guildColor(g && g.color);
-  ["guildName", "mguildName"].forEach(function (id) {
-    var n = $(id); if (!n) return;
-    n.hidden = !signedIn; n.textContent = name; n.style.setProperty("--gcolor", color);
-  });
-  var many = signedIn && account.guilds.length > 1, unseen = many && account.guilds.some(function (x) { return x.unseen; });
+// Updates the guild beside the page title and the straps; `tag` is the guild the page shows.
+export function renderGuildChrome(view, tag) {
+  var many = multiGuild(), name = many ? guildLabel(tag) : "", g = guildByTag(tag);
+  var label = $("viewGuild");
+  if (label) {
+    label.hidden = !many || PERSONAL_VIEWS.indexOf(view) >= 0 || !name;
+    label.textContent = "";
+    if (!label.hidden) {
+      var sw = el("span", { "class": "gswatch", "aria-hidden": "true" });
+      sw.style.setProperty("--gcolor", tag === ALL_GUILDS ? "var(--muted)" : guildColor(g && g.color));
+      label.appendChild(sw); label.appendChild(document.createTextNode(name));
+      $("titleRow").appendChild(label);
+    }
+  }
+  var unseen = many && account.guilds.some(function (x) { return x.unseen; });
   ["guildStrap", "mguildStrap"].forEach(function (id) {
     var b = $(id); if (!b) return;
     b.hidden = !many;
@@ -64,7 +72,7 @@ function fillList() {
   var open = openGuild(), guilds = account.guilds || [];
   item(list, "All guilds", "Every guild together", ALL_GUILDS, "var(--lining-ink)", open === ALL_GUILDS, false);
   var own = guilds.filter(function (g) { return g.role === "guildmaster"; }), joined = guilds.filter(function (g) { return g.role !== "guildmaster"; });
-  own.forEach(function (g) { item(list, g.name, g.personal ? "Your own guild" : "Guildmaster", tagOf(g), guildColor(g.color), open === tagOf(g), g.unseen); });
+  own.forEach(function (g) { item(list, g.personal ? PERSONAL_NAME : g.name, g.personal ? "Only you" : "Guildmaster", tagOf(g), guildColor(g.color), open === tagOf(g), g.unseen); });
   if (joined.length) {
     list.appendChild(el("li", { "class": "glabel" }, "Joined"));
     joined.forEach(function (g) { item(list, g.name, g.guildmaster ? "Guildmaster: " + g.guildmaster : "Member", tagOf(g), guildColor(g.color), open === tagOf(g), g.unseen); });

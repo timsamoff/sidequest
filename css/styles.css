@@ -618,24 +618,25 @@ li.tutorialtarget .qlink { text-decoration: underline; text-decoration-color: va
 .tutorialbtn { background: var(--tutorial); border-color: var(--tutorial-edge); color: var(--on-tutorial-btn); font-weight: 600; }
 .tutorialbtn:hover { background: var(--tutorial-hover); border-color: var(--tutorial-edge); }
 
-/* Guild switcher: the open guild's name under the wordmark, a small strap hanging from the leather, and the lining
-   that drops down with the guild list. The strap shows only with more than one guild. */
-.guildname { display: block; font-size: var(--text-80); line-height: 1.2; color: var(--lining); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.guildname::before { content: ""; display: inline-block; width: .55em; height: .55em; margin-right: .4em; border-radius: 50%; background: var(--gcolor, var(--guild-none)); vertical-align: .05em; box-shadow: 0 0 0 1px rgba(0, 0, 0, .35); }
-.side .brandrow { flex-wrap: wrap; row-gap: 0; z-index: 10; }
-.side .guildname { position: absolute; z-index: 3; left: calc(var(--space-20) + 38px + var(--space-10)); right: var(--space-20); bottom: var(--space-20); }
-.mguildname { display: none; }
-.gstrap { position: absolute; z-index: 4; left: 50%; top: calc(100% - 18px); width: 36px; height: 62px; margin-left: -18px; padding: 4px 6px 8px; background: none; border: 0; min-height: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.gstrapart { position: absolute; inset: 4px 6px 8px; border-radius: 3px 3px 12px 12px; box-shadow: 0 3px 6px rgba(0, 0, 0, .35); transition: transform .2s linear; }
-.gleather { position: absolute; inset: 0; border-radius: inherit; background: var(--strap) url("../assets/strap.jpg") 0 0 / 96px 96px; }
+/* Guild switcher: the open guild beside guild pages' titles, a strap like the website's clasp hanging from the
+   leather, and the lining that drops down with the guild list. Both show only with more than one guild. */
+.viewguild { flex: none; align-self: center; margin-left: var(--space-8); font-size: var(--text-sm); color: var(--muted); white-space: nowrap; }
+.viewguild::before { content: "~ "; }
+.viewguild .gswatch { display: inline-block; width: .6em; height: .6em; margin-right: .35em; border-radius: 50%; background: var(--gcolor, var(--guild-none)); box-shadow: 0 0 0 1px rgba(0, 0, 0, .35); vertical-align: .05em; }
+.side .brandrow { z-index: 10; }
+.gstrap { position: absolute; z-index: 4; left: 50%; top: calc(100% - 26px); width: 44px; height: 75px; margin-left: -22px; padding: 4px 6px 8px; background: none; border: 0; min-height: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.gstrapart { position: absolute; inset: 4px 6px 8px; border-radius: var(--radius-track) var(--radius-track) 16px 16px; box-shadow: 0 3px 6px rgba(0, 0, 0, .35); transition: transform .2s linear; }
+.gleather { position: absolute; inset: 0; border-radius: inherit; background: var(--strap) url("../assets/strap.jpg") 0 0 / 128px 128px; }
+/* The wide page header is not leather, so its strap only shows on narrow screens. */
+.topbar .gstrap { display: none; }
 .gstrapart svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .gstrap[aria-expanded="true"] .gstrapart { transform: translateY(-3px); }
 @media (hover: hover) { .gstrap:hover .gstrapart { transform: translateY(-3px); } }
 @media (prefers-reduced-motion: reduce) { .gstrapart { transition: none; } }
 .gstrap:focus-visible { outline: 2px solid var(--stamp); outline-offset: 2px; border-radius: var(--radius-track); }
 .gdot { position: absolute; top: 2px; right: 2px; width: 9px; height: 9px; border-radius: 50%; background: var(--burn); box-shadow: 0 0 0 2px var(--lining); }
-.side.hasstrap .searchwrap { margin-top: var(--space-20); }
-.glining { position: fixed; z-index: 9; background: var(--lining); color: var(--lining-ink); border-radius: 0 0 22px 22px; box-shadow: inset 0 -4px 6px -3px rgba(0, 0, 0, .3), var(--shadow-menu); padding: 56px var(--space-12) var(--space-14); clip-path: inset(0 0 100% 0); transition: clip-path .3s ease; overflow-y: auto; max-height: 70vh; }
+.side.hasstrap .searchwrap { margin-top: var(--space-30); }
+.glining { position: fixed; z-index: 9; background: var(--lining); color: var(--lining-ink); border-radius: 0 0 22px 22px; box-shadow: inset 0 -4px 6px -3px rgba(0, 0, 0, .3), var(--shadow-menu); padding: 64px var(--space-12) var(--space-14); clip-path: inset(0 0 100% 0); transition: clip-path .3s ease; overflow-y: auto; max-height: 70vh; }
 .glining.open { clip-path: inset(0 0 -40px 0); }
 @media (prefers-reduced-motion: reduce) { .glining { transition: none; } }
 .glist { list-style: none; margin: 0; padding: 0; }
@@ -652,9 +653,8 @@ li.tutorialtarget .qlink { text-decoration: underline; text-decoration-color: va
 .colorpick label { display: inline-flex; align-items: center; gap: var(--space-6); }
 .colorpick .gswatch { width: 1em; height: 1em; border-radius: 50%; background: var(--gcolor); box-shadow: 0 0 0 1px rgba(0, 0, 0, .35); }
 @media (max-width: 639px), (max-width: 899px) and (orientation: portrait), (max-width: 899px) and (not (pointer: coarse)) {
-  .mguildname { display: block; position: absolute; left: calc(38px + var(--space-10)); top: calc(100% - 2px); max-width: 55vw; }
-  .app .topbar > .tbleft { position: relative; }
-  .app:has(#mguildName:not([hidden])) .topbar { padding-bottom: calc(var(--space-30) + 14px); }
+  .app .topbar .gstrap:not([hidden]) { display: block; }
+  .app:has(#mguildStrap:not([hidden])) .pagehead { padding-top: calc(var(--space-14) + 30px); }
 }
 .pinswatch { display: inline-block; flex: none; width: .55em; height: .55em; margin-left: var(--space-6); border-radius: 50%; background: var(--gcolor); box-shadow: 0 0 0 1px rgba(0, 0, 0, .35); }
 .actions .gswatch { display: inline-block; width: .6em; height: .6em; margin-right: var(--space-6); border-radius: 50%; background: var(--gcolor); box-shadow: 0 0 0 1px rgba(0, 0, 0, .35); }

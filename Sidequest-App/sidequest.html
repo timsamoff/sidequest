@@ -853,24 +853,25 @@ li.tutorialtarget .qlink { text-decoration: underline; text-decoration-color: va
 .tutorialbtn { background: var(--tutorial); border-color: var(--tutorial-edge); color: var(--on-tutorial-btn); font-weight: 600; }
 .tutorialbtn:hover { background: var(--tutorial-hover); border-color: var(--tutorial-edge); }
 
-/* Guild switcher: the open guild's name under the wordmark, a small strap hanging from the leather, and the lining
-   that drops down with the guild list. The strap shows only with more than one guild. */
-.guildname { display: block; font-size: var(--text-80); line-height: 1.2; color: var(--lining); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.guildname::before { content: ""; display: inline-block; width: .55em; height: .55em; margin-right: .4em; border-radius: 50%; background: var(--gcolor, var(--guild-none)); vertical-align: .05em; box-shadow: 0 0 0 1px rgba(0, 0, 0, .35); }
-.side .brandrow { flex-wrap: wrap; row-gap: 0; z-index: 10; }
-.side .guildname { position: absolute; z-index: 3; left: calc(var(--space-20) + 38px + var(--space-10)); right: var(--space-20); bottom: var(--space-20); }
-.mguildname { display: none; }
-.gstrap { position: absolute; z-index: 4; left: 50%; top: calc(100% - 18px); width: 36px; height: 62px; margin-left: -18px; padding: 4px 6px 8px; background: none; border: 0; min-height: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.gstrapart { position: absolute; inset: 4px 6px 8px; border-radius: 3px 3px 12px 12px; box-shadow: 0 3px 6px rgba(0, 0, 0, .35); transition: transform .2s linear; }
-.gleather { position: absolute; inset: 0; border-radius: inherit; background: var(--strap) url("../assets/strap.jpg") 0 0 / 96px 96px; }
+/* Guild switcher: the open guild beside guild pages' titles, a strap like the website's clasp hanging from the
+   leather, and the lining that drops down with the guild list. Both show only with more than one guild. */
+.viewguild { flex: none; align-self: center; margin-left: var(--space-8); font-size: var(--text-sm); color: var(--muted); white-space: nowrap; }
+.viewguild::before { content: "~ "; }
+.viewguild .gswatch { display: inline-block; width: .6em; height: .6em; margin-right: .35em; border-radius: 50%; background: var(--gcolor, var(--guild-none)); box-shadow: 0 0 0 1px rgba(0, 0, 0, .35); vertical-align: .05em; }
+.side .brandrow { z-index: 10; }
+.gstrap { position: absolute; z-index: 4; left: 50%; top: calc(100% - 26px); width: 44px; height: 75px; margin-left: -22px; padding: 4px 6px 8px; background: none; border: 0; min-height: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.gstrapart { position: absolute; inset: 4px 6px 8px; border-radius: var(--radius-track) var(--radius-track) 16px 16px; box-shadow: 0 3px 6px rgba(0, 0, 0, .35); transition: transform .2s linear; }
+.gleather { position: absolute; inset: 0; border-radius: inherit; background: var(--strap) url("../assets/strap.jpg") 0 0 / 128px 128px; }
+/* The wide page header is not leather, so its strap only shows on narrow screens. */
+.topbar .gstrap { display: none; }
 .gstrapart svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .gstrap[aria-expanded="true"] .gstrapart { transform: translateY(-3px); }
 @media (hover: hover) { .gstrap:hover .gstrapart { transform: translateY(-3px); } }
 @media (prefers-reduced-motion: reduce) { .gstrapart { transition: none; } }
 .gstrap:focus-visible { outline: 2px solid var(--stamp); outline-offset: 2px; border-radius: var(--radius-track); }
 .gdot { position: absolute; top: 2px; right: 2px; width: 9px; height: 9px; border-radius: 50%; background: var(--burn); box-shadow: 0 0 0 2px var(--lining); }
-.side.hasstrap .searchwrap { margin-top: var(--space-20); }
-.glining { position: fixed; z-index: 9; background: var(--lining); color: var(--lining-ink); border-radius: 0 0 22px 22px; box-shadow: inset 0 -4px 6px -3px rgba(0, 0, 0, .3), var(--shadow-menu); padding: 56px var(--space-12) var(--space-14); clip-path: inset(0 0 100% 0); transition: clip-path .3s ease; overflow-y: auto; max-height: 70vh; }
+.side.hasstrap .searchwrap { margin-top: var(--space-30); }
+.glining { position: fixed; z-index: 9; background: var(--lining); color: var(--lining-ink); border-radius: 0 0 22px 22px; box-shadow: inset 0 -4px 6px -3px rgba(0, 0, 0, .3), var(--shadow-menu); padding: 64px var(--space-12) var(--space-14); clip-path: inset(0 0 100% 0); transition: clip-path .3s ease; overflow-y: auto; max-height: 70vh; }
 .glining.open { clip-path: inset(0 0 -40px 0); }
 @media (prefers-reduced-motion: reduce) { .glining { transition: none; } }
 .glist { list-style: none; margin: 0; padding: 0; }
@@ -887,9 +888,8 @@ li.tutorialtarget .qlink { text-decoration: underline; text-decoration-color: va
 .colorpick label { display: inline-flex; align-items: center; gap: var(--space-6); }
 .colorpick .gswatch { width: 1em; height: 1em; border-radius: 50%; background: var(--gcolor); box-shadow: 0 0 0 1px rgba(0, 0, 0, .35); }
 @media (max-width: 639px), (max-width: 899px) and (orientation: portrait), (max-width: 899px) and (not (pointer: coarse)) {
-  .mguildname { display: block; position: absolute; left: calc(38px + var(--space-10)); top: calc(100% - 2px); max-width: 55vw; }
-  .app .topbar > .tbleft { position: relative; }
-  .app:has(#mguildName:not([hidden])) .topbar { padding-bottom: calc(var(--space-30) + 14px); }
+  .app .topbar .gstrap:not([hidden]) { display: block; }
+  .app:has(#mguildStrap:not([hidden])) .pagehead { padding-top: calc(var(--space-14) + 30px); }
 }
 .pinswatch { display: inline-block; flex: none; width: .55em; height: .55em; margin-left: var(--space-6); border-radius: 50%; background: var(--gcolor); box-shadow: 0 0 0 1px rgba(0, 0, 0, .35); }
 .actions .gswatch { display: inline-block; width: .6em; height: .6em; margin-right: var(--space-6); border-radius: 50%; background: var(--gcolor); box-shadow: 0 0 0 1px rgba(0, 0, 0, .35); }
@@ -968,7 +968,7 @@ html:has(.splash:not([hidden])) { overflow: hidden; }
 <div class="glining" id="guildLining" hidden><ul class="glist" id="guildList" aria-label="Guilds"></ul></div>
 <div class="app">
   <aside class="side">
-    <div class="brandrow leatherpanel"><span class="flapstitch" aria-hidden="true"><i class="stl"></i><i class="stm"></i><i class="str"></i></span><svg class="logo" aria-hidden="true" focusable="false"><use href="#sqLogo"></use></svg><span class="brand" id="brand">Sidequest</span><span class="guildname" id="guildName" hidden></span><button class="gstrap" id="guildStrap" type="button" hidden aria-expanded="false" aria-controls="guildLining" aria-label="Switch guild"><span class="gstrapart"><span class="gleather"></span><svg viewBox="0 0 44 90" aria-hidden="true" focusable="false"><path d="M7 4H37A3 3 0 0 1 40 7V69A17 17 0 0 1 23 86H21A17 17 0 0 1 4 69V7A3 3 0 0 1 7 4Z" fill="none" stroke="var(--thread)" stroke-width="1.6" stroke-dasharray="3 2"/><path d="M9 20H35" stroke="var(--thread)" stroke-width="2" stroke-dasharray="3 2.4"/><rect x="8" y="55" width="28" height="10" rx="2.5" fill="var(--clasp-brass)" stroke="var(--clasp-brass-edge)" stroke-width="1"/><path d="M12 60H32" stroke="var(--clasp-brass-ring)" stroke-width="1.2" stroke-linecap="round"/></svg></span><span class="gdot" hidden></span></button></div>
+    <div class="brandrow leatherpanel"><span class="flapstitch" aria-hidden="true"><i class="stl"></i><i class="stm"></i><i class="str"></i></span><svg class="logo" aria-hidden="true" focusable="false"><use href="#sqLogo"></use></svg><span class="brand" id="brand">Sidequest</span><button class="gstrap" id="guildStrap" type="button" hidden aria-expanded="false" aria-controls="guildLining" aria-label="Switch guild"><span class="gstrapart"><span class="gleather"></span><svg viewBox="0 0 44 90" aria-hidden="true" focusable="false"><path d="M7 4H37A3 3 0 0 1 40 7V69A17 17 0 0 1 23 86H21A17 17 0 0 1 4 69V7A3 3 0 0 1 7 4Z" fill="none" stroke="var(--thread)" stroke-width="1.6" stroke-dasharray="3 2"/><g transform="translate(0 18)"><rect x="10" y="-1" width="24" height="8" rx="2" fill="var(--clasp-brass)" stroke="var(--clasp-brass-edge)" stroke-width="1"/><circle cx="22" cy="46" r="13" fill="var(--clasp-brass)" stroke="var(--clasp-brass-edge)" stroke-width="1"/><circle cx="22" cy="46" r="10" fill="none" stroke="var(--clasp-brass-ring)" stroke-width="1"/><path d="M16 42.5H28M16 46H28M16 49.5H28" stroke="var(--engrave)" stroke-width="1.8" stroke-linecap="round"/></g></svg></span><span class="gdot" hidden></span></button></div>
     <div class="searchwrap"><label for="searchBox" class="sr-only">Search</label><input type="search" id="searchBox" placeholder="Search  ( / )" autocomplete="off"></div>
     <div class="sidescroll">
       <nav class="nav" aria-label="Views" id="nav"></nav>
@@ -978,13 +978,12 @@ html:has(.splash:not([hidden])) { overflow: hidden; }
   <div class="column">
     <header class="topbar">
       <span class="flapstitch" aria-hidden="true"><i class="stl"></i><i class="stm"></i><i class="str"></i></span>
-      <button class="gstrap" id="mguildStrap" type="button" hidden aria-expanded="false" aria-controls="guildLining" aria-label="Switch guild"><span class="gstrapart"><span class="gleather"></span><svg viewBox="0 0 44 90" aria-hidden="true" focusable="false"><path d="M7 4H37A3 3 0 0 1 40 7V69A17 17 0 0 1 23 86H21A17 17 0 0 1 4 69V7A3 3 0 0 1 7 4Z" fill="none" stroke="var(--thread)" stroke-width="1.6" stroke-dasharray="3 2"/><path d="M9 20H35" stroke="var(--thread)" stroke-width="2" stroke-dasharray="3 2.4"/><rect x="8" y="55" width="28" height="10" rx="2.5" fill="var(--clasp-brass)" stroke="var(--clasp-brass-edge)" stroke-width="1"/><path d="M12 60H32" stroke="var(--clasp-brass-ring)" stroke-width="1.2" stroke-linecap="round"/></svg></span><span class="gdot" hidden></span></button>
+      <button class="gstrap" id="mguildStrap" type="button" hidden aria-expanded="false" aria-controls="guildLining" aria-label="Switch guild"><span class="gstrapart"><span class="gleather"></span><svg viewBox="0 0 44 90" aria-hidden="true" focusable="false"><path d="M7 4H37A3 3 0 0 1 40 7V69A17 17 0 0 1 23 86H21A17 17 0 0 1 4 69V7A3 3 0 0 1 7 4Z" fill="none" stroke="var(--thread)" stroke-width="1.6" stroke-dasharray="3 2"/><g transform="translate(0 18)"><rect x="10" y="-1" width="24" height="8" rx="2" fill="var(--clasp-brass)" stroke="var(--clasp-brass-edge)" stroke-width="1"/><circle cx="22" cy="46" r="13" fill="var(--clasp-brass)" stroke="var(--clasp-brass-edge)" stroke-width="1"/><circle cx="22" cy="46" r="10" fill="none" stroke="var(--clasp-brass-ring)" stroke-width="1"/><path d="M16 42.5H28M16 46H28M16 49.5H28" stroke="var(--engrave)" stroke-width="1.8" stroke-linecap="round"/></g></svg></span><span class="gdot" hidden></span></button>
       <div class="tbleft">
         <svg class="logo mlogo" id="mlogo" aria-hidden="true" focusable="false"><use href="#sqLogo"></use></svg>
         <span class="brand mbrand" aria-hidden="true">Sidequest</span>
-        <span class="guildname mguildname" id="mguildName" hidden></span>
         <div class="titlerow" id="titleRow">
-          <h1 id="viewTitle">Today</h1>
+          <h1 id="viewTitle">Today</h1><span class="viewguild" id="viewGuild" hidden></span>
         <button id="renameBtn" type="button" class="pencil" hidden aria-label="Rename this quest" title="Rename this quest"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg></button>
         </div>
       </div>
@@ -1119,7 +1118,8 @@ function showsQuest(q) { return showsGuild(guildOf(q)); }
 var account = { user: null, status: "", signInUrl: "", signOut: null };
 function setAccount(a) { Object.keys(a).forEach(function (k) { account[k] = a[k]; }); }
 // The guilds a quest can go to, as { tag, name } with "" for the personal guild.
-function guildChoices() { return (account.guilds || []).map(function (g) { return { tag: g.personal ? "" : g.id, name: g.name }; }); }
+var PERSONAL_NAME = "Personal Sidequest";
+function guildChoices() { return (account.guilds || []).map(function (g) { return { tag: g.personal ? "" : g.id, name: g.personal ? PERSONAL_NAME : g.name }; }); }
 function multiGuild() { return guildChoices().length > 1; }
 function guildNameOf(tag) { var c = guildChoices().filter(function (x) { return x.tag === tag; })[0]; return c ? c.name : ""; }
 // Where a new quest goes until the guild picker asks: the open guild, or the personal guild from All guilds.
@@ -4236,18 +4236,26 @@ function guildByTag(tag) { return (account.guilds || []).filter(function (g) { r
 function guildLabel(tag) {
   if (tag === ALL_GUILDS) return "All guilds";
   var g = guildByTag(tag);
-  return g ? g.name : "";
+  return !g ? "" : g.personal ? PERSONAL_NAME : g.name;
 }
+// Pages that belong to the person, not a guild, so their titles carry no guild name.
+var PERSONAL_VIEWS = ["jobs", "workshop", "help", "settings"];
 
-// Updates the name under the wordmark and the straps; called from renderChrome().
-function renderGuildChrome() {
-  var signedIn = !!account.guilds, open = openGuild(), g = guildByTag(open);
-  var name = signedIn ? guildLabel(open) : "", color = open === ALL_GUILDS ? "var(--lining)" : guildColor(g && g.color);
-  ["guildName", "mguildName"].forEach(function (id) {
-    var n = $(id); if (!n) return;
-    n.hidden = !signedIn; n.textContent = name; n.style.setProperty("--gcolor", color);
-  });
-  var many = signedIn && account.guilds.length > 1, unseen = many && account.guilds.some(function (x) { return x.unseen; });
+// Updates the guild beside the page title and the straps; `tag` is the guild the page shows.
+function renderGuildChrome(view, tag) {
+  var many = multiGuild(), name = many ? guildLabel(tag) : "", g = guildByTag(tag);
+  var label = $("viewGuild");
+  if (label) {
+    label.hidden = !many || PERSONAL_VIEWS.indexOf(view) >= 0 || !name;
+    label.textContent = "";
+    if (!label.hidden) {
+      var sw = el("span", { "class": "gswatch", "aria-hidden": "true" });
+      sw.style.setProperty("--gcolor", tag === ALL_GUILDS ? "var(--muted)" : guildColor(g && g.color));
+      label.appendChild(sw); label.appendChild(document.createTextNode(name));
+      $("titleRow").appendChild(label);
+    }
+  }
+  var unseen = many && account.guilds.some(function (x) { return x.unseen; });
   ["guildStrap", "mguildStrap"].forEach(function (id) {
     var b = $(id); if (!b) return;
     b.hidden = !many;
@@ -4288,7 +4296,7 @@ function fillList() {
   var open = openGuild(), guilds = account.guilds || [];
   item(list, "All guilds", "Every guild together", ALL_GUILDS, "var(--lining-ink)", open === ALL_GUILDS, false);
   var own = guilds.filter(function (g) { return g.role === "guildmaster"; }), joined = guilds.filter(function (g) { return g.role !== "guildmaster"; });
-  own.forEach(function (g) { item(list, g.name, g.personal ? "Your own guild" : "Guildmaster", tagOf(g), guildColor(g.color), open === tagOf(g), g.unseen); });
+  own.forEach(function (g) { item(list, g.personal ? PERSONAL_NAME : g.name, g.personal ? "Only you" : "Guildmaster", tagOf(g), guildColor(g.color), open === tagOf(g), g.unseen); });
   if (joined.length) {
     list.appendChild(el("li", { "class": "glabel" }, "Joined"));
     joined.forEach(function (g) { item(list, g.name, g.guildmaster ? "Guildmaster: " + g.guildmaster : "Member", tagOf(g), guildColor(g.color), open === tagOf(g), g.unseen); });
@@ -8547,7 +8555,6 @@ function renderChrome() {
   }
   BOTTOM.forEach(function (c) { addTab(nb, c[0], c[1]); });
   if (account.status) nb.appendChild(syncLine());
-  renderGuildChrome();
   var sbtn = $("searchBtn"), searching = ui.view === "search";
   sbtn.innerHTML = searching ? ICON_CANCEL : ICON_SEARCH;
   sbtn.setAttribute("aria-label", searching ? "Cancel search" : "Search"); sbtn.title = searching ? "Cancel search" : "Search";
@@ -8560,6 +8567,8 @@ function renderChrome() {
   // The quest's status dropdown follows the pencil in the title row; it moves with the title between the bar and the heading.
   var oldSel = $("questStatusSel"); if (oldSel) oldSel.remove();
   if (cur && !cur.vault) { var qs = questStatusSelect(cur, "queststatus-" + cur.id); qs.id = "questStatusSel"; $("titleRow").appendChild(qs); }
+  var shownQuest = ui.view.indexOf("quest:") === 0 ? findQuest(ui.view.slice(6)) : null;
+  renderGuildChrome(ui.view, shownQuest ? guildOf(shownQuest) : openGuild());
   document.title = title + " · " + APP_NAME;
 }
 // Names are edited in place: safe to change because tasks, pins, links, and
