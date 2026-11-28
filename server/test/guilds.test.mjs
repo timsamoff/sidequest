@@ -225,3 +225,37 @@ test("delete: only the Guildmaster deletes a shared guild, and members and invit
   assert.equal((await G.listGuilds(db, "bob")).some((g) => g.id === guild.id), false);
   assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM guild_invite WHERE guild_id = ?").get(guild.id).n, 0);
 });
+
+test("preview: an invite shows its guild and Guildmaster, and says when it can't be used", async () => {
+  const db = makeDb();
+  const ann = addUser(db, "ann", "Ann"), bob = addUser(db, "bob", "Bob");
+  makePaid(db, "ann");
+  const guild = await G.createGuild(db, ann, { name: "Crew", color: "blue" }, NOW);
+  const inv = await G.createInvite(db, ann, guild.id, { singleUse: true }, NOW);
+  const p = await G.previewInvite(db, inv.token, NOW);
+  assert.equal(p.status, "ok");
+  assert.equal(p.guild.name, "Crew");
+  assert.equal(p.guild.guildmaster, "Ann");
+  await G.acceptInvite(db, bob, inv.token, NOW);
+  assert.equal((await G.previewInvite(db, inv.token, NOW)).status, "used");
+  const late = await G.createInvite(db, ann, guild.id, { days: 1 }, NOW);
+  assert.equal((await G.previewInvite(db, late.token, NOW + 2 * DAY)).status, "expired");
+  await rejects(G.previewInvite(db, "nonsense", NOW), "no_invite");
+});
+
+test("overLimit: a key is allowed max times per window, then refused until the window passes", async () => {
+  const db = makeDb();
+  for (let i = 0; i < 3; i++) assert.equal(await G.overLimit(db, "k", 3, 1000, NOW), false);
+  assert.equal(await G.overLimit(db, "k", 3, 1000, NOW + 10), true);
+  assert.equal(await G.overLimit(db, "k", 3, 1000, NOW + 1001), false);
+});
+
+test("members: a member with no display name shows their username", async () => {
+  const db = makeDb();
+  const ann = addUser(db, "ann", "Ann"), bob = addUser(db, "bob", "");
+  db.raw.prepare('UPDATE "user" SET username = ?, displayUsername = ? WHERE id = ?').run("bobby", "Bobby", "bob");
+  makePaid(db, "ann");
+  const guild = await G.createGuild(db, ann, { name: "Crew" }, NOW);
+  await G.acceptInvite(db, bob, (await G.createInvite(db, ann, guild.id, {}, NOW)).token, NOW);
+  assert.equal((await G.listMembers(db, ann, guild.id)).find((m) => m.userId === "bob").displayName, "Bobby");
+});

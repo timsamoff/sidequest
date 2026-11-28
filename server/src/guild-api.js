@@ -41,12 +41,26 @@ async function readBody(request) {
   try { return await request.json(); } catch (e) { return {}; }
 }
 
+// The invite preview, before sign-in: limited by address, since the caller may not have an account yet.
+export async function invitePreview(request, env, url) {
+  const now = Date.now(), ip = request.headers.get("cf-connecting-ip") || "unknown";
+  try {
+    if (await G.overLimit(env.DB, "invite-preview:" + ip, 30, 600000, now)) return json({ error: "too_many", message: "Too many tries. Wait a few minutes." }, 429);
+    return json(await G.previewInvite(env.DB, url.searchParams.get("token"), now));
+  } catch (e) {
+    if (e instanceof G.GuildError) return json({ error: e.code, message: e.message }, e.status);
+    console.error("invite preview", e);
+    return json({ error: "server_error" }, 500);
+  }
+}
+
 // Handles /api/guilds/* and /api/invites/accept for a signed-in user. Throws nothing; errors become JSON.
 export async function guildApi(request, env, url, user) {
   const db = env.DB, now = Date.now(), method = request.method;
   const parts = url.pathname.split("/").filter(Boolean).slice(1); // drops "api"
   try {
     if (parts[0] === "invites" && parts[1] === "accept" && parts.length === 2 && method === "POST") {
+      if (await G.overLimit(db, "invite-accept:" + user.id, 10, 600000, now)) return json({ error: "too_many", message: "Too many tries. Wait a few minutes, then try the link again." }, 429);
       const body = await readBody(request);
       return json({ guild: await G.acceptInvite(db, user, body.token, now) });
     }
@@ -67,7 +81,10 @@ export async function guildApi(request, env, url, user) {
       }
     } else if (sub === "invites" && !subId) {
       if (method === "GET") return json({ invites: await G.listInvites(db, user, id, now) });
-      if (method === "POST") return json({ invite: await G.createInvite(db, user, id, await readBody(request), now) }, 201);
+      if (method === "POST") {
+        if (await G.overLimit(db, "invite-create:" + user.id, 20, 3600000, now)) return json({ error: "too_many", message: "That’s a lot of invites at once. Try again in an hour." }, 429);
+        return json({ invite: await G.createInvite(db, user, id, await readBody(request), now) }, 201);
+      }
     } else if (sub === "invites" && method === "DELETE") {
       await G.revokeInvite(db, user, id, subId, now);
       return json({ ok: true });

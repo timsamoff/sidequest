@@ -85,7 +85,8 @@ function publishGuilds() {
   setAccount({
     guilds: (marker.guilds || []).map(function (g) { return Object.assign({}, g, { unseen: !!unseen[g.id] }); }),
     plan: marker.plan || "free", switchGuild: switchGuild, createGuild: createGuild,
-    editGuild: editGuild, deleteGuild: deleteGuild, leaveGuild: leaveGuild, transferGuild: transferGuild, guildMembers: guildMembers
+    editGuild: editGuild, deleteGuild: deleteGuild, leaveGuild: leaveGuild, transferGuild: transferGuild, guildMembers: guildMembers,
+    guildInvites: guildInvites, createInvite: createInvite, revokeInvite: revokeInvite, removeMember: removeMember
   });
 }
 
@@ -125,6 +126,21 @@ function transferGuild(id, userId) { return guildCall("/api/guilds/" + encodeURI
 function guildMembers(id) {
   return api("/api/guilds/" + encodeURIComponent(id) + "/members").then(function (r) { return r.ok && r.body ? r.body.members : null; }, function () { return null; });
 }
+
+function guildInvites(id) {
+  return api("/api/guilds/" + encodeURIComponent(id) + "/invites").then(function (r) { return r.ok && r.body ? r.body.invites : null; }, function () { return null; });
+}
+// Resolves { invite } with its token, or { error }.
+function createInvite(id, days, singleUse) {
+  return api("/api/guilds/" + encodeURIComponent(id) + "/invites", { days: days, singleUse: singleUse }).then(function (r) {
+    if (r.status === 402) return { error: "Inviting Adventurers comes with the paid plan.", paid: true };
+    if (!r.ok || !r.body || !r.body.invite) return { error: (r.body && r.body.message) || "The invite couldn\u2019t be made. Try again." };
+    return { invite: r.body.invite, link: window.location.origin + "/join/" + r.body.invite.token };
+  }, function () { return { error: OFFLINE }; });
+}
+function revokeInvite(id, inviteId) { return guildCall("/api/guilds/" + encodeURIComponent(id) + "/invites/" + encodeURIComponent(inviteId), undefined, "DELETE"); }
+function removeMember(id, userId) { return guildCall("/api/guilds/" + encodeURIComponent(id) + "/members/" + encodeURIComponent(userId), undefined, "DELETE"); }
+var OFFLINE = "Sidequest couldn\u2019t reach the server. Try again when you\u2019re online.";
 
 // Resolves null once the guild is made and open, or a message saying why it wasn't.
 function createGuild(name, color) {
@@ -228,7 +244,8 @@ function bootSignedIn() {
     if (user) setAccount({ user: user });
     return api("/api/guilds").then(function (g) { if (g.ok && g.body && g.body.guilds) { marker.plan = g.body.plan; matchGuilds(g.body.guilds); } });
   }, function () { return null; }).then(function () {
-    if (!marker.signedOut) connectAll();
+    if (!marker.signedOut) { connectAll(); inviteSignedIn(); }
+    else inviteSignedOut();
     showStatus(); renderChrome();
   }).catch(function () {
     // The local copies couldn't be read; the page stays held rather than showing or uploading the wrong data.
@@ -312,6 +329,7 @@ function firstSignIn(user) {
     connectAll();
     showStatus(); renderChrome();
     notify(how === "take" ? "Signed in. Your account’s quests are here." : "Signed in. Your quests now sync.");
+    inviteSignedIn();
   }).catch(function () {
     Object.keys(engines).forEach(function (id) { engines[id].close(); });
     engines = {}; marker = null; joining = false;
@@ -363,7 +381,84 @@ function otherAccount() {
   leaveDialog("Signed in as a different account", "This device holds quests synced for another account. Keep that account’s own guild here as a local copy, or remove it, before using this account.", false);
 }
 
+// An invite link (/join/<token>) arrives as ?invite=; it is kept until it's handled, so signing in first doesn't lose it.
+var INVITE_KEY = "sidequest-invite";
+function takeInviteFromUrl() {
+  try {
+    var q = new URLSearchParams(window.location.search), t = q.get("invite");
+    if (!t) return;
+    window.localStorage.setItem(INVITE_KEY, t);
+    q.delete("invite");
+    window.history.replaceState(null, "", window.location.pathname + (q.toString() ? "?" + q : "") + window.location.hash);
+  } catch (e) { /* no storage: the link can be opened again */ }
+}
+function pendingInvite() { try { return window.localStorage.getItem(INVITE_KEY); } catch (e) { return null; } }
+function dropInvite() { try { window.localStorage.removeItem(INVITE_KEY); } catch (e) { /* ignore */ } }
+
+function previewInvite(token) {
+  return api("/api/invites/preview?token=" + encodeURIComponent(token)).then(function (r) { return r.ok ? r.body : { error: (r.body && r.body.message) || "That invite link isn\u2019t valid." }; }, function () { return { error: OFFLINE }; });
+}
+var GONE = { expired: "This invite has expired.", revoked: "This invite was canceled.", used: "This invite was already used." };
+function inviteNote(title, text) {
+  openModal(title, function (body) {
+    body.appendChild(el("p", { "class": "first" }, text));
+    var acts = el("div", { "class": "actions" });
+    acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Close"), "click", closeModal));
+    body.appendChild(acts);
+  });
+}
+
+// Signed out: the invite waits while the person signs in or makes an account.
+function inviteSignedOut() {
+  var token = pendingInvite();
+  if (!token) return;
+  previewInvite(token).then(function (p) {
+    if (p.error || p.status !== "ok") { dropInvite(); inviteNote("Invite", p.error || GONE[p.status] + (p.guild && p.guild.guildmaster ? " Ask " + p.guild.guildmaster + " for a new link." : "")); return; }
+    openModal("Join " + p.guild.name + "?", function (body) {
+      body.appendChild(el("p", { "class": "first" }, "You\u2019re invited to join " + p.guild.name + (p.guild.guildmaster ? ", led by " + p.guild.guildmaster : "") + ". Sign in or create an account to join. The invite waits here until you come back."));
+      var acts = el("div", { "class": "actions" });
+      acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Not now"), "click", function () { dropInvite(); closeModal(); }));
+      acts.appendChild(el("a", { "class": "btnlink small", href: "join.html" }, "Create account"));
+      acts.appendChild(el("a", { "class": "btnlink small primary", href: "signin.html" }, "Sign in"));
+      body.appendChild(acts);
+    });
+  });
+}
+
+// Signed in: shows the guild and its Guildmaster, then joins and opens it.
+function inviteSignedIn() {
+  var token = pendingInvite();
+  if (!token) return;
+  previewInvite(token).then(function (p) {
+    if (p.error || p.status !== "ok") { dropInvite(); inviteNote("Invite", p.error || GONE[p.status] + (p.guild && p.guild.guildmaster ? " Ask " + p.guild.guildmaster + " for a new link." : "")); return; }
+    if (engines[p.guild.id]) { dropInvite(); switchGuild(p.guild.id); notify("You\u2019re already in " + p.guild.name + "."); return; }
+    openModal("Join " + p.guild.name + "?", function (body) {
+      body.appendChild(el("p", { "class": "first" }, (p.guild.guildmaster ? p.guild.guildmaster + " invited you to " : "You\u2019re invited to ") + p.guild.name + ". Its quests will sync to your devices, and you can leave at any time from Options."));
+      var msg = el("p", { "class": "msg", role: "alert" });
+      var acts = el("div", { "class": "actions" });
+      acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Not now"), "click", function () { dropInvite(); closeModal(); }));
+      var join = el("button", { type: "button", "class": "small primary" }, "Join " + p.guild.name);
+      on(join, "click", function () {
+        join.disabled = true;
+        api("/api/invites/accept", { token: token }).then(function (r) {
+          if (r.status === 402) { join.disabled = false; msg.textContent = "A free plan can join one guild by invite. More come with the paid plan, on the account page."; return; }
+          if (!r.ok || !r.body || !r.body.guild) { join.disabled = false; msg.textContent = (r.body && r.body.message) || "Joining didn\u2019t work. Try again."; return; }
+          dropInvite(); closeModal();
+          refreshGuilds().then(function () {
+            if (engines[p.guild.id]) engines[p.guild.id].connect();
+            switchGuild(p.guild.id);
+            notify("You joined " + p.guild.name + ".");
+          });
+        }, function () { join.disabled = false; msg.textContent = OFFLINE; });
+      });
+      acts.appendChild(join);
+      body.appendChild(acts); body.appendChild(msg);
+    }, { noClose: true });
+  });
+}
+
 function boot() {
+  takeInviteFromUrl();
   marker = accountMarker();
   if (marker) { bootSignedIn(); return; }
   api("/api/me").then(function (r) {
@@ -371,6 +466,7 @@ function boot() {
     if (r.body.user) { firstSignIn(r.body.user); return; }
     setAccount({ status: "local", signInUrl: "signin.html" });
     renderChrome();
+    inviteSignedOut();
   }, function () { /* offline or no server: stay local */ });
 }
 

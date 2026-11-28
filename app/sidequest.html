@@ -4244,6 +4244,7 @@ function confirmDialog(title, text, label, onConfirm) {
 
 
 
+
 var GUILD_COLORS = [["brass", "Brass"], ["blue", "Blue"], ["red", "Red"], ["green", "Green"], ["plum", "Plum"], ["orange", "Orange"]];
 
 function guildColor(c) { return GUILD_COLORS.some(function (x) { return x[0] === c; }) ? "var(--guild-" + c + ")" : "var(--guild-none)"; }
@@ -4451,6 +4452,86 @@ function transferDialog(g) {
   });
 }
 
+// Members of a guild; its Guildmaster can also remove members and make, copy, and revoke invite links.
+function membersDialog(g) {
+  var lead = g.role === "guildmaster", made = null;
+  openModal(g.name + " members", function (body) {
+    function render() {
+      body.innerHTML = "";
+      var list = el("ul", { "class": "guildrows" }), invites = el("ul", { "class": "guildrows" });
+      body.appendChild(list);
+      list.appendChild(el("li", { "class": "hint" }, "Loading\u2026"));
+      account.guildMembers(g.id).then(function (members) {
+        list.innerHTML = "";
+        if (!members) { list.appendChild(el("li", { "class": "hint" }, OFFLINE)); return; }
+        members.forEach(function (m) {
+          var li = el("li"), info = el("span", null, m.displayName);
+          info.appendChild(el("span", { "class": "hint guildrole" }, m.role === "guildmaster" ? "Guildmaster" : (m.email || "Member")));
+          li.appendChild(info);
+          if (lead && m.role !== "guildmaster") li.appendChild(on(el("button", { type: "button", "class": "small danger" }, "Remove"), "click", function () {
+            confirmDialog("Remove " + m.displayName + "?", m.displayName + " loses " + g.name + " and its quests on all their devices. You can invite them again.", "Remove", function () {
+              account.removeMember(g.id, m.userId).then(function (err) { report(err, m.displayName + " was removed from " + g.name + "."); if (!err) membersDialog(g); });
+            });
+          }));
+          list.appendChild(li);
+        });
+      });
+      if (!lead) return;
+      body.appendChild(el("h3", { "class": "guildshead" }, "Invite Adventurers"));
+      body.appendChild(el("p", { "class": "hint" }, "Anyone with the link can join " + g.name + " until it expires."));
+      var row = el("div", { "class": "actions" });
+      var days = el("select", { "class": "plain", "aria-label": "Link lasts", style: "width:auto" });
+      [[1, "1 day"], [7, "7 days"], [14, "14 days"], [30, "30 days"]].forEach(function (d) { var o = el("option", { value: String(d[0]) }, "Lasts " + d[1]); if (d[0] === 7) o.selected = true; days.appendChild(o); });
+      var oneLab = el("label", { "class": "radiorow" }), one = el("input", { type: "checkbox" });
+      oneLab.appendChild(one); oneLab.appendChild(el("span", null, "One use only"));
+      var make = el("button", { type: "button", "class": "small primary" }, "Make invite link");
+      var msg = el("p", { "class": "msg", role: "alert" });
+      on(make, "click", function () {
+        make.disabled = true;
+        account.createInvite(g.id, Number(days.value), one.checked).then(function (r) {
+          make.disabled = false;
+          if (r.error) { setMsg(msg, r.error, "error"); return; }
+          made = r.link; render();
+        });
+      });
+      row.appendChild(days); row.appendChild(oneLab); row.appendChild(make);
+      body.appendChild(row); body.appendChild(msg);
+      if (made) {
+        var linkRow = el("div", { "class": "field" }), input = el("input", { type: "text", readonly: "readonly", value: made, "aria-label": "Invite link" });
+        input.value = made;
+        linkRow.appendChild(input);
+        var la = el("div", { "class": "actions" });
+        la.appendChild(on(el("button", { type: "button", "class": "small" }, "Copy link"), "click", function () {
+          var done = function () { setMsg(msg, "Copied. Send it to the people you\u2019re inviting.", ""); };
+          if (window.navigator.clipboard) window.navigator.clipboard.writeText(made).then(done, function () { input.select(); });
+          else { input.select(); }
+        }));
+        if (window.navigator.share) la.appendChild(on(el("button", { type: "button", "class": "small" }, "Share"), "click", function () {
+          window.navigator.share({ title: "Join " + g.name + " on Sidequest", url: made }).catch(function () { /* closed */ });
+        }));
+        linkRow.appendChild(la);
+        body.appendChild(linkRow);
+        body.appendChild(el("p", { "class": "hint" }, "This link is shown only now. Make a new one if you lose it."));
+      }
+      body.appendChild(el("h3", { "class": "guildshead" }, "Open invites"));
+      body.appendChild(invites);
+      account.guildInvites(g.id).then(function (list2) {
+        if (!list2) { invites.appendChild(el("li", { "class": "hint" }, OFFLINE)); return; }
+        if (!list2.length) { invites.appendChild(el("li", { "class": "hint" }, "No open invites.")); return; }
+        list2.forEach(function (inv) {
+          var li = el("li");
+          li.appendChild(el("span", null, "Expires " + fmtY(inv.expiresAt) + (inv.singleUse ? " \u00b7 One use" : "")));
+          li.appendChild(on(el("button", { type: "button", "class": "small danger" }, "Revoke"), "click", function () {
+            account.revokeInvite(g.id, inv.id).then(function (err) { report(err, "Invite revoked."); if (!err) render(); });
+          }));
+          invites.appendChild(li);
+        });
+      });
+    }
+    render();
+  });
+}
+
 // The warning names how many other members lose the guild along with you.
 function deleteDialog(g) {
   account.guildMembers(g.id).then(function (members) {
@@ -4479,6 +4560,7 @@ function guildManager(box) {
       txt.appendChild(el("span", { "class": "hint guildrole" }, g.personal ? "Only you" : g.role === "guildmaster" ? "Guildmaster" : g.guildmaster ? "Guildmaster: " + g.guildmaster : "Member"));
       info.appendChild(txt); li.appendChild(info);
       var acts = el("div", { "class": "actions" });
+      if (!g.personal) acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Members"), "click", function () { membersDialog(g); }));
       if (!g.personal && g.role === "guildmaster") {
         acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Edit"), "click", function () {
           guildForm("Edit " + g.name, null, g, "Save", function (name, color) { return account.editGuild(g.id, name, color); });

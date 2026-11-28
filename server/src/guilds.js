@@ -162,6 +162,33 @@ export async function revokeInvite(db, user, guildId, inviteId, now) {
   if (!res.meta.changes) fail(404, "no_invite", "That invite was not found.");
 }
 
+// What an invite link leads to, shown before joining; needs no sign-in, since only the link's holder has the token.
+export async function previewInvite(db, token, now) {
+  if (!token || typeof token !== "string") fail(400, "bad_token", "An invite token is needed.");
+  const inv = await db.prepare(
+    "SELECT i.guild_id, i.expires_at, i.single_use, i.used_at, i.revoked_at, g.name, g.color, "
+    + "(SELECT COALESCE(NULLIF(u.name, ''), u.displayUsername, u.username) FROM guild_member gm JOIN \"user\" u ON u.id = gm.user_id "
+    + "WHERE gm.guild_id = g.id AND gm.role = 'guildmaster' LIMIT 1) AS gm_name "
+    + "FROM guild_invite i JOIN guild g ON g.id = i.guild_id WHERE i.token_hash = ?"
+  ).bind(await sha256(token)).first();
+  if (!inv) fail(404, "no_invite", "That invite link is not valid.");
+  const status = inv.revoked_at ? "revoked" : inv.expires_at <= now ? "expired" : inv.single_use && inv.used_at ? "used" : "ok";
+  return { guild: { id: inv.guild_id, name: inv.name, color: inv.color, guildmaster: inv.gm_name || "" }, status: status };
+}
+
+// A fixed-window counter in Better Auth's rateLimit table. Returns true when `key` is over `max` in this window.
+export async function overLimit(db, key, max, windowMs, now) {
+  const row = await db.prepare('SELECT count, lastRequest FROM "rateLimit" WHERE key = ?').bind(key).first();
+  if (!row || now - row.lastRequest > windowMs) {
+    await db.prepare('INSERT INTO "rateLimit" (id, key, count, lastRequest) VALUES (?, ?, 1, ?) ON CONFLICT(key) DO UPDATE SET count = 1, lastRequest = excluded.lastRequest')
+      .bind(crypto.randomUUID(), key, now).run();
+    return false;
+  }
+  if (row.count >= max) return true;
+  await db.prepare('UPDATE "rateLimit" SET count = count + 1 WHERE key = ?').bind(key).run();
+  return false;
+}
+
 export async function acceptInvite(db, user, token, now) {
   if (!token || typeof token !== "string") fail(400, "bad_token", "An invite token is needed.");
   const inv = await db.prepare(
@@ -193,11 +220,12 @@ export async function acceptInvite(db, user, token, now) {
 export async function listMembers(db, user, guildId) {
   const me = await requireMember(db, guildId, user.id);
   const res = await db.prepare(
-    "SELECT u.id, u.name, u.email, m.role, m.joined_at FROM guild_member m JOIN \"user\" u ON u.id = m.user_id "
+    "SELECT u.id, u.name, u.email, u.displayUsername, u.username, m.role, m.joined_at FROM guild_member m JOIN \"user\" u ON u.id = m.user_id "
     + "WHERE m.guild_id = ? ORDER BY (m.role = 'guildmaster') DESC, m.joined_at"
   ).bind(guildId).all();
   return res.results.map((r) => {
-    const out = { userId: r.id, displayName: r.name || String(r.email).split("@")[0], role: r.role, joinedAt: r.joined_at };
+    // The display name falls back to the username, as on the account page, then to the start of the email.
+    const out = { userId: r.id, displayName: r.name || r.displayUsername || r.username || String(r.email).split("@")[0], role: r.role, joinedAt: r.joined_at };
     if (me.role === "guildmaster") out.email = r.email;
     return out;
   });
