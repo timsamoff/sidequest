@@ -70,7 +70,7 @@ function item(list, label, sub, tag, color, current, unseen) {
 function fillList() {
   var list = $("guildList"); list.innerHTML = "";
   var open = openGuild(), guilds = account.guilds || [];
-  item(list, "All guilds", "Show quests from every guild", ALL_GUILDS, "var(--lining-ink)", open === ALL_GUILDS, false);
+  item(list, "All guilds", "View quests from all guilds", ALL_GUILDS, "var(--lining-ink)", open === ALL_GUILDS, false);
   var own = guilds.filter(function (g) { return g.role === "guildmaster"; }), joined = guilds.filter(function (g) { return g.role !== "guildmaster"; });
   own.forEach(function (g) { item(list, g.personal ? PERSONAL_NAME : g.name, g.personal ? "Only you" : "Guildmaster", tagOf(g), guildColor(g.color), open === tagOf(g), g.unseen); });
   if (joined.length) {
