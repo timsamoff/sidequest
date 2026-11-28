@@ -150,6 +150,10 @@ Your data is saved in your browser on the device you're using. Nothing is sent a
 - On an iPhone or iPad, the installed app and browser store data separately and don't sync. Choose one and stick with it. To switch between them, save a backup in one and restore it in the other.
 - Use **Save backup** in **Options** to save everything to a file. **Restore backup** loads it back in. If you haven't made a backup in two weeks, Today will remind you.
 
+**Signed in**
+
+Sign in from **Options** to sync your quests to every device where you're signed in. Your own guild, your errands, and your ideas are yours alone. Quests in a guild you share are seen by that guild's members. When you sign out, you can keep a copy of your own guild on the device or remove it. Quests from shared guilds aren't kept, and come back when you sign in again.
+
 **Claude and Muse**
 
 Your data is saved to your signed-in account and is available on any device using that same account. Claude and Muse don't sync with each other, and neither can access data from the browser version.

@@ -1,0 +1,307 @@
+// Signed-in use on the web app: who is signed in, loading and syncing each guild, first sign-in, and sign-out.
+// It loads from its own script tag, which the single-file build removes along with this file.
+import { state, setState, normalize, save, autoVault, purgeBin, useSyncSave, stopSyncSave, accountMarker, ACCOUNT_KEY, KEY2, isSampleOrBlank } from "./state.js";
+import { renderAll, renderChrome } from "./app.js";
+import { setGuildView, clearGuildView, setAccount } from "./guild-view.js";
+import { createGuildSync, docsFromState, stateFromDocs, diffDocs, mergeDevice, DEVICE_SETTINGS } from "./sync.js";
+import { openStore, idbBackend, saveGuild, loadGuild, forgetGuild, savedGuildIds, clearAll } from "./storage.js";
+import { openModal, closeModal } from "./dialogs.js";
+import { saveFile, backupJSON } from "./files.js";
+import { el, on, notify } from "./dom.js";
+import { iso, TODAY } from "./dates.js";
+
+// Device settings are kept here while signed in, since the guild copies never hold them.
+var DEVICE_KEY = "sidequest-device-settings";
+var FIRST_SYNC_MS = 15000;
+var store = null, engines = {}, marker = null, lastDocs = null, joining = false, waiting = {}, typingTimer = null, remoteWaiting = false, warned = false;
+
+function api(path, body) {
+  var opts = { credentials: "same-origin", headers: {} };
+  if (body !== undefined) { opts.method = "POST"; opts.headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body); }
+  return window.fetch(path, opts).then(function (res) {
+    return res.json().then(function (data) { return { ok: res.ok, status: res.status, body: data }; }, function () { return { ok: false, status: res.status, body: null }; });
+  });
+}
+
+function wsUrl(id) { return (window.location.protocol === "https:" ? "wss://" : "ws://") + window.location.host + "/api/v1/guilds/" + encodeURIComponent(id) + "/sync"; }
+function tagOf(id) { return id === marker.personal ? "" : id; }
+function sharedIds() { return Object.keys(engines).filter(function (id) { return id !== marker.personal; }); }
+function writeMarker() { try { window.localStorage.setItem(ACCOUNT_KEY, JSON.stringify(marker)); } catch (e) { /* no room */ } }
+
+function deviceSettings(s) {
+  var out = {};
+  DEVICE_SETTINGS.forEach(function (k) { if (s.settings[k] !== undefined) out[k] = s.settings[k]; });
+  return out;
+}
+function storedDevice() { try { return JSON.parse(window.localStorage.getItem(DEVICE_KEY) || "null") || {}; } catch (e) { return {}; } }
+
+function startEngine(id, saved) {
+  engines[id] = createGuildSync({
+    saved: saved,
+    socket: function () { return new window.WebSocket(wsUrl(id)); },
+    onPersist: function (parts) { return saveGuild(store, id, parts); },
+    onChange: function () { remoteChanged(id); },
+    onStatus: showStatus,
+    onReject: function () { notify("A change couldn’t be saved to the server and was undone.", null, "problem"); },
+    onPersistError: function () {
+      if (warned) return;
+      warned = true;
+      notify("This device couldn’t save a copy of your changes. They’re still sent to the server.", null, "problem");
+    }
+  });
+  return engines[id];
+}
+
+function stateFromEngines(local) {
+  var shared = {};
+  sharedIds().forEach(function (id) { shared[id] = engines[id].display(); });
+  return normalize(stateFromDocs(engines[marker.personal].display(), shared, local));
+}
+
+// Server changes wait while a field or dialog is open, since replacing the data under it would lose the edit.
+function editing() {
+  var a = document.activeElement, tag = a && a.tagName;
+  return !document.getElementById("overlay").hidden || tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || !!(a && a.isContentEditable);
+}
+
+function remoteChanged(id) {
+  if (waiting[id]) { var w = waiting[id]; delete waiting[id]; w(); }
+  if (joining) return;
+  applyRemote();
+}
+
+function applyRemote() {
+  if (editing()) {
+    if (!remoteWaiting) { remoteWaiting = true; window.setTimeout(retryRemote, 1000); }
+    return;
+  }
+  remoteWaiting = false;
+  setState(stateFromEngines(state));
+  lastDocs = docsFromState(state, sharedIds());
+  renderAll();
+}
+function retryRemote() { remoteWaiting = false; applyRemote(); }
+
+// Every save while signed in: changes since the last save go to each guild's queue.
+function syncSave(s, typing) {
+  try { window.localStorage.setItem(DEVICE_KEY, JSON.stringify(deviceSettings(s))); } catch (e) { /* no room */ }
+  if (typingTimer) { window.clearTimeout(typingTimer); typingTimer = null; }
+  if (typing) { typingTimer = window.setTimeout(flushLocal, 800); return; }
+  flushLocal();
+}
+function flushLocal() {
+  typingTimer = null;
+  if (!lastDocs) return;
+  var docs = docsFromState(state, sharedIds());
+  Object.keys(docs).forEach(function (tag) {
+    var e = engines[tag === "" ? marker.personal : tag];
+    if (e) e.push(diffDocs(lastDocs[tag] || { root: {}, colls: {} }, docs[tag]));
+  });
+  lastDocs = docs;
+}
+
+var ORDER = ["signedout", "offline", "connecting", "syncing", "synced"];
+function showStatus() {
+  var worst = "synced";
+  Object.keys(engines).forEach(function (id) { var s = engines[id].status(); if (ORDER.indexOf(s) < ORDER.indexOf(worst)) worst = s; });
+  var now = marker && marker.signedOut ? "signedout" : worst;
+  if (now === showStatus.last) return;
+  showStatus.last = now;
+  setAccount({ status: now });
+  if (!joining) renderChrome();
+}
+
+function connectAll() { Object.keys(engines).forEach(function (id) { engines[id].connect(); }); }
+
+// Starts the guilds the server lists and drops local copies of guilds this account has left.
+function matchGuilds(list) {
+  marker.guilds = list.map(function (g) { return { id: g.id, name: g.name, color: g.color, role: g.role, personal: g.personal }; });
+  writeMarker();
+  var listed = {};
+  list.forEach(function (g) { listed[g.id] = true; if (!engines[g.id]) startEngine(g.id, null); });
+  var dropped = Object.keys(engines).filter(function (id) { return !listed[id] && id !== marker.personal; });
+  dropped.forEach(function (id) { engines[id].close(); delete engines[id]; forgetGuild(store, id); });
+  if (dropped.length && !joining) applyRemote();
+}
+
+// Takes the engines' copies as the page's data and releases the held saves.
+function takeEngines(local) {
+  setGuildView(marker.open || "");
+  setState(stateFromEngines(local));
+  lastDocs = docsFromState(state, sharedIds());
+  useSyncSave(syncSave);
+  autoVault(); purgeBin(); save();
+  renderAll();
+}
+
+function bootSignedIn() {
+  store = openStore(idbBackend());
+  setAccount({ status: "connecting", signOut: signOut });
+  return savedGuildIds(store).then(function (ids) {
+    return Promise.all(ids.map(function (id) { return loadGuild(store, id).then(function (saved) { return [id, saved]; }); }));
+  }).then(function (pairs) {
+    pairs.forEach(function (p) { startEngine(p[0], p[1]); });
+    if (!engines[marker.personal]) startEngine(marker.personal, null);
+    takeEngines({ settings: storedDevice() });
+    return api("/api/me");
+  }).then(function (r) {
+    var user = r.body && r.body.user;
+    if (r.body && "user" in r.body && !user) { marker.signedOut = true; showStatus(); return null; }
+    if (user && user.id !== marker.userId) { otherAccount(); return null; }
+    marker.signedOut = false;
+    if (user) setAccount({ user: user });
+    return api("/api/guilds").then(function (g) { if (g.ok && g.body && g.body.guilds) matchGuilds(g.body.guilds); });
+  }, function () { return null; }).then(function () {
+    if (!marker.signedOut) connectAll();
+    showStatus(); renderChrome();
+  }).catch(function () {
+    // The local copies couldn't be read; the page stays held rather than showing or uploading the wrong data.
+    notify("This device’s synced copy couldn’t be opened. Reload the page to try again.", null, "problem");
+  });
+}
+
+function isEmptyDoc(doc) {
+  var colls = doc.colls || {};
+  return !Object.keys(colls).some(function (k) { return colls[k].length; }) && !(doc.root && doc.root.me);
+}
+
+function waitForFirst(id) {
+  return new Promise(function (resolve, reject) {
+    var t = window.setTimeout(function () { delete waiting[id]; reject(new Error("timeout")); }, FIRST_SYNC_MS);
+    waiting[id] = function () { window.clearTimeout(t); resolve(); };
+  });
+}
+
+// Both the account and this device have quests: use the account's (after a backup file) or add this device's.
+function askHowToJoin() {
+  return new Promise(function (resolve) {
+    openModal("Your account already has quests", function (body) {
+      body.appendChild(el("p", { "class": "first" }, "This device has quests of its own, and so does your account. Choose what to keep."));
+      var msg = el("p", { "class": "msg", role: "status" });
+      var acts = el("div", { "class": "actions" });
+      var later = el("button", { type: "button", "class": "small" }, "Not now");
+      var add = el("button", { type: "button", "class": "small" }, "Add this device’s quests to my account");
+      var use = el("button", { type: "button", "class": "small" }, "Use my account’s quests");
+      on(later, "click", function () { closeModal(); resolve(null); });
+      on(add, "click", function () { closeModal(); resolve("merge"); });
+      on(use, "click", function () {
+        var name = "sidequest-backup-" + iso(TODAY) + ".json";
+        saveFile(name, backupJSON(), "application/json", "Sidequest backup", ".json", function () { closeModal(); resolve("take"); }).then(function (r) {
+          if (r !== "manual") { closeModal(); resolve("take"); }
+        }).catch(function () { msg.textContent = "The backup wasn’t saved, so nothing has changed yet."; });
+      });
+      body.appendChild(el("p", { "class": "hint" }, "Using your account’s quests saves this device’s quests to a backup file first."));
+      acts.appendChild(later); acts.appendChild(add); acts.appendChild(use);
+      body.appendChild(acts); body.appendChild(msg);
+    }, { noClose: true });
+  });
+}
+
+function firstSignIn(user) {
+  joining = true;
+  setAccount({ status: "connecting", user: user, signOut: signOut });
+  var device = JSON.parse(JSON.stringify(state)), personal = null;
+  return api("/api/guilds").then(function (g) {
+    if (!g.ok || !g.body || !g.body.guilds) throw new Error("guilds");
+    personal = g.body.guilds.filter(function (x) { return x.personal; })[0];
+    marker = { userId: user.id, personal: personal.id, open: "", guilds: [] };
+    store = openStore(idbBackend());
+    return clearAll(store).then(function () {
+      startEngine(personal.id, null);
+      var first = waitForFirst(personal.id);
+      engines[personal.id].connect();
+      return first.then(function () { return g.body.guilds; });
+    });
+  }).then(function (list) {
+    var acct = engines[personal.id].display();
+    if (isEmptyDoc(acct)) return ["upload", list];
+    if (isSampleOrBlank(device)) return ["take", list];
+    return askHowToJoin().then(function (how) { return [how, list]; });
+  }).then(function (pick) {
+    var how = pick[0];
+    if (!how) { Object.keys(engines).forEach(function (id) { engines[id].close(); }); engines = {}; joining = false; setAccount({ status: "local", user: null }); renderChrome(); return; }
+    var e = engines[personal.id];
+    if (how === "upload") e.update(docsFromState(device, [])[""]);
+    if (how === "merge") e.update(docsFromState(mergeDevice(stateFromDocs(e.display(), {}, device), device), [])[""]);
+    // The local-only save stays aside under another key, in case it is ever needed by hand.
+    try {
+      var raw = window.localStorage.getItem(KEY2);
+      if (raw) window.localStorage.setItem(KEY2 + "-before-sign-in", raw);
+      window.localStorage.removeItem(KEY2);
+    } catch (err) { /* no room */ }
+    writeMarker();
+    matchGuilds(pick[1]);
+    joining = false;
+    takeEngines(device);
+    connectAll();
+    showStatus(); renderChrome();
+    notify(how === "take" ? "Signed in. Your account’s quests are here." : "Signed in. Your quests now sync.");
+  }).catch(function () {
+    Object.keys(engines).forEach(function (id) { engines[id].close(); });
+    engines = {}; marker = null; joining = false;
+    setAccount({ status: "local", user: null }); renderChrome();
+    notify("Sidequest couldn’t reach the server to start syncing. Your quests are still on this device.", null, "problem");
+  });
+}
+
+// The page's data reduced to the personal guild, for a copy kept after signing out.
+function personalOnly(s) { return normalize(stateFromDocs(docsFromState(s, [])[""], {}, s)); }
+
+function leave(keep, callServer) {
+  flushLocal();
+  var signedOut = callServer ? api("/api/auth/sign-out", {}).catch(function () { return null; }) : Promise.resolve();
+  return signedOut.then(function () {
+    Object.keys(engines).forEach(function (id) { engines[id].close(); });
+    var kept = keep ? personalOnly(state) : normalize({ quests: [], tasks: [], decisions: [], workshop: [], jobs: [], hist: {}, settings: deviceSettings(state) });
+    stopSyncSave(); clearGuildView();
+    try {
+      window.localStorage.setItem(KEY2, JSON.stringify(kept));
+      window.localStorage.removeItem(ACCOUNT_KEY);
+      window.localStorage.removeItem(DEVICE_KEY);
+    } catch (e) { /* no room */ }
+    return clearAll(store);
+  }).then(function () { window.location.reload(); });
+}
+
+function unsentCount() { return Object.keys(engines).reduce(function (n, id) { return n + engines[id].pendingCount(); }, 0); }
+
+function leaveDialog(title, intro, callServer) {
+  var shared = (marker.guilds || []).filter(function (g) { return !g.personal; }).map(function (g) { return g.name; });
+  openModal(title, function (body) {
+    body.appendChild(el("p", { "class": "first" }, intro));
+    if (shared.length) body.appendChild(el("p", { "class": "msg notemsg" }, "Quests in " + shared.join(", ") + " aren’t kept on this device either way. They come back when you sign in again."));
+    var n = unsentCount();
+    if (n) body.appendChild(el("p", { "class": "msg notemsg" }, n + (n === 1 ? " change hasn’t" : " changes haven’t") + " reached the server yet. Changes in shared guilds are lost if you sign out now."));
+    var acts = el("div", { "class": "actions" });
+    acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Cancel"), "click", closeModal));
+    acts.appendChild(on(el("button", { type: "button", "class": "small dangerfill" }, "Remove from this device"), "click", function () { closeModal(); leave(false, callServer); }));
+    acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Keep my guild here"), "click", function () { closeModal(); leave(true, callServer); }));
+    body.appendChild(acts);
+  });
+}
+
+function signOut() { leaveDialog("Sign out?", "Keep a copy of your own guild on this device, or remove everything Sidequest synced here.", true); }
+
+// The browser is signed in as someone else: this device's synced data belongs to the earlier account.
+function otherAccount() {
+  leaveDialog("Signed in as a different account", "This device holds quests synced for another account. Keep that account’s own guild here as a local copy, or remove it, before using this account.", false);
+}
+
+function boot() {
+  marker = accountMarker();
+  if (marker) { bootSignedIn(); return; }
+  api("/api/me").then(function (r) {
+    if (!r.body || !("user" in r.body)) return; // No sync server here, so no account features.
+    if (r.body.user) { firstSignIn(r.body.user); return; }
+    setAccount({ status: "local", signInUrl: "signin.html" });
+    renderChrome();
+  }, function () { /* offline or no server: stay local */ });
+}
+
+window.addEventListener("online", function () { Object.keys(engines).forEach(function (id) { engines[id].wake(); }); });
+window.addEventListener("focus", function () { Object.keys(engines).forEach(function (id) { engines[id].wake(); }); });
+window.addEventListener("pagehide", function () { if (typingTimer) { window.clearTimeout(typingTimer); flushLocal(); } });
+document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden" && typingTimer) { window.clearTimeout(typingTimer); flushLocal(); } });
+
+// After app.js has drawn its first frame.
+Promise.resolve().then(function () { window.setTimeout(boot, 0); });

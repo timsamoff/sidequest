@@ -4,8 +4,8 @@
 export var SYNC_PROTO = 1;
 // State list fields and the collection each one is stored as on the server.
 export var COLLS = { quests: "quests", tasks: "tasks", decisions: "decisions", workshop: "ideas", bin: "bin", jobs: "errands" };
-// Collections that follow the person, so they are only ever written to the personal guild.
-export var PERSONAL_COLLS = ["errands", "files"];
+// Collections that follow the person (ideas included), so they are only ever written to the personal guild.
+export var PERSONAL_COLLS = ["errands", "ideas", "files"];
 export var GUILD_SETTINGS = ["blockWord", "wipLimit", "binDays"];
 // Settings that belong to one device and never sync.
 export var DEVICE_SETTINGS = ["theme", "lastBackup", "since", "dismissedUpdateVersion", "seenVersion", "affirmationBucket"];
@@ -57,6 +57,71 @@ export function stateFromDoc(doc, local) {
   var s = { v: 5, start: g.start, days: g.days, hist: g.hist || {}, hand: me.hand || [], pins: me.pins || [], settings: settings };
   Object.keys(COLLS).forEach(function (k) { s[k] = colls[COLLS[k]] || []; });
   return clone(s);
+}
+
+// Which guild each record belongs to: quests by tag, tasks by quest, decisions by the task holding their step.
+function guildIndex(s) {
+  var q = {}, t = {}, step = {};
+  (s.quests || []).forEach(function (p) { q[p.id] = p.guild || ""; });
+  (s.tasks || []).forEach(function (x) {
+    t[x.id] = q[x.questId] || "";
+    (x.steps || []).forEach(function (st) { step[st.id] = t[x.id]; });
+  });
+  return { quest: q, task: t, step: step };
+}
+
+// Every guild's document from the whole state: "" is the personal guild, then one per id in `ids`.
+export function docsFromState(s, ids) {
+  var ix = guildIndex(s), out = {};
+  function part(g) {
+    var sub = Object.assign({}, s, {
+      quests: (s.quests || []).filter(function (p) { return (p.guild || "") === g; }),
+      tasks: (s.tasks || []).filter(function (x) { return ix.task[x.id] === g; }),
+      decisions: (s.decisions || []).filter(function (d) { return (ix.step[d.step] || "") === g; }),
+      bin: (s.bin || []).filter(function (e) { return (e.guild || "") === g; })
+    });
+    if (!g) return docFromState(sub, true);
+    var m = (s.guildMeta || {})[g] || {};
+    sub.start = m.start; sub.days = m.days; sub.hist = m.hist || {};
+    sub.settings = { blockWord: m.blockWord, wipLimit: m.wipLimit, binDays: m.binDays };
+    return docFromState(sub, false);
+  }
+  out[""] = part("");
+  (ids || []).forEach(function (g) { if (g) out[g] = part(g); });
+  return out;
+}
+
+// The whole state from the personal guild's document and each shared guild's; the caller runs normalize().
+export function stateFromDocs(personal, shared, local) {
+  var s = stateFromDoc(personal || { root: {}, colls: {} }, local);
+  s.guildMeta = {};
+  Object.keys(shared || {}).forEach(function (g) {
+    var p = stateFromDoc(shared[g], null);
+    p.quests.forEach(function (q) { q.guild = g; });
+    p.bin.forEach(function (e) { e.guild = g; });
+    s.quests = s.quests.concat(p.quests);
+    s.tasks = s.tasks.concat(p.tasks);
+    s.decisions = s.decisions.concat(p.decisions);
+    s.bin = s.bin.concat(p.bin);
+    s.guildMeta[g] = { start: p.start, days: p.days, hist: p.hist, blockWord: p.settings.blockWord, wipLimit: p.settings.wipLimit, binDays: p.settings.binDays };
+  });
+  return s;
+}
+
+// Adds this device's quests, ideas, and errands to the account's data; a clashing quest name gets (2).
+export function mergeDevice(acct, dev) {
+  var out = JSON.parse(JSON.stringify(acct)), names = {}, ids = {};
+  ["quests", "tasks", "decisions", "workshop", "jobs"].forEach(function (k) { out[k] = out[k] || []; out[k].forEach(function (x) { ids[k + ":" + x.id] = true; }); });
+  out.quests.forEach(function (q) { if (!q.guild) names[q.name.trim().toLowerCase()] = true; });
+  dev.quests.forEach(function (q) {
+    if (ids["quests:" + q.id]) return;
+    var n = q.name, i = 1;
+    while (names[n.trim().toLowerCase()]) { i++; n = q.name + " (" + i + ")"; }
+    names[n.trim().toLowerCase()] = true;
+    out.quests.push(Object.assign({}, q, { name: n, guild: "" }));
+  });
+  ["tasks", "decisions", "workshop", "jobs"].forEach(function (k) { (dev[k] || []).forEach(function (x) { if (!ids[k + ":" + x.id]) out[k].push(x); }); });
+  return out;
 }
 
 // Longest increasing run of `seq`, returned as the set of its positions; those records keep their place.
@@ -228,8 +293,10 @@ export function createGuildSync(opts) {
   }
 
   // Records a local edit: `doc` is docFromState() of the state just saved.
-  function update(doc) {
-    var list = diffDocs(display, doc);
+  function update(doc) { return push(diffDocs(display, doc)); }
+
+  // Queues changes worked out by the caller, for edits made while server changes wait to reach the page.
+  function push(list) {
     if (!list.length) return 0;
     list.forEach(enqueue);
     rebuild();
@@ -364,6 +431,7 @@ export function createGuildSync(opts) {
 
   return {
     update: update,
+    push: push,
     dump: dump,
     display: function () { return clone(display); },
     status: function () { return status; },

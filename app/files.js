@@ -3,7 +3,7 @@ import { applyTheme, renderAll, replaySplash } from "./app.js";
 import { DAY, TODAY, fmtY, iso, parseISO } from "./dates.js";
 import { closeModal, confirmDialog, openModal } from "./dialogs.js";
 import { el, inClaude, isHosted, notify, on, playSfx, setMsg } from "./dom.js";
-import { normalize, save, setState, state, ui } from "./state.js";
+import { normalize, save, setState, state, ui, withSharedGuilds } from "./state.js";
 
 /* backup */
 // The Claude version saves through its own downloads capability. Elsewhere the
@@ -161,7 +161,7 @@ export function restoreBackupFile(file, msg) {
       "Restore backup", function () {
         if (state.settings.audio) playSfx("../assets/sfx/restoreBackup.mp3");
         var before = JSON.stringify(state);
-        setState(next); ui.sel = null; ui.detail = false; applyTheme(); save(); renderAll();
+        setState(withSharedGuilds(next)); ui.sel = null; ui.detail = false; applyTheme(); save(); renderAll();
         replaySplash();
         notify("Backup restored.", function () { setState(normalize(JSON.parse(before))); ui.sel = null; ui.detail = false; applyTheme(); save(); renderAll(); });
       });

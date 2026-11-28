@@ -26,7 +26,7 @@ function buildFaviconDataUri(html) {
 }
 
 // Signed-in modules the single-file build never carries; it stays local-only. A bundled import of one fails the build.
-const LOCAL_ONLY_EXCLUDED = ["storage.js", "sync.js"];
+const LOCAL_ONLY_EXCLUDED = ["session.js", "storage.js", "sync.js"];
 
 // Dependency order, matching each file's imports; hoisting makes it mostly irrelevant for declarations, but top-level side effects (dialogs.js DOM wiring) must run after what they depend on.
 const MODULE_ORDER = [
@@ -161,6 +161,7 @@ function build() {
       /<link rel="stylesheet" href="\.\.\/css\/tokens\.css(?:\?v=[0-9.]+)?">\s*\n<link rel="stylesheet" href="\.\.\/css\/leather\.css(?:\?v=[0-9.]+)?">\s*\n<link rel="stylesheet" href="\.\.\/css\/styles\.css(?:\?v=[0-9.]+)?">\s*\n<link rel="stylesheet" href="\.\.\/css\/splash\.css(?:\?v=[0-9.]+)?">/,
       function () { return "<style>\n" + tokens + "\n" + leatherCss + "\n" + styles + "\n" + splashCss + "\n</style>"; }
     )
+    .replace(/\n<script type="module" src="session\.js"><\/script>/, "")
     .replace(
       /<script type="module" src="app\.js"><\/script>/,
       function () { return "<script>\n" + bundledScript + "</script>"; }

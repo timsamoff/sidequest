@@ -111,7 +111,16 @@ async function main() {
   const t2 = dom.window.document.body.textContent;
   ok(t2.indexOf("Task for w1") >= 0 && t2.indexOf("Task for p1") < 0, "the Tasks page shows only the work guild's tasks");
 
+  // A restored backup or fresh start, signed in, replaces only the personal guild.
+  G.setGuildView("");
+  const restored = St.normalize({ quests: [St.quest("r1", "From backup", "active"), St.quest("w1", "Stale work copy", "active", { guild: "work" })], tasks: [St.task("rt", 1, "r1", "Backup task", "")] });
+  const kept = St.withSharedGuilds(restored);
+  ok(kept.quests.map((p) => p.id).sort().join(",") === "r1,w1,w2" && kept.quests.find((p) => p.id === "w1").name === "Ship the report", "shared guilds carry over a restore untouched");
+  ok(kept.tasks.some((t) => t.questId === "w1") && kept.tasks.some((t) => t.id === "rt") && kept.guildMeta.work.days === 14, "with their tasks and values");
+  ok(St.isSampleOrBlank(St.defaults()) && St.isSampleOrBlank({ quests: [], tasks: [] }) && !St.isSampleOrBlank(kept), "sample or blank data is told apart from real data");
+
   G.clearGuildView();
+  ok(St.withSharedGuilds(restored) === restored, "signed out, a restore replaces everything as before");
   ok(M.liveQuests().length === 4, "signing out shows everything again");
 
   console.log(fails ? fails + " failed" : "all passed");

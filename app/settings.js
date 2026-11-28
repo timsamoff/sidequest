@@ -8,8 +8,8 @@ import { backupControls, backupPanel } from "./files.js";
 import { importPanel } from "./imports.js";
 import { WORDS, wd } from "./model.js";
 import { collapsibleSection } from "./quest-page.js";
-import { APP_NAME, APP_VERSION, BIN_DAYS, changed, defaults, guildValues, save, setState, state, ui } from "./state.js";
-import { allGuildsOpen, viewGuild } from "./guild-view.js";
+import { APP_NAME, APP_VERSION, BIN_DAYS, changed, defaults, guildValues, save, setState, state, ui, withSharedGuilds } from "./state.js";
+import { account, allGuildsOpen, viewGuild } from "./guild-view.js";
 import { withHelp } from "./views.js";
 
 /* settings */
@@ -41,7 +41,7 @@ export function startFreshDialog() {
     on(go1, "click", function () {
       var keep = state.settings; keep.hideWelcome = false;
       keep.since = iso(TODAY); keep.lastBackup = ""; // new data, so the backup reminder clock starts over
-      if (picked === "original") { setState(defaults()); state.settings = keep; } else { setState(blankState()); }
+      if (picked === "original") { var fresh = defaults(); fresh.settings = keep; setState(withSharedGuilds(fresh)); } else { setState(withSharedGuilds(blankState())); }
       ui.sel = null; ui.detail = false; ui.vaultFilter = "all"; applyTheme(); save(); closeModal(); go("today"); notify("Started fresh.");
       if (state.settings.audio) playSfx("../assets/sfx/startFresh.mp3");
     });
@@ -148,6 +148,27 @@ export function triggerInstall() {
   renderChrome();
 }
 
+// The Account box, shown only on a copy served with the sync server. Returns whether it was drawn.
+function accountSection(root) {
+  if (!account.status) return false;
+  root.appendChild(el("h2", { "class": "setmain-head" }, "Account"));
+  var box = el("div", { "class": "box", style: "margin-top:10px" });
+  if (account.user) {
+    box.appendChild(el("p", { "class": "first" }, "Signed in as " + (account.user.username || account.user.name || account.user.email) + ". Your quests sync to every device where you sign in."));
+    var acts = el("div", { "class": "actions" });
+    acts.appendChild(el("a", { "class": "linkbtn", href: "account.html" }, "Account page"));
+    if (account.signOut) acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Sign out"), "click", function () { account.signOut(); }));
+    box.appendChild(acts);
+  } else {
+    box.appendChild(el("p", { "class": "first" }, "Sign in to sync your quests across your devices and share guilds with other Adventurers."));
+    var a2 = el("div", { "class": "actions" });
+    a2.appendChild(el("a", { "class": "linkbtn", href: account.signInUrl || "signin.html" }, "Sign in"));
+    box.appendChild(a2);
+  }
+  root.appendChild(box);
+  return true;
+}
+
 export function renderSettings(page) {
   // Side panel comes FIRST in DOM order so it stacks above the main settings
   // on a phone -- the opposite of .questsplit, where the charts column trails.
@@ -187,7 +208,8 @@ export function renderSettings(page) {
   side.appendChild(collapsibleSection("contact", function () { var c = state.settings.contact; return [c.company, c.name].filter(Boolean).join(" · "); }, contactBox, "Add your contact details"));
 
   var msg = el("p", { "class": "msg schedulesmsg", role: "status", "aria-live": "polite" });
-  root.appendChild(el("h2", { "class": "setmain-head" }, "Schedule defaults"));
+  var hasAccount = accountSection(root);
+  root.appendChild(el("h2", hasAccount ? null : { "class": "setmain-head" }, "Schedule defaults"));
   // The open guild's schedule, block word, WIP limit, and Bin duration; All guilds shows them without editing.
   var gv = guildValues(viewGuild()), locked = allGuildsOpen();
   var scheduleBox = el("div", { "class": "box", style: "margin-top:10px" });

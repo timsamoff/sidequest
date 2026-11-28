@@ -316,6 +316,9 @@ button[data-armed="1"] { border-color: var(--late); color: var(--late); }
    always keep their own full, fixed height (see renderChrome() in app.js). */
 .pinnedwrap { display: flex; flex-direction: column; gap: var(--space-2); overflow-y: auto; min-height: 0; }
 .navlabel { padding: var(--space-14) var(--space-12) var(--space-4); font-size: var(--text-80); color: var(--muted); }
+.syncline { padding: var(--space-8) var(--space-12) var(--space-4); font-size: var(--text-80); color: var(--muted); }
+.syncline button { background: none; border: 0; padding: 0; min-height: 0; color: inherit; font: inherit; cursor: pointer; text-align: left; }
+.syncline a { color: inherit; }
 .tab > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Shared card look; each selector still sets its own padding/margin/overflow. */
 .helpitem, .menu, .listbox, .panel, .box, .tlist, .detail, .list, .chartbox, .tablewrap, .range {
@@ -1064,6 +1067,10 @@ function allGuildsOpen() { return view.on && view.open === ALL_GUILDS; }
 function guildOf(rec) { return rec && typeof rec.guild === "string" ? rec.guild : ""; }
 function showsGuild(g) { return !view.on || view.open === ALL_GUILDS || view.open === (g || ""); }
 function showsQuest(q) { return showsGuild(guildOf(q)); }
+// What session.js tells the bundled app about the account; it stays empty in the single-file build.
+// `status` is "", "local" (signed out on a server copy), or a sync state from createGuildSync().
+var account = { user: null, status: "", signInUrl: "", signOut: null };
+function setAccount(a) { Object.keys(a).forEach(function (k) { account[k] = a[k]; }); }
 // Where a new quest goes until the guild picker asks: the open guild, or the personal guild from All guilds.
 function newGuild() { return viewGuild(); }
 
@@ -2326,6 +2333,17 @@ function dbSave(rawState) {
   });
 }
 
+// Set while this device is signed in (by session.js, which the single-file build leaves out).
+var ACCOUNT_KEY = "sidequest-account";
+function accountMarker() {
+  try { var v = JSON.parse(window.localStorage.getItem(ACCOUNT_KEY) || "null"); return v && typeof v.userId === "string" ? v : null; } catch (e) { return null; }
+}
+// Signed in, saves wait until the guild copies have loaded, so sample data at boot is never uploaded.
+var holdSaves = accountMarker() !== null, syncSave = null;
+function savesHeld() { return holdSaves; }
+function useSyncSave(fn) { syncSave = fn; holdSaves = false; }
+function stopSyncSave() { syncSave = null; holdSaves = false; }
+
 function load() {
   var raw = null;
   try {
@@ -2347,6 +2365,32 @@ function writeLocal(json, stamp) {
   try { window.localStorage.setItem(KEY2, json); window.localStorage.setItem(SAVED_AT_KEY, stamp); return true; } catch (e) { return false; }
 }
 function setState(newState) { state = newState; }
+// Signed in, a restored backup or a fresh start replaces only the personal guild; shared guilds carry over,
+// since dropping them here would delete their quests for every member.
+function withSharedGuilds(next) {
+  if (!guildsOn()) return next;
+  var keepQ = {}, mine = {}, steps = {};
+  state.quests.forEach(function (p) { if (p.guild) keepQ[p.id] = true; });
+  next.quests = next.quests.filter(function (p) { return !p.guild; });
+  next.quests.forEach(function (p) { mine[p.id] = true; });
+  next.tasks = next.tasks.filter(function (t) { return mine[t.questId] || !keepQ[t.questId]; });
+  var sharedTasks = state.tasks.filter(function (t) { return keepQ[t.questId]; });
+  sharedTasks.forEach(function (t) { t.steps.forEach(function (x) { steps[x.id] = true; }); });
+  next.quests = next.quests.concat(state.quests.filter(function (p) { return keepQ[p.id]; }));
+  next.tasks = next.tasks.concat(sharedTasks);
+  next.decisions = next.decisions.filter(function (d) { return !steps[d.step]; }).concat(state.decisions.filter(function (d) { return steps[d.step]; }));
+  next.bin = next.bin.filter(function (e) { return !e.guild; }).concat(state.bin.filter(function (e) { return e.guild; }));
+  next.guildMeta = state.guildMeta;
+  return next;
+}
+// True when nothing here is the person's own: no records, or only the sample records (edited or not).
+function isSampleOrBlank(s) {
+  var d = sampleData(), known = {};
+  ["quests", "tasks", "workshop", "jobs", "decisions"].forEach(function (k) { (d[k] || []).forEach(function (x) { known[k + ":" + x.id] = true; }); });
+  return ["quests", "tasks", "workshop", "jobs", "decisions"].every(function (k) {
+    return (s[k] || []).every(function (x) { return known[k + ":" + x.id]; });
+  });
+}
 // A new phone field starts on the country code last chosen in any phone field.
 setPhoneMemory(function () { return state.settings.dialCode; }, function (c) { state.settings.dialCode = c; save(); });
 // Sends a held-back db write now (the page is being hidden or closed).
@@ -2357,6 +2401,8 @@ if (typeof window !== "undefined" && window.addEventListener) {
 }
 // `typing` marks a save made on every keystroke: the db write waits for a pause, since it sends the whole document.
 function save(typing) {
+  if (holdSaves) return;
+  if (syncSave) { syncSave(state, typing === true); return; }
   var json = JSON.stringify(state), prev = null;
   try { prev = window.localStorage.getItem(KEY2); } catch (e) { prev = null; }
   var changed = json !== prev;
@@ -4750,7 +4796,7 @@ function restoreBackupFile(file, msg) {
       "Restore backup", function () {
         if (state.settings.audio) playSfx(SFX_RESTORE_BACKUP);
         var before = JSON.stringify(state);
-        setState(next); ui.sel = null; ui.detail = false; applyTheme(); save(); renderAll();
+        setState(withSharedGuilds(next)); ui.sel = null; ui.detail = false; applyTheme(); save(); renderAll();
         replaySplash();
         notify("Backup restored.", function () { setState(normalize(JSON.parse(before))); ui.sel = null; ui.detail = false; applyTheme(); save(); renderAll(); });
       });
@@ -6731,7 +6777,7 @@ function startFreshDialog() {
     on(go1, "click", function () {
       var keep = state.settings; keep.hideWelcome = false;
       keep.since = iso(TODAY); keep.lastBackup = ""; // new data, so the backup reminder clock starts over
-      if (picked === "original") { setState(defaults()); state.settings = keep; } else { setState(blankState()); }
+      if (picked === "original") { var fresh = defaults(); fresh.settings = keep; setState(withSharedGuilds(fresh)); } else { setState(withSharedGuilds(blankState())); }
       ui.sel = null; ui.detail = false; ui.vaultFilter = "all"; applyTheme(); save(); closeModal(); go("today"); notify("Started fresh.");
       if (state.settings.audio) playSfx(SFX_START_FRESH);
     });
@@ -6838,6 +6884,27 @@ function triggerInstall() {
   renderChrome();
 }
 
+// The Account box, shown only on a copy served with the sync server. Returns whether it was drawn.
+function accountSection(root) {
+  if (!account.status) return false;
+  root.appendChild(el("h2", { "class": "setmain-head" }, "Account"));
+  var box = el("div", { "class": "box", style: "margin-top:10px" });
+  if (account.user) {
+    box.appendChild(el("p", { "class": "first" }, "Signed in as " + (account.user.username || account.user.name || account.user.email) + ". Your quests sync to every device where you sign in."));
+    var acts = el("div", { "class": "actions" });
+    acts.appendChild(el("a", { "class": "linkbtn", href: "account.html" }, "Account page"));
+    if (account.signOut) acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Sign out"), "click", function () { account.signOut(); }));
+    box.appendChild(acts);
+  } else {
+    box.appendChild(el("p", { "class": "first" }, "Sign in to sync your quests across your devices and share guilds with other Adventurers."));
+    var a2 = el("div", { "class": "actions" });
+    a2.appendChild(el("a", { "class": "linkbtn", href: account.signInUrl || "signin.html" }, "Sign in"));
+    box.appendChild(a2);
+  }
+  root.appendChild(box);
+  return true;
+}
+
 function renderSettings(page) {
   // Side panel comes FIRST in DOM order so it stacks above the main settings
   // on a phone -- the opposite of .questsplit, where the charts column trails.
@@ -6877,7 +6944,8 @@ function renderSettings(page) {
   side.appendChild(collapsibleSection("contact", function () { var c = state.settings.contact; return [c.company, c.name].filter(Boolean).join(" · "); }, contactBox, "Add your contact details"));
 
   var msg = el("p", { "class": "msg schedulesmsg", role: "status", "aria-live": "polite" });
-  root.appendChild(el("h2", { "class": "setmain-head" }, "Schedule defaults"));
+  var hasAccount = accountSection(root);
+  root.appendChild(el("h2", hasAccount ? null : { "class": "setmain-head" }, "Schedule defaults"));
   // The open guild's schedule, block word, WIP limit, and Bin duration; All guilds shows them without editing.
   var gv = guildValues(viewGuild()), locked = allGuildsOpen();
   var scheduleBox = el("div", { "class": "box", style: "margin-top:10px" });
@@ -8101,6 +8169,7 @@ function playSplash(showSplash, done, audio, pickIndex, opts) {
 
 
 
+
 /* navigation */
 function leaveSearch() { if (ui.view === "search") { ui.query = ""; var b = $("searchBox"); if (b) b.value = ""; } }
 // Returning to Quests from a quest keeps the list's scroll; any other arrival goes to the top.
@@ -8186,6 +8255,7 @@ function renderChrome() {
     nav.appendChild(pinnedWrap);
   }
   BOTTOM.forEach(function (c) { addTab(nb, c[0], c[1]); });
+  if (account.status) nb.appendChild(syncLine());
   var sbtn = $("searchBtn"), searching = ui.view === "search";
   sbtn.innerHTML = searching ? ICON_CANCEL : ICON_SEARCH;
   sbtn.setAttribute("aria-label", searching ? "Cancel search" : "Search"); sbtn.title = searching ? "Cancel search" : "Search";
@@ -8312,7 +8382,24 @@ function renderView() {
   lastView = ui.view;
   if (focusKey) { var f = document.querySelector('[data-focus="' + focusKey + '"]'); if (f) f.focus({ preventScroll: true }); setFocusKey(null); }
 }
-function renderAll() { renderView(); }
+function renderAll() {
+  // Signed in, nothing is drawn until this device's guild copies have loaded.
+  if (savesHeld()) { var v = $("view"); v.innerHTML = ""; v.appendChild(el("p", { "class": "hint", role: "status" }, "Opening your guilds…")); return; }
+  renderView();
+}
+var SYNC_TEXT = { synced: "Synced", syncing: "Syncing…", connecting: "Connecting…", offline: "Offline. Changes are kept here.", signedout: "Signed out. Changes are kept here." };
+// The sync state under the sidebar; signed out on a server copy it offers sign-in instead.
+function syncLine() {
+  var wrap = el("div", { "class": "syncline", role: "status" });
+  if (account.status === "local") {
+    wrap.appendChild(el("a", { href: account.signInUrl || "signin.html" }, "Sign in to sync"));
+    return wrap;
+  }
+  var b = el("button", { type: "button", title: "Account and sync in Options" }, SYNC_TEXT[account.status] || "");
+  on(b, "click", function () { go("settings"); });
+  wrap.appendChild(b);
+  return wrap;
+}
 
 function applyTheme() {
   var th = state.settings && state.settings.theme, r = document.documentElement;

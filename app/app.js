@@ -1,4 +1,5 @@
-import { state, ui, save, changed, autoVault, purgeBin, APP_NAME, APP_VERSION, loadFromDbIfAvailable, checkForAppUpdate, pickAffirmation } from "./state.js";
+import { state, ui, save, changed, autoVault, purgeBin, APP_NAME, APP_VERSION, loadFromDbIfAvailable, checkForAppUpdate, pickAffirmation, savesHeld } from "./state.js";
+import { account } from "./guild-view.js";
 import { CORE, BOTTOM, isCore, validPage, pageTitle, findAnyTask, findQuest, isLooseIssue, lateTasks, questNameTaken } from "./model.js";
 import { $, el, on, focusKey, setFocusKey, scrollTop, scrollToRow, notify, editInline, playSfx, inClaude, isStandalone, isNarrow, NARROW_QUERY } from "./dom.js";
 import { TODAY } from "./dates.js";
@@ -101,6 +102,7 @@ export function renderChrome() {
     nav.appendChild(pinnedWrap);
   }
   BOTTOM.forEach(function (c) { addTab(nb, c[0], c[1]); });
+  if (account.status) nb.appendChild(syncLine());
   var sbtn = $("searchBtn"), searching = ui.view === "search";
   sbtn.innerHTML = searching ? ICON_CANCEL : ICON_SEARCH;
   sbtn.setAttribute("aria-label", searching ? "Cancel search" : "Search"); sbtn.title = searching ? "Cancel search" : "Search";
@@ -227,7 +229,24 @@ export function renderView() {
   lastView = ui.view;
   if (focusKey) { var f = document.querySelector('[data-focus="' + focusKey + '"]'); if (f) f.focus({ preventScroll: true }); setFocusKey(null); }
 }
-export function renderAll() { renderView(); }
+export function renderAll() {
+  // Signed in, nothing is drawn until this device's guild copies have loaded.
+  if (savesHeld()) { var v = $("view"); v.innerHTML = ""; v.appendChild(el("p", { "class": "hint", role: "status" }, "Opening your guilds…")); return; }
+  renderView();
+}
+var SYNC_TEXT = { synced: "Synced", syncing: "Syncing…", connecting: "Connecting…", offline: "Offline. Changes are kept here.", signedout: "Signed out. Changes are kept here." };
+// The sync state under the sidebar; signed out on a server copy it offers sign-in instead.
+function syncLine() {
+  var wrap = el("div", { "class": "syncline", role: "status" });
+  if (account.status === "local") {
+    wrap.appendChild(el("a", { href: account.signInUrl || "signin.html" }, "Sign in to sync"));
+    return wrap;
+  }
+  var b = el("button", { type: "button", title: "Account and sync in Options" }, SYNC_TEXT[account.status] || "");
+  on(b, "click", function () { go("settings"); });
+  wrap.appendChild(b);
+  return wrap;
+}
 
 export function applyTheme() {
   var th = state.settings && state.settings.theme, r = document.documentElement;

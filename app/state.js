@@ -4,7 +4,7 @@ import { notify, newPin, inClaude, playSfx } from "./dom.js";
 import { recordHistory, recordQuestHistory, sweepQuestCompletion } from "./lifecycle.js";
 import { renderAll } from "./app.js";
 import { isDialCode, setPhoneMemory } from "./phone.js";
-import { newGuild } from "./guild-view.js";
+import { newGuild, guildsOn } from "./guild-view.js";
 
 export var KEY2 = "sidequest-template-v1", UIKEY = "sidequest-template-ui";
 export var STATUSES = ["Not started", "In progress", "Completed"];
@@ -452,6 +452,17 @@ function dbSave(rawState) {
   });
 }
 
+// Set while this device is signed in (by session.js, which the single-file build leaves out).
+export var ACCOUNT_KEY = "sidequest-account";
+export function accountMarker() {
+  try { var v = JSON.parse(window.localStorage.getItem(ACCOUNT_KEY) || "null"); return v && typeof v.userId === "string" ? v : null; } catch (e) { return null; }
+}
+// Signed in, saves wait until the guild copies have loaded, so sample data at boot is never uploaded.
+var holdSaves = accountMarker() !== null, syncSave = null;
+export function savesHeld() { return holdSaves; }
+export function useSyncSave(fn) { syncSave = fn; holdSaves = false; }
+export function stopSyncSave() { syncSave = null; holdSaves = false; }
+
 export function load() {
   var raw = null;
   try {
@@ -473,6 +484,32 @@ function writeLocal(json, stamp) {
   try { window.localStorage.setItem(KEY2, json); window.localStorage.setItem(SAVED_AT_KEY, stamp); return true; } catch (e) { return false; }
 }
 export function setState(newState) { state = newState; }
+// Signed in, a restored backup or a fresh start replaces only the personal guild; shared guilds carry over,
+// since dropping them here would delete their quests for every member.
+export function withSharedGuilds(next) {
+  if (!guildsOn()) return next;
+  var keepQ = {}, mine = {}, steps = {};
+  state.quests.forEach(function (p) { if (p.guild) keepQ[p.id] = true; });
+  next.quests = next.quests.filter(function (p) { return !p.guild; });
+  next.quests.forEach(function (p) { mine[p.id] = true; });
+  next.tasks = next.tasks.filter(function (t) { return mine[t.questId] || !keepQ[t.questId]; });
+  var sharedTasks = state.tasks.filter(function (t) { return keepQ[t.questId]; });
+  sharedTasks.forEach(function (t) { t.steps.forEach(function (x) { steps[x.id] = true; }); });
+  next.quests = next.quests.concat(state.quests.filter(function (p) { return keepQ[p.id]; }));
+  next.tasks = next.tasks.concat(sharedTasks);
+  next.decisions = next.decisions.filter(function (d) { return !steps[d.step]; }).concat(state.decisions.filter(function (d) { return steps[d.step]; }));
+  next.bin = next.bin.filter(function (e) { return !e.guild; }).concat(state.bin.filter(function (e) { return e.guild; }));
+  next.guildMeta = state.guildMeta;
+  return next;
+}
+// True when nothing here is the person's own: no records, or only the sample records (edited or not).
+export function isSampleOrBlank(s) {
+  var d = sampleData(), known = {};
+  ["quests", "tasks", "workshop", "jobs", "decisions"].forEach(function (k) { (d[k] || []).forEach(function (x) { known[k + ":" + x.id] = true; }); });
+  return ["quests", "tasks", "workshop", "jobs", "decisions"].every(function (k) {
+    return (s[k] || []).every(function (x) { return known[k + ":" + x.id]; });
+  });
+}
 // A new phone field starts on the country code last chosen in any phone field.
 setPhoneMemory(function () { return state.settings.dialCode; }, function (c) { state.settings.dialCode = c; save(); });
 // Sends a held-back db write now (the page is being hidden or closed).
@@ -483,6 +520,8 @@ if (typeof window !== "undefined" && window.addEventListener) {
 }
 // `typing` marks a save made on every keystroke: the db write waits for a pause, since it sends the whole document.
 export function save(typing) {
+  if (holdSaves) return;
+  if (syncSave) { syncSave(state, typing === true); return; }
   var json = JSON.stringify(state), prev = null;
   try { prev = window.localStorage.getItem(KEY2); } catch (e) { prev = null; }
   var changed = json !== prev;

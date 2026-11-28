@@ -99,6 +99,32 @@ async function main() {
     ok(back.settings.brandmark === s.settings.brandmark && back.jobs.length === 1 && back.settings.blockWord === "Sprint", "state comes back from the document");
   }
 
+  // --- Every guild's document from the whole state, and back ---
+  {
+    const s = baseState();
+    s.quests = [q("p1", "Mine"), q("w1", "Work quest", { guild: "work" })];
+    s.tasks = [{ id: "t1", questId: "p1", what: "a", steps: [{ id: "s1" }] }, { id: "t2", questId: "w1", what: "b", steps: [{ id: "s2" }] }];
+    s.decisions = [{ id: "d1", step: "s1", q: "?" }, { id: "d2", step: "s2", q: "?" }];
+    s.bin = [{ id: "b1", kind: "quest", guild: "work", data: {} }, { id: "b2", kind: "idea", guild: "", data: {} }];
+    s.workshop = [{ id: "i1", text: "Idea" }];
+    s.jobs = [{ id: "j1", text: "Milk" }];
+    s.guildMeta = { work: { start: "2026-10-01", days: 14, hist: { "2026-11-01": [2, 1] }, blockWord: "Week", wipLimit: 3, binDays: 7 } };
+    const docs = S.docsFromState(s, ["work"]);
+    const ids = (d, c) => (d.colls[c] || []).map((x) => x.id).join(",");
+    ok(ids(docs[""], "quests") === "p1" && ids(docs.work, "quests") === "w1", "quests split by guild tag");
+    ok(ids(docs[""], "tasks") === "t1" && ids(docs.work, "tasks") === "t2" && ids(docs.work, "decisions") === "d2", "tasks and decisions follow their quest");
+    ok(ids(docs.work, "bin") === "b1" && ids(docs[""], "bin") === "b2", "Bin entries follow their guild");
+    ok(!docs.work.colls.errands && !docs.work.colls.ideas && ids(docs[""], "ideas") === "i1", "ideas and errands stay personal");
+    ok(docs.work.root.guild.days === 14 && docs.work.root.guild.settings.blockWord === "Week" && !docs.work.root.me, "a shared guild carries its own values and no personal ones");
+    const back = S.stateFromDocs(docs[""], { work: docs.work }, s);
+    ok(back.quests.map((x) => x.id + ":" + (x.guild || "")).join(",") === "p1:,w1:work" && back.tasks.length === 2 && back.decisions.length === 2, "the state comes back with tags");
+    ok(back.guildMeta.work.days === 14 && back.guildMeta.work.hist["2026-11-01"][0] === 2, "shared guild values come back");
+    const dev = baseState(); dev.quests = [q("x1", "Mine"), q("p1", "Mine")]; dev.workshop = [{ id: "i9", text: "New idea" }]; dev.jobs = [{ id: "j1", text: "Milk" }];
+    const merged = S.mergeDevice(back, dev);
+    ok(merged.quests.filter((x) => x.id === "x1")[0].name === "Mine (2)" && merged.quests.filter((x) => x.id === "p1").length === 1, "merging renames a clashing quest and skips one already there");
+    ok(merged.workshop.length === 2 && merged.jobs.length === 1, "merging adds new ideas and keeps errands unique");
+  }
+
   // --- The comparison ---
   {
     const a = { root: { guild: { hist: { d1: [3, 2] } } }, colls: { quests: [q("a"), q("b"), q("c"), q("d")] } };
