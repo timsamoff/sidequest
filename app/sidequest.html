@@ -4444,7 +4444,7 @@ function transferDialog(g) {
   account.guildMembers(g.id).then(function (members) {
     if (!members) { notify(OFFLINE, null, "problem"); return; }
     var others = members.filter(function (m) { return m.role !== "guildmaster"; });
-    if (!others.length) { notify("Invite someone into " + g.name + " first. A guild can only go to one of its members.", null, "problem"); return; }
+    if (!others.length) { notify("Invite someone into " + g.name + " first. A guild can only be transferred to one of its members.", null, "problem"); return; }
     openModal("Transfer " + g.name, function (body) {
       body.appendChild(el("p", { "class": "first" }, "Choose the member who becomes Guildmaster. You stay in " + g.name + " as a member."));
       var acts = el("div", { "class": "actions" });
