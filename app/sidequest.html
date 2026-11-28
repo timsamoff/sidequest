@@ -720,6 +720,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .schedmsg { min-height: 0; margin-top: 0; }
 .errmsg { color: var(--late); }
 .notemsg { color: var(--note); }
+.okmsg { color: var(--badge-done); }
 .setgrid > .schedmsg { grid-column: 1 / -1; margin-top: 0; }
 .setgrid > .schedmsg:empty { display: none; }
 .schedmsg:not(:empty) { margin-top: var(--space-10); }
@@ -4488,7 +4489,7 @@ function membersDialog(g) {
       });
       if (!lead) return;
       body.appendChild(el("h3", { "class": "guildshead" }, "Invite Adventurers"));
-      body.appendChild(el("p", { "class": "hint" }, "Anyone with the link can join " + g.name + " until it expires."));
+      body.appendChild(el("p", { "class": "hint" }, "Anyone with this link can join " + g.name + " until it expires."));
       var row = el("div", { "class": "actions" });
       var days = el("select", { "class": "plain", "aria-label": "Link lasts", style: "width:auto" });
       [[1, "1 day"], [7, "7 days"], [14, "14 days"], [30, "30 days"]].forEach(function (d) { var o = el("option", { value: String(d[0]) }, "Lasts " + d[1]); if (d[0] === 7) o.selected = true; days.appendChild(o); });
@@ -4509,10 +4510,12 @@ function membersDialog(g) {
       if (made) {
         var linkRow = el("div", { "class": "field" }), input = el("input", { type: "text", readonly: "readonly", value: made, "aria-label": "Invite link" });
         input.value = made;
-        linkRow.appendChild(input);
+        // The copy confirmation sits right under the link, in the success color.
+        var copied = el("p", { "class": "msg okmsg", role: "status" });
+        linkRow.appendChild(input); linkRow.appendChild(copied);
         var la = el("div", { "class": "actions" });
         la.appendChild(on(el("button", { type: "button", "class": "small" }, "Copy link"), "click", function () {
-          var done = function () { setMsg(msg, "Copied. Send it to the people you\u2019re inviting.", ""); };
+          var done = function () { copied.textContent = "Copied. Send it to anyone that you\u2019d like to join."; };
           if (window.navigator.clipboard) window.navigator.clipboard.writeText(made).then(done, function () { input.select(); });
           else { input.select(); }
         }));
@@ -4521,7 +4524,7 @@ function membersDialog(g) {
         }));
         linkRow.appendChild(la);
         body.appendChild(linkRow);
-        body.appendChild(el("p", { "class": "hint" }, "This link is shown only now. Make a new one if you lose it."));
+        body.appendChild(el("p", { "class": "hint" }, "This link is only shown once. Create a new one if you lose it."));
       }
       body.appendChild(el("h3", { "class": "guildshead" }, "Open invites"));
       body.appendChild(invites);

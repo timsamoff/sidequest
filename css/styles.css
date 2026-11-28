@@ -485,6 +485,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .schedmsg { min-height: 0; margin-top: 0; }
 .errmsg { color: var(--late); }
 .notemsg { color: var(--note); }
+.okmsg { color: var(--badge-done); }
 .setgrid > .schedmsg { grid-column: 1 / -1; margin-top: 0; }
 .setgrid > .schedmsg:empty { display: none; }
 .schedmsg:not(:empty) { margin-top: var(--space-10); }
