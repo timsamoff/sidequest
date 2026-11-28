@@ -6892,13 +6892,13 @@ function accountSection(root) {
   if (account.user) {
     box.appendChild(el("p", { "class": "first" }, "Signed in as " + (account.user.username || account.user.name || account.user.email) + ". Your quests sync to every device where you sign in."));
     var acts = el("div", { "class": "actions" });
-    acts.appendChild(el("a", { "class": "linkbtn", href: "account.html" }, "Account page"));
+    acts.appendChild(el("a", { "class": "btnlink small", href: "account.html" }, "Account page"));
     if (account.signOut) acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Sign out"), "click", function () { account.signOut(); }));
     box.appendChild(acts);
   } else {
     box.appendChild(el("p", { "class": "first" }, "Sign in to sync your quests across your devices and share guilds with other Adventurers."));
     var a2 = el("div", { "class": "actions" });
-    a2.appendChild(el("a", { "class": "linkbtn", href: account.signInUrl || "signin.html" }, "Sign in"));
+    a2.appendChild(el("a", { "class": "btnlink small", href: account.signInUrl || "signin.html" }, "Sign in"));
     box.appendChild(a2);
   }
   root.appendChild(box);
