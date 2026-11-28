@@ -1,13 +1,15 @@
-import { state, changed, CHECKPOINTS, UNPURSUED } from "./state.js";
+import { state, changed, CHECKPOINTS, UNPURSUED, guildValues } from "./state.js";
+import { guildsOn, showsQuest, showsGuild, guildOf, viewGuild, allGuildsOpen } from "./guild-view.js";
 import { notify, isHosted } from "./dom.js";
 import { DAY, iso, addDays, parseISO, TODAY, weekStart, fmtY } from "./dates.js";
 
 export var CORE = [["today", "Today"], ["projects", "Quests"], ["schedule", "Tasks"], ["timeline", "Timeline"]];
 export var BOTTOM = [["jobs", "Errands"], ["workshop", "Workshop"], ["vault", "Vault"], ["help", "Field guide"], ["settings", "Options"]];
 export var WORDS = { Block: ["block", "blocks"], Sprint: ["sprint", "sprints"], Iteration: ["iteration", "iterations"], Phase: ["phase", "phases"], Week: ["week", "weeks"] };
-export function wd() { return state.settings.blockWord in WORDS ? state.settings.blockWord : "Block"; }
-export function wl() { return WORDS[wd()][0]; }
-export function wpC() { var w = WORDS[wd()][1]; return w.charAt(0).toUpperCase() + w.slice(1); }
+// The block word of guild `g`, or of the guild the view uses when left out.
+export function wd(g) { var w = guildValues(g === undefined ? viewGuild() : g).blockWord; return w in WORDS ? w : "Block"; }
+export function wl(g) { return WORDS[wd(g)][0]; }
+export function wpC(g) { var w = WORDS[wd(g)][1]; return w.charAt(0).toUpperCase() + w.slice(1); }
 // An active quest nobody has touched for settings.dustDays days (0 = off).
 export function isDusty(q) {
   var n = state.settings.dustDays;
@@ -51,7 +53,15 @@ export function rerollPick(open, handIds, rnd) {
   return ids;
 }
 export function isJobLate(j) { return !j.done && !!j.due && parseISO(j.due) < TODAY; }
-export function liveQuests() { return live(state.quests); }
+export function liveQuests() { return live(state.quests).filter(showsQuest); }
+// Every guild's live quests, for bookkeeping that must not depend on the open guild.
+export function allLiveQuests() { return live(state.quests); }
+// Whether a task's quest is in guild `g`, or shown in the open guild when `g` is left out.
+export function inGuild(t, g) {
+  if (g === undefined && !guildsOn()) return true;
+  var tg = guildOf(findQuest(t.questId));
+  return g === undefined ? showsGuild(tg) : tg === g;
+}
 export function activeQuests() { return liveQuests().filter(function (p) { return p.status === "active"; }); }
 // The name the status dropdown shows: Candidate, In progress, Complete, or Vaulted.
 export function questState(p) { return p.vault ? "Vaulted" : p.status === "candidate" ? "Candidate" : p.status === "complete" ? "Complete" : "In progress"; }
@@ -71,17 +81,20 @@ export function isClosed(t) { return t.status === "Completed" || t.status === UN
 // must stay reachable, read-only, until restored.
 export function findQuest(id) { for (var i = 0; i < state.quests.length; i++) if (state.quests[i].id === id) return state.quests[i]; return null; }
 // The live quest already using this name (ignoring case and spaces at the ends), other than `exceptId`, or null.
-export function questNameTaken(name, exceptId) {
+export function questNameTaken(name, exceptId, g) {
   var k = String(name || "").trim().toLowerCase();
   if (!k) return null;
-  var all = liveQuests();
+  // Names are unique within one guild: the renamed quest's guild, or `g`, or where a new quest would go.
+  var own = exceptId ? findQuest(exceptId) : null;
+  var guild = g !== undefined ? g : own ? guildOf(own) : viewGuild();
+  var all = live(state.quests).filter(function (p) { return guildOf(p) === guild; });
   for (var i = 0; i < all.length; i++) if (all[i].id !== exceptId && all[i].name.trim().toLowerCase() === k) return all[i];
   return null;
 }
 // An imported quest takes the name as is, or with (2), (3)... when a live quest already has it.
-export function uniqueQuestName(base) {
+export function uniqueQuestName(base, g) {
   var n = 1, name = base;
-  while (questNameTaken(name)) { n++; name = base + " (" + n + ")"; }
+  while (questNameTaken(name, null, g)) { n++; name = base + " (" + n + ")"; }
   return name;
 }
 // True only when the quest has at least one counted task and every one of
@@ -119,7 +132,8 @@ export function dateProblems(questId, start, due) {
   if (!r.start && !r.due && hasS && hasD && start > due) r.start = "You can’t begin after you finish! Choose a start date on or before the due date.";
   return r;
 }
-export function pset(questId) { var p = findQuest(questId); return { start: (p && p.start) || state.start, days: (p && p.days) || state.days }; }
+// A quest's own schedule, else its guild's defaults (never the open guild's), so its dates don't shift with the view.
+export function pset(questId) { var p = findQuest(questId), v = guildValues(p ? guildOf(p) : viewGuild()); return { start: (p && p.start) || v.start, days: (p && p.days) || v.days }; }
 export function offsetFor(questId, n) { return n * pset(questId).days; }
 export function blockStartFor(questId, b) { return addDays(parseISO(pset(questId).start), offsetFor(questId, b - 1)); }
 export function blockEndFor(questId, b) { return addDays(parseISO(pset(questId).start), offsetFor(questId, b) - 1); }
@@ -165,8 +179,8 @@ export function questEstimate(p) {
 }
 export function chartStart() {
   var min = null;
-  state.tasks.forEach(function (t) { if ((t.vault && t.vault.why !== "done") || t.block === 0 || isHiddenFromPlan(t)) return; var v = parseISO(pset(t.questId).start); if (min === null || v < min) min = v; });
-  return min === null ? parseISO(state.start) : min;
+  state.tasks.forEach(function (t) { if ((t.vault && t.vault.why !== "done") || t.block === 0 || isHiddenFromPlan(t) || !inGuild(t)) return; var v = parseISO(pset(t.questId).start); if (min === null || v < min) min = v; });
+  return min === null ? parseISO(guildValues(viewGuild()).start) : min;
 }
 // Days between points on the main burndown: daily or every few days when the
 // whole schedule is short, weekly once it is long enough to fill the window.
@@ -195,12 +209,31 @@ export function histAt(hist, ms) {
   return best === null ? null : hist[best];
 }
 // Actual open tasks (and tasks in scope) at each point; the point covering today is live.
+// Every guild key in use: the personal guild, each shared guild with values, and any tag on a quest.
+export function guildKeys() {
+  var keys = { "": true };
+  Object.keys(state.guildMeta || {}).forEach(function (g) { keys[g] = true; });
+  state.quests.forEach(function (p) { keys[guildOf(p)] = true; });
+  return Object.keys(keys);
+}
+// The all-quests history the view shows; All guilds adds every guild's counts day by day.
+export function viewHist() {
+  if (!allGuildsOpen()) return guildValues(viewGuild()).hist;
+  var hists = guildKeys().map(function (g) { return guildValues(g).hist; }), days = {}, out = {};
+  hists.forEach(function (h) { Object.keys(h).forEach(function (d) { days[d] = true; }); });
+  Object.keys(days).forEach(function (d) {
+    var sum = [0, 0];
+    hists.forEach(function (h) { var r = histAt(h, parseISO(d)); if (r) { sum[0] += r[0]; sum[1] += r[1]; } });
+    out[d] = sum;
+  });
+  return out;
+}
 export function globalActual(cps) {
-  var step = cps.length > 1 ? cps[1] - cps[0] : 7 * DAY, live = remainingUnits(), total = totalUnits(), actual = [], scope = [];
+  var step = cps.length > 1 ? cps[1] - cps[0] : 7 * DAY, live = remainingUnits(), total = totalUnits(), actual = [], scope = [], vh = viewHist();
   cps.forEach(function (ms) {
     if (ms <= TODAY && TODAY < ms + step) { actual.push(live); scope.push(total); return; }
     if (ms > TODAY) { actual.push(null); scope.push(null); return; }
-    var rec = histAt(state.hist, ms);
+    var rec = histAt(vh, ms);
     actual.push(rec ? rec[1] : null); scope.push(rec ? rec[0] : null);
   });
   return { actual: actual, scope: scope };
@@ -216,8 +249,8 @@ export function chosen() { var a = activeQuests(); for (var i = 0; i < a.length;
 export function dispQuest(t) { var p = findQuest(t.questId); return p ? p.name : ""; }
 // The burndown counts tasks, one each.
 function isOpen(t) { return !isClosed(t); }
-export function totalUnits() { return burnTasks().length; }
-export function remainingUnits() { return burnTasks().filter(isOpen).length; }
+export function totalUnits(g) { return burnTasks(g).length; }
+export function remainingUnits(g) { return burnTasks(g).filter(isOpen).length; }
 export function planned(ms) { var d = 0; burnTasks().forEach(function (t) { if (taskEnd(t) <= ms) d++; }); return totalUnits() - d; }
 function rank(t) { return t.status === "Completed" ? 1 : t.status === UNPURSUED ? 2 : 0; }
 export function sortTasks(list) {
@@ -235,13 +268,14 @@ export function sortTasks(list) {
     return a.i - b.i;
   }).map(function (x) { return x.t; });
 }
-export function ordered() { return sortTasks(live(state.tasks).filter(function (t) { return t.block > 0 && !isHiddenFromPlan(t); })); }
-export function orderedAll() { return sortTasks(live(state.tasks)); }
-export function backlogTasks() { return sortTasks(live(state.tasks).filter(function (t) { return t.block === 0 && !t.issue && !isHiddenFromPlan(t); })); }
+export function ordered() { return sortTasks(live(state.tasks).filter(function (t) { return t.block > 0 && !isHiddenFromPlan(t) && inGuild(t); })); }
+export function orderedAll() { return sortTasks(live(state.tasks).filter(function (t) { return inGuild(t); })); }
+export function backlogTasks() { return sortTasks(live(state.tasks).filter(function (t) { return t.block === 0 && !t.issue && !isHiddenFromPlan(t) && inGuild(t); })); }
 // An Unpursued issue leaves the scope, so the Scope line calls it out and it is never shown as progress.
-export function burnTasks() { return counted().filter(function (t) { return t.block > 0 && !isHiddenFromPlan(t) && t.status !== UNPURSUED; }); }
+// Guild `g`'s tasks, or the open guild's when left out.
+export function burnTasks(g) { return counted().filter(function (t) { return t.block > 0 && !isHiddenFromPlan(t) && t.status !== UNPURSUED && inGuild(t, g); }); }
 // Tasks that count for the empty-state wording on Today and Tasks: everything but a Candidate quest's.
-export function planCounted() { return counted().filter(function (t) { return !isCandidateTask(t) && !isLooseIssue(t); }); }
+export function planCounted() { return counted().filter(function (t) { return !isCandidateTask(t) && !isLooseIssue(t) && inGuild(t); }); }
 // Projects a finish from the tasks completed in the last four blocks (four
 // block lengths of days), so it needs two blocks of history and one finished task first.
 export function velocityForecast(tasks, blockDays, sinceMs) {
@@ -350,14 +384,14 @@ export function milestoneTasks(questId) {
 // Every milestone task across every live quest, labeled by quest name since
 // the global Timeline shows every quest's milestones together.
 export function allMilestoneTasks() {
-  return live(state.tasks).filter(function (t) { return t.milestone; });
+  return live(state.tasks).filter(function (t) { return t.milestone && inGuild(t); });
 }
 // A decision must link to a real step -- no "None" option. If questId is
 // given, only that quest's steps are offered.
 export function stepOptions(questId) {
   var o = [];
   orderedCounted().forEach(function (t) {
-    if (questId && t.questId !== questId) return;
+    if (questId ? t.questId !== questId : !inGuild(t)) return;
     t.steps.forEach(function (s) { o.push({ value: s.id, label: dispQuest(t) + ": " + short(s.text, 60) }); });
   });
   return o;

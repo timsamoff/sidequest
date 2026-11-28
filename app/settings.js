@@ -8,7 +8,8 @@ import { backupControls, backupPanel } from "./files.js";
 import { importPanel } from "./imports.js";
 import { WORDS, wd } from "./model.js";
 import { collapsibleSection } from "./quest-page.js";
-import { APP_NAME, APP_VERSION, BIN_DAYS, changed, defaults, save, setState, state, ui } from "./state.js";
+import { APP_NAME, APP_VERSION, BIN_DAYS, changed, defaults, guildValues, save, setState, state, ui } from "./state.js";
+import { allGuildsOpen, viewGuild } from "./guild-view.js";
 import { withHelp } from "./views.js";
 
 /* settings */
@@ -187,24 +188,27 @@ export function renderSettings(page) {
 
   var msg = el("p", { "class": "msg schedulesmsg", role: "status", "aria-live": "polite" });
   root.appendChild(el("h2", { "class": "setmain-head" }, "Schedule defaults"));
+  // The open guild's schedule, block word, WIP limit, and Bin duration; All guilds shows them without editing.
+  var gv = guildValues(viewGuild()), locked = allGuildsOpen();
   var scheduleBox = el("div", { "class": "box", style: "margin-top:10px" });
   var grid = el("div", { "class": "setgrid hinted" });
   function fieldOf(id, label, input, hint, term) { var w = el("div", { "class": "field" }), lab = el("label", { "for": id }, label); if (term) { var lr = el("div", { "class": "labelrow" }); lr.appendChild(lab); lr.appendChild(helpLink(term[0], term[1])); w.appendChild(lr); } else w.appendChild(lab); w.appendChild(input); if (hint) { input.setAttribute("aria-describedby", id + "-hint"); w.appendChild(el("p", { "class": "hint", id: id + "-hint" }, hint)); } grid.appendChild(w); }
-  var da = el("input", { type: "number", id: "set-days", min: "1", max: "30", step: "1", inputmode: "numeric" }); da.value = state.days;
-  on(da, "change", function () { var v = parseInt(da.value, 10); if (isNaN(v) || v < 1 || v > 30) { da.value = state.days; setMsg(msg, wd() + " length must be from 1 to 30 days.", "error"); return; } state.days = v; changed(); notify(wd() + " length saved."); });
+  var da = el("input", { type: "number", id: "set-days", min: "1", max: "30", step: "1", inputmode: "numeric" }); da.value = gv.days;
+  on(da, "change", function () { var v = parseInt(da.value, 10); if (isNaN(v) || v < 1 || v > 30) { da.value = gv.days; setMsg(msg, wd() + " length must be from 1 to 30 days.", "error"); return; } gv.days = v; changed(); notify(wd() + " length saved."); });
   fieldOf("set-days", "Default days per " + wd().toLowerCase(), da);
   var bwSel = el("select", { id: "set-word", "class": "plain" });
   Object.keys(WORDS).forEach(function (k) { var op = el("option", { value: k }, k); if (k === wd()) op.selected = true; bwSel.appendChild(op); });
-  on(bwSel, "change", function () { state.settings.blockWord = bwSel.value; changed(); });
+  on(bwSel, "change", function () { gv.blockWord = bwSel.value; changed(); });
   fieldOf("set-word", "Name for each stretch of work", bwSel, undefined, ["stretch-of-work", "Stretch of work"]);
   var dustSel = el("select", { id: "set-dust", "class": "plain" });
   [[0, "Never"], [7, "7 days"], [14, "14 days"], [30, "30 days"], [60, "60 days"]].forEach(function (o) { var op = el("option", { value: String(o[0]) }, o[1]); if (o[0] === state.settings.dustDays) op.selected = true; dustSel.appendChild(op); });
   on(dustSel, "change", function () { state.settings.dustDays = parseInt(dustSel.value, 10); changed(); });
   var wipSel = el("select", { id: "set-wip", "class": "plain" });
-  [[0, "No limit"], [2, "2"], [3, "3"], [4, "4"], [5, "5"]].forEach(function (o) { var op = el("option", { value: String(o[0]) }, o[1]); if (o[0] === state.settings.wipLimit) op.selected = true; wipSel.appendChild(op); });
-  on(wipSel, "change", function () { state.settings.wipLimit = parseInt(wipSel.value, 10); changed(); });
+  [[0, "No limit"], [2, "2"], [3, "3"], [4, "4"], [5, "5"]].forEach(function (o) { var op = el("option", { value: String(o[0]) }, o[1]); if (o[0] === gv.wipLimit) op.selected = true; wipSel.appendChild(op); });
+  on(wipSel, "change", function () { gv.wipLimit = parseInt(wipSel.value, 10); changed(); });
   fieldOf("set-wip", "Warn when quests in progress exceed", wipSel);
   fieldOf("set-dust", "Quests begin gathering dust after", dustSel);
+  if (locked) { [da, bwSel, wipSel].forEach(function (x) { x.disabled = true; }); scheduleBox.appendChild(el("p", { "class": "hint" }, "Open a guild to change these.")); }
   scheduleBox.appendChild(grid); scheduleBox.appendChild(msg); root.appendChild(scheduleBox);
 
   root.appendChild(el("h2", null, "Appearance and formats"));
@@ -266,8 +270,9 @@ export function renderSettings(page) {
   var binBox = el("div", { "class": "box", style: "margin-top:10px" }), bg = el("div", { "class": "setgrid" });
   var bw = el("div", { "class": "field" }); bw.appendChild(el("label", { "for": "set-bin" }, "Permanently delete items in the Bin after"));
   var bs = el("select", { id: "set-bin", "class": "plain" });
-  BIN_DAYS.forEach(function (n) { var op = el("option", { value: String(n) }, n + " days"); if (n === state.settings.binDays) op.selected = true; bs.appendChild(op); });
-  on(bs, "change", function () { state.settings.binDays = parseInt(bs.value, 10); changed(); });
+  BIN_DAYS.forEach(function (n) { var op = el("option", { value: String(n) }, n + " days"); if (n === gv.binDays) op.selected = true; bs.appendChild(op); });
+  on(bs, "change", function () { gv.binDays = parseInt(bs.value, 10); changed(); });
+  if (locked) bs.disabled = true;
   bw.appendChild(bs); bg.appendChild(bw); binBox.appendChild(bg);
   root.appendChild(binBox);
 

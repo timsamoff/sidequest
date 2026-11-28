@@ -1,5 +1,6 @@
 /* a quest's page and the task detail */
 import { go, renderView } from "./app.js";
+import { guildOf } from "./guild-view.js";
 import { questRangeBlock } from "./chart.js";
 import { TODAY, fmt, fmtY, iso, parseISO } from "./dates.js";
 import { decisionDialog, decisionEditDialog, formDialog, issueDialog, linkQuestDialog, openModal, slipDialog, taskDialog } from "./dialogs.js";
@@ -149,12 +150,12 @@ export function buildDetail(t, inline, readOnly) {
       var startedToday = !t.start && iso(TODAY) >= pset(t.questId).start && iso(TODAY) <= bd.value;
       if (startedToday) t.start = iso(TODAY);
       t.due = bd.value; t.block = blk; changed();
-      notify("Due " + fmt(taskEnd(t)) + ", in " + wd() + " " + blk + "." + (startedToday ? " Starts today." : ""));
+      notify("Due " + fmt(taskEnd(t)) + ", in " + wd(guildOf(findQuest(t.questId))) + " " + blk + "." + (startedToday ? " Starts today." : ""));
     }
     function saveStart() {
       if (sd.value === shownStart()) return;
       var m = liveCheck();
-      if (sd.value === "") { setMsg(smsg, "", ""); t.start = ""; changed(); notify(t.block === 0 ? "Start date cleared." : "Start date cleared. The task starts when its " + wl() + " does."); return; }
+      if (sd.value === "") { setMsg(smsg, "", ""); t.start = ""; changed(); notify(t.block === 0 ? "Start date cleared." : "Start date cleared. The task starts when its " + wl(guildOf(findQuest(t.questId))) + " does."); return; }
       if (!isISO(sd.value)) { setMsg(smsg, "Enter a valid start date, or leave it empty.", "error"); return; }
       if (m.start) return;
       if (t.block > 0 && sd.value > iso(taskEnd(t))) { setMsg(smsg, "You can’t begin after you finish! Choose a start date on or before the due date.", "error"); return; }
@@ -329,7 +330,7 @@ export function linksSection(root, p) {
   root.appendChild(ul);
   if (p.vault) return;
   // A Candidate is not a link target, and neither is a vaulted quest.
-  var candidates = liveQuests().filter(function (x) { return x.id !== p.id && x.status !== "candidate" && p.linkedQuestIds.indexOf(x.id) < 0; });
+  var candidates = liveQuests().filter(function (x) { return x.id !== p.id && x.status !== "candidate" && p.linkedQuestIds.indexOf(x.id) < 0 && guildOf(x) === guildOf(p); });
   if (candidates.length) {
     var addRow = el("div", { "class": "actions", style: "margin-top:10px" });
     addRow.appendChild(on(el("button", { type: "button", "class": "small", title: "Create a link to another quest" }, "Link quest"), "click", function () { linkQuestDialog(p); }));
@@ -614,7 +615,7 @@ export function scheduleSection(host, p, readOnly, first, extraBtn) {
   host.appendChild(hd);
   var eff = pset(p.id);
   if (readOnly) {
-    host.appendChild(el("p", { "class": "hint" }, "Started " + (eff.start ? fmtY(parseISO(eff.start)) : "unset") + (p.due ? ", due " + fmtY(parseISO(p.due)) : "") + ", " + wl() + " length " + eff.days + " days" + "."));
+    host.appendChild(el("p", { "class": "hint" }, "Started " + (eff.start ? fmtY(parseISO(eff.start)) : "unset") + (p.due ? ", due " + fmtY(parseISO(p.due)) : "") + ", " + wl(guildOf(p)) + " length " + eff.days + " days" + "."));
   } else {
     var sg = el("div", { "class": "setgrid" }), smsg = el("p", { "class": "msg schedmsg", role: "status", "aria-live": "polite" });
     function sfield(id2, label, input) { var w = el("div", { "class": "field" }); w.appendChild(el("label", { "for": id2 }, label)); w.appendChild(input); sg.appendChild(w); }
@@ -631,7 +632,7 @@ export function scheduleSection(host, p, readOnly, first, extraBtn) {
       var sv = ps.value, lv = parseInt(pl.value, 10);
       if (sv === eff.start && lv === eff.days) { setMsg(smsg, "", ""); return; }
       if (!isISO(sv)) { setMsg(smsg, "Enter a valid start date.", "error"); return; }
-      if (isNaN(lv) || lv < 1 || lv > 90) { setMsg(smsg, wd() + " length must be from 1 to 90 days.", "error"); return; }
+      if (isNaN(lv) || lv < 1 || lv > 90) { setMsg(smsg, wd(guildOf(p)) + " length must be from 1 to 90 days.", "error"); return; }
       if (p.due && sv > p.due) { setMsg(smsg, "This quest is due " + fmtY(parseISO(p.due)) + ". Choose a start date on or before then.", "error"); return; }
       if (firstTask && sv > firstTask) { setMsg(smsg, "A task in this quest is dated " + fmtY(parseISO(firstTask)) + ". Choose a start date on or before that.", "error"); return; }
       p.start = sv; p.days = lv; changed(); notify(p.name + " schedule saved.");
@@ -646,7 +647,7 @@ export function scheduleSection(host, p, readOnly, first, extraBtn) {
       if (dv && lastTask && dv < lastTask) { setMsg(smsg, "A task in this quest is due " + fmtY(parseISO(lastTask)) + ". Choose a due date on or after that.", "error"); return; }
       p.due = dv; changed(); notify(p.due ? "Due date saved." : "Due date cleared.");
     });
-    sfield("proj-start", "Start date", ps); sfield("proj-due", "Due date", pd); sfield("proj-days", "Days per " + wd().toLowerCase(), pl);
+    sfield("proj-start", "Start date", ps); sfield("proj-due", "Due date", pd); sfield("proj-days", "Days per " + wd(guildOf(p)).toLowerCase(), pl);
     host.appendChild(sg); host.appendChild(smsg);
   }
 }

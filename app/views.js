@@ -5,10 +5,11 @@ import { DAY, TODAY, fmt, fmtY, iso, parseISO } from "./dates.js";
 import { ideaDialog, questDialog } from "./dialogs.js";
 import { $, el, helpLink, isHosted, isNarrow, notify, on, scrollTop, setFocusKey, uid } from "./dom.js";
 import { backupControls, backupReminderDue, daysSinceBackup } from "./files.js";
-import { binVaultEntry, deleteFromBin, emptyBin, questStatusSelect, removeToVault, restoreEntry, restoreFromBin, vaultEntries } from "./lifecycle.js";
+import { binEntries, binVaultEntry, deleteFromBin, emptyBin, questStatusSelect, removeToVault, restoreEntry, restoreFromBin, vaultEntries } from "./lifecycle.js";
 import { questNameTaken, activeQuests, backlogTasks, candidateQuests, checkpointStep, checkpoints, counted, dispQuest, findQuest, findTask, fmtHours, globalActual, isClosed, isDusty, isLate, isPinned, lateTasks, live, liveQuests, nextTask, openIssues, ordered, pinPage, planCounted, planned, pset, questMeta, questRemainingUnits, questTotalUnits, remainingUnits, short, sortTasks, taskEnd, taskStart, totalUnits, unpinPage, validPage, wl } from "./model.js";
 import { addRowControls, buildDetail, setRowOpen } from "./quest-page.js";
-import { APP_VERSION, changed, makeQuest, quest, releaseFileUrl, save, state, ui } from "./state.js";
+import { APP_VERSION, changed, guildValues, makeQuest, quest, releaseFileUrl, save, state, ui } from "./state.js";
+import { viewGuild } from "./guild-view.js";
 import { startTutorial } from "./tutorial.js";
 
 /* views */
@@ -561,7 +562,7 @@ export var KIND_FILTERS = [["all", "All"], ["quest", "Quests"], ["idea", "Ideas"
 
 // The Bin is reached only from this button on the Vault page.
 function binButton() {
-  var n = state.bin.length;
+  var n = binEntries().length;
   var b = el("button", { type: "button", "class": "small", title: "Open the Bin, where deleted quests and ideas wait before they’re deleted for good" }, "Bin" + (n ? " (" + n + ")" : ""));
   return on(b, "click", function () { go("bin"); });
 }
@@ -611,13 +612,13 @@ export function renderVault(root) {
 
 /* bin */
 export function renderBin(root) {
-  var days = state.settings.binDays;
+  var days = guildValues(viewGuild()).binDays, entries = binEntries();
   var bar = el("div", { "class": "pagebar" });
   bar.appendChild(on(el("button", { type: "button", "class": "small", title: "Back to the Vault" }, "Back to the Vault"), "click", function () { go("vault"); }));
   root.appendChild(bar);
-  if (!state.bin.length) { root.appendChild(emptyList("The Bin is empty. Quests and ideas removed from the Vault appear here until they’re permanently deleted after the duration set in Options.")); return; }
+  if (!entries.length) { root.appendChild(emptyList("The Bin is empty. Quests and ideas removed from the Vault appear here until they’re permanently deleted after the duration set in Options.")); return; }
   var ul = el("ul", { "class": "list" });
-  state.bin.forEach(function (b) {
+  entries.forEach(function (b) {
     var li = el("li"), row = el("div", { "class": "crow", style: "align-items:center" });
     var info = el("div", { style: "flex:1 1 220px" });
     info.appendChild(el("span", { style: "font-weight:600" }, b.title || "(untitled)"));

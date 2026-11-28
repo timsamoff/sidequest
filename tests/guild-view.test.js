@@ -1,0 +1,121 @@
+// Guild tags and the open guild: which quests and tasks each view shows, per-guild values, history kept for
+// every guild, normalize() keeping tags, and signed-out use staying exactly as before.
+const { JSDOM } = require("jsdom");
+const fs = require("fs");
+const path = require("path");
+const { register } = require("module");
+const { pathToFileURL } = require("url");
+const html = fs.readFileSync(path.join(__dirname, "..", "app", "index.html"), "utf8");
+
+register(pathToFileURL(path.join(__dirname, "isolate-loader.mjs")));
+
+let counter = 0;
+async function mk() {
+  const dom = new JSDOM(html, { url: "https://example.test/", pretendToBeVisual: true });
+  dom.window.scrollTo = () => {};
+  global.window = dom.window;
+  global.document = dom.window.document;
+  Object.defineProperty(global, "localStorage", { value: dom.window.localStorage, configurable: true, writable: true });
+  global.FileReader = dom.window.FileReader;
+  await import("../app/app.js?run=" + (++counter));
+  await Promise.resolve();
+  await Promise.resolve();
+  const tag = "?run=" + counter;
+  return {
+    dom: dom,
+    St: await import("../app/state.js" + tag),
+    M: await import("../app/model.js" + tag),
+    G: await import("../app/guild-view.js" + tag),
+    L: await import("../app/lifecycle.js" + tag),
+    A: await import("../app/app.js" + tag)
+  };
+}
+
+let fails = 0;
+const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++; };
+
+async function main() {
+  const { dom, St, M, G, L, A } = await mk();
+  const today = St.state.start;
+  // Two personal quests and two in a shared guild "work", each with one scheduled task.
+  const mkq = (id, name, guild, extra) => St.quest(id, name, "active", Object.assign({ guild: guild, start: today }, extra));
+  const s = St.state;
+  s.quests = [mkq("p1", "Paint the shed", ""), mkq("p2", "Plant bulbs", ""), mkq("w1", "Ship the report", "work"), mkq("w2", "Hire an editor", "work")];
+  s.tasks = ["p1", "p2", "w1", "w2"].map((q, i) => St.task("t" + i, 1, q, "Task for " + q, "Done"));
+  s.decisions = []; s.bin = []; s.pins = [];
+  s.guildMeta = St.cleanGuildMeta({ work: { days: 14, blockWord: "Week", wipLimit: 2, binDays: 7 } });
+  const names = (list) => list.map((p) => p.name).sort().join(",");
+
+  ok(M.liveQuests().length === 4 && M.ordered().length === 4, "signed out, every quest and task shows");
+
+  G.setGuildView("work");
+  ok(names(M.liveQuests()) === "Hire an editor,Ship the report", "the work guild shows only its quests");
+  ok(M.ordered().every((t) => t.questId.charAt(0) === "w") && M.ordered().length === 2, "and only its tasks");
+  ok(M.burnTasks().length === 2 && M.burnTasks("").length === 2 && M.totalUnits("work") === 2, "burndown counts follow the guild asked for");
+  ok(M.wd() === "Week" && M.wd("") === "Sprint", "the block word is the guild's");
+  ok(M.pset("w1").start === today && M.guildKeys().sort().join(",") === ",work", "guild keys list the personal guild and work");
+  ok(M.findQuest("p1") !== null && M.questTasks("p1").length === 1, "lookups by id still reach other guilds");
+
+  G.setGuildView("");
+  ok(names(M.liveQuests()) === "Paint the shed,Plant bulbs", "the personal guild shows only untagged quests");
+  G.setGuildView(G.ALL_GUILDS);
+  ok(M.liveQuests().length === 4 && M.wd() === "Sprint", "All guilds shows everything and uses the personal guild's values");
+
+  // Names are unique within a guild only.
+  G.setGuildView("work");
+  ok(M.questNameTaken("paint the shed") === null && M.questNameTaken("ship the report") !== null, "a name taken in another guild is free here");
+  ok(M.questNameTaken("Ship the report", null, "") === null && M.questNameTaken("Ship the report", "w2") !== null, "a rename checks its own guild");
+  ok(M.uniqueQuestName("Ship the report") === "Ship the report (2)" && M.uniqueQuestName("Paint the shed") === "Paint the shed", "imports number duplicates within the guild");
+  const made = St.makeQuest("n1", "New one", "candidate");
+  ok(made.guild === "work", "a new quest goes to the open guild");
+  G.setGuildView(G.ALL_GUILDS);
+  ok(St.makeQuest("n2", "x", "candidate").guild === "", "from All guilds it goes to the personal guild");
+
+  // WIP limit is per guild: work allows 2 and has 2 in progress; the personal guild has no limit.
+  ok(L.overWip("work") === true && L.overWip("") === false, "the WIP limit counts one guild at a time");
+
+  // History is recorded for every guild whatever the view.
+  G.setGuildView("");
+  s.hist = {}; s.guildMeta.work.hist = {};
+  L.recordHistory();
+  const wk = Object.values(s.guildMeta.work.hist)[0], me = Object.values(s.hist)[0];
+  ok(wk && wk[0] === 2 && me && me[0] === 2, "history is kept for each guild, not just the open one");
+  G.setGuildView(G.ALL_GUILDS);
+  const all = Object.values(M.viewHist())[0];
+  ok(all && all[0] === 4, "All guilds adds the guilds' histories together");
+
+  // The Vault and the Bin show the open guild's entries; ideas are personal.
+  s.quests.find((p) => p.id === "w2").vault = { at: today, why: "removed" };
+  s.workshop = [{ id: "i1", text: "Idea", note: "", created: today, pin: null, vault: { at: today, why: "removed" } }];
+  s.bin = [{ id: "b1", at: today, kind: "quest", title: "Old work", data: { quests: [mkq("w9", "Old work", "work")] }, guild: "work" }];
+  G.setGuildView("work");
+  ok(L.vaultEntries().map((e) => e.item.id).join(",") === "w2" && L.binEntries().length === 1, "the work guild's Vault and Bin show only work entries");
+  G.setGuildView("");
+  ok(L.vaultEntries().map((e) => e.item.id).join(",") === "i1" && L.binEntries().length === 0, "the personal guild's Vault holds the ideas");
+
+  // normalize() keeps tags, drops links across guilds, and cleans guild values.
+  s.quests.find((p) => p.id === "p1").linkedQuestIds = ["p2", "w1"];
+  const n = St.normalize(JSON.parse(JSON.stringify(s)));
+  ok(n.quests.find((p) => p.id === "w1").guild === "work" && n.quests.find((p) => p.id === "p1").guild === "", "normalize keeps guild tags");
+  ok(n.quests.find((p) => p.id === "p1").linkedQuestIds.join(",") === "p2", "a link to another guild's quest is dropped");
+  ok(n.bin[0].guild === "work" && n.guildMeta.work.days === 14 && n.guildMeta.work.blockWord === "Week", "Bin entries and guild values survive");
+  ok(St.cleanGuildMeta({ "bad key!": { days: 3 }, ok: { days: 99, blockWord: "Nope" } }).ok.days === 7 && !St.cleanGuildMeta({ "bad key!": {} })["bad key!"], "bad guild values fall back to defaults");
+
+  // The pages render only the open guild's quests.
+  s.quests.find((p) => p.id === "w2").vault = null;
+  G.setGuildView("work");
+  A.go("projects");
+  const text = dom.window.document.getElementById("main") ? dom.window.document.getElementById("main").textContent : dom.window.document.body.textContent;
+  ok(text.indexOf("Ship the report") >= 0 && text.indexOf("Paint the shed") < 0, "the Quests page shows only the work guild");
+  A.go("schedule");
+  const t2 = dom.window.document.body.textContent;
+  ok(t2.indexOf("Task for w1") >= 0 && t2.indexOf("Task for p1") < 0, "the Tasks page shows only the work guild's tasks");
+
+  G.clearGuildView();
+  ok(M.liveQuests().length === 4, "signing out shows everything again");
+
+  console.log(fails ? fails + " failed" : "all passed");
+  process.exit(fails ? 1 : 0);
+}
+
+main().catch((e) => { console.log("FAIL crashed: " + (e && e.stack || e)); process.exit(1); });

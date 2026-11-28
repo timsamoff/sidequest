@@ -1,4 +1,5 @@
 import { state, ui, changed, isISO, task, makeQuest } from "./state.js";
+import { guildOf } from "./guild-view.js";
 import { iso, addDays, fmtY, TODAY } from "./dates.js";
 import {
   wpC, questNameTaken, questDueLimit, liveQuests, findQuest, dispQuest, nextTask, findTask,
@@ -276,7 +277,7 @@ export function questDialog() {
 // Links are bidirectional, so the chosen quest shows this one too. Only
 // quests not already linked are offered.
 export function linkQuestDialog(p) {
-  var opts = liveQuests().filter(function (x) { return x.id !== p.id && x.status !== "candidate" && p.linkedQuestIds.indexOf(x.id) < 0; }).map(function (x) { return { value: x.id, label: x.name }; });
+  var opts = liveQuests().filter(function (x) { return x.id !== p.id && x.status !== "candidate" && p.linkedQuestIds.indexOf(x.id) < 0 && guildOf(x) === guildOf(p); }).map(function (x) { return { value: x.id, label: x.name }; });
   if (!opts.length) { notify("Every other quest is already linked.", null, "problem"); return; }
   formDialog("Link quest", [{ key: "quest", label: "Quest to link", type: "select", options: opts, value: opts[0].value }], "Link quest", function (v) {
     var other = findQuest(v.quest);

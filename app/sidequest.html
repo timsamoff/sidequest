@@ -1046,6 +1046,28 @@ var now = new Date();
 var TODAY = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
 
 
+// ---- guild-view.js ----
+// Which guild the views show when signed in; signed out, every check here passes. Personal records carry
+// no guild tag ("" below), so data made signed out needs no change at sign-in.
+
+var ALL_GUILDS = "*";
+var view = { on: false, open: ALL_GUILDS };
+
+function guildsOn() { return view.on; }
+// `open` is "" for the personal guild, a guild id, or ALL_GUILDS.
+function setGuildView(open) { view = { on: true, open: open == null ? "" : open }; }
+function clearGuildView() { view = { on: false, open: ALL_GUILDS }; }
+function openGuild() { return view.on ? view.open : ALL_GUILDS; }
+// The guild whose settings and history a view uses: All guilds uses the personal guild's.
+function viewGuild() { return view.on && view.open !== ALL_GUILDS ? view.open : ""; }
+function allGuildsOpen() { return view.on && view.open === ALL_GUILDS; }
+function guildOf(rec) { return rec && typeof rec.guild === "string" ? rec.guild : ""; }
+function showsGuild(g) { return !view.on || view.open === ALL_GUILDS || view.open === (g || ""); }
+function showsQuest(q) { return showsGuild(guildOf(q)); }
+// Where a new quest goes until the guild picker asks: the open guild, or the personal guild from All guilds.
+function newGuild() { return viewGuild(); }
+
+
 // ---- dom.js ----
 /* dom helpers */
 function $(id) { return document.getElementById(id); }
@@ -1440,12 +1462,14 @@ function phoneField(id, value, onChange) {
 
 
 
+
 var CORE = [["today", "Today"], ["projects", "Quests"], ["schedule", "Tasks"], ["timeline", "Timeline"]];
 var BOTTOM = [["jobs", "Errands"], ["workshop", "Workshop"], ["vault", "Vault"], ["help", "Field guide"], ["settings", "Options"]];
 var WORDS = { Block: ["block", "blocks"], Sprint: ["sprint", "sprints"], Iteration: ["iteration", "iterations"], Phase: ["phase", "phases"], Week: ["week", "weeks"] };
-function wd() { return state.settings.blockWord in WORDS ? state.settings.blockWord : "Block"; }
-function wl() { return WORDS[wd()][0]; }
-function wpC() { var w = WORDS[wd()][1]; return w.charAt(0).toUpperCase() + w.slice(1); }
+// The block word of guild `g`, or of the guild the view uses when left out.
+function wd(g) { var w = guildValues(g === undefined ? viewGuild() : g).blockWord; return w in WORDS ? w : "Block"; }
+function wl(g) { return WORDS[wd(g)][0]; }
+function wpC(g) { var w = WORDS[wd(g)][1]; return w.charAt(0).toUpperCase() + w.slice(1); }
 // An active quest nobody has touched for settings.dustDays days (0 = off).
 function isDusty(q) {
   var n = state.settings.dustDays;
@@ -1489,7 +1513,15 @@ function rerollPick(open, handIds, rnd) {
   return ids;
 }
 function isJobLate(j) { return !j.done && !!j.due && parseISO(j.due) < TODAY; }
-function liveQuests() { return live(state.quests); }
+function liveQuests() { return live(state.quests).filter(showsQuest); }
+// Every guild's live quests, for bookkeeping that must not depend on the open guild.
+function allLiveQuests() { return live(state.quests); }
+// Whether a task's quest is in guild `g`, or shown in the open guild when `g` is left out.
+function inGuild(t, g) {
+  if (g === undefined && !guildsOn()) return true;
+  var tg = guildOf(findQuest(t.questId));
+  return g === undefined ? showsGuild(tg) : tg === g;
+}
 function activeQuests() { return liveQuests().filter(function (p) { return p.status === "active"; }); }
 // The name the status dropdown shows: Candidate, In progress, Complete, or Vaulted.
 function questState(p) { return p.vault ? "Vaulted" : p.status === "candidate" ? "Candidate" : p.status === "complete" ? "Complete" : "In progress"; }
@@ -1509,17 +1541,20 @@ function isClosed(t) { return t.status === "Completed" || t.status === UNPURSUED
 // must stay reachable, read-only, until restored.
 function findQuest(id) { for (var i = 0; i < state.quests.length; i++) if (state.quests[i].id === id) return state.quests[i]; return null; }
 // The live quest already using this name (ignoring case and spaces at the ends), other than `exceptId`, or null.
-function questNameTaken(name, exceptId) {
+function questNameTaken(name, exceptId, g) {
   var k = String(name || "").trim().toLowerCase();
   if (!k) return null;
-  var all = liveQuests();
+  // Names are unique within one guild: the renamed quest's guild, or `g`, or where a new quest would go.
+  var own = exceptId ? findQuest(exceptId) : null;
+  var guild = g !== undefined ? g : own ? guildOf(own) : viewGuild();
+  var all = live(state.quests).filter(function (p) { return guildOf(p) === guild; });
   for (var i = 0; i < all.length; i++) if (all[i].id !== exceptId && all[i].name.trim().toLowerCase() === k) return all[i];
   return null;
 }
 // An imported quest takes the name as is, or with (2), (3)... when a live quest already has it.
-function uniqueQuestName(base) {
+function uniqueQuestName(base, g) {
   var n = 1, name = base;
-  while (questNameTaken(name)) { n++; name = base + " (" + n + ")"; }
+  while (questNameTaken(name, null, g)) { n++; name = base + " (" + n + ")"; }
   return name;
 }
 // True only when the quest has at least one counted task and every one of
@@ -1557,7 +1592,8 @@ function dateProblems(questId, start, due) {
   if (!r.start && !r.due && hasS && hasD && start > due) r.start = "You can’t begin after you finish! Choose a start date on or before the due date.";
   return r;
 }
-function pset(questId) { var p = findQuest(questId); return { start: (p && p.start) || state.start, days: (p && p.days) || state.days }; }
+// A quest's own schedule, else its guild's defaults (never the open guild's), so its dates don't shift with the view.
+function pset(questId) { var p = findQuest(questId), v = guildValues(p ? guildOf(p) : viewGuild()); return { start: (p && p.start) || v.start, days: (p && p.days) || v.days }; }
 function offsetFor(questId, n) { return n * pset(questId).days; }
 function blockStartFor(questId, b) { return addDays(parseISO(pset(questId).start), offsetFor(questId, b - 1)); }
 function blockEndFor(questId, b) { return addDays(parseISO(pset(questId).start), offsetFor(questId, b) - 1); }
@@ -1603,8 +1639,8 @@ function questEstimate(p) {
 }
 function chartStart() {
   var min = null;
-  state.tasks.forEach(function (t) { if ((t.vault && t.vault.why !== "done") || t.block === 0 || isHiddenFromPlan(t)) return; var v = parseISO(pset(t.questId).start); if (min === null || v < min) min = v; });
-  return min === null ? parseISO(state.start) : min;
+  state.tasks.forEach(function (t) { if ((t.vault && t.vault.why !== "done") || t.block === 0 || isHiddenFromPlan(t) || !inGuild(t)) return; var v = parseISO(pset(t.questId).start); if (min === null || v < min) min = v; });
+  return min === null ? parseISO(guildValues(viewGuild()).start) : min;
 }
 // Days between points on the main burndown: daily or every few days when the
 // whole schedule is short, weekly once it is long enough to fill the window.
@@ -1633,12 +1669,31 @@ function histAt(hist, ms) {
   return best === null ? null : hist[best];
 }
 // Actual open tasks (and tasks in scope) at each point; the point covering today is live.
+// Every guild key in use: the personal guild, each shared guild with values, and any tag on a quest.
+function guildKeys() {
+  var keys = { "": true };
+  Object.keys(state.guildMeta || {}).forEach(function (g) { keys[g] = true; });
+  state.quests.forEach(function (p) { keys[guildOf(p)] = true; });
+  return Object.keys(keys);
+}
+// The all-quests history the view shows; All guilds adds every guild's counts day by day.
+function viewHist() {
+  if (!allGuildsOpen()) return guildValues(viewGuild()).hist;
+  var hists = guildKeys().map(function (g) { return guildValues(g).hist; }), days = {}, out = {};
+  hists.forEach(function (h) { Object.keys(h).forEach(function (d) { days[d] = true; }); });
+  Object.keys(days).forEach(function (d) {
+    var sum = [0, 0];
+    hists.forEach(function (h) { var r = histAt(h, parseISO(d)); if (r) { sum[0] += r[0]; sum[1] += r[1]; } });
+    out[d] = sum;
+  });
+  return out;
+}
 function globalActual(cps) {
-  var step = cps.length > 1 ? cps[1] - cps[0] : 7 * DAY, live = remainingUnits(), total = totalUnits(), actual = [], scope = [];
+  var step = cps.length > 1 ? cps[1] - cps[0] : 7 * DAY, live = remainingUnits(), total = totalUnits(), actual = [], scope = [], vh = viewHist();
   cps.forEach(function (ms) {
     if (ms <= TODAY && TODAY < ms + step) { actual.push(live); scope.push(total); return; }
     if (ms > TODAY) { actual.push(null); scope.push(null); return; }
-    var rec = histAt(state.hist, ms);
+    var rec = histAt(vh, ms);
     actual.push(rec ? rec[1] : null); scope.push(rec ? rec[0] : null);
   });
   return { actual: actual, scope: scope };
@@ -1654,8 +1709,8 @@ function chosen() { var a = activeQuests(); for (var i = 0; i < a.length; i++) i
 function dispQuest(t) { var p = findQuest(t.questId); return p ? p.name : ""; }
 // The burndown counts tasks, one each.
 function isOpen(t) { return !isClosed(t); }
-function totalUnits() { return burnTasks().length; }
-function remainingUnits() { return burnTasks().filter(isOpen).length; }
+function totalUnits(g) { return burnTasks(g).length; }
+function remainingUnits(g) { return burnTasks(g).filter(isOpen).length; }
 function planned(ms) { var d = 0; burnTasks().forEach(function (t) { if (taskEnd(t) <= ms) d++; }); return totalUnits() - d; }
 function rank(t) { return t.status === "Completed" ? 1 : t.status === UNPURSUED ? 2 : 0; }
 function sortTasks(list) {
@@ -1673,13 +1728,14 @@ function sortTasks(list) {
     return a.i - b.i;
   }).map(function (x) { return x.t; });
 }
-function ordered() { return sortTasks(live(state.tasks).filter(function (t) { return t.block > 0 && !isHiddenFromPlan(t); })); }
-function orderedAll() { return sortTasks(live(state.tasks)); }
-function backlogTasks() { return sortTasks(live(state.tasks).filter(function (t) { return t.block === 0 && !t.issue && !isHiddenFromPlan(t); })); }
+function ordered() { return sortTasks(live(state.tasks).filter(function (t) { return t.block > 0 && !isHiddenFromPlan(t) && inGuild(t); })); }
+function orderedAll() { return sortTasks(live(state.tasks).filter(function (t) { return inGuild(t); })); }
+function backlogTasks() { return sortTasks(live(state.tasks).filter(function (t) { return t.block === 0 && !t.issue && !isHiddenFromPlan(t) && inGuild(t); })); }
 // An Unpursued issue leaves the scope, so the Scope line calls it out and it is never shown as progress.
-function burnTasks() { return counted().filter(function (t) { return t.block > 0 && !isHiddenFromPlan(t) && t.status !== UNPURSUED; }); }
+// Guild `g`'s tasks, or the open guild's when left out.
+function burnTasks(g) { return counted().filter(function (t) { return t.block > 0 && !isHiddenFromPlan(t) && t.status !== UNPURSUED && inGuild(t, g); }); }
 // Tasks that count for the empty-state wording on Today and Tasks: everything but a Candidate quest's.
-function planCounted() { return counted().filter(function (t) { return !isCandidateTask(t) && !isLooseIssue(t); }); }
+function planCounted() { return counted().filter(function (t) { return !isCandidateTask(t) && !isLooseIssue(t) && inGuild(t); }); }
 // Projects a finish from the tasks completed in the last four blocks (four
 // block lengths of days), so it needs two blocks of history and one finished task first.
 function velocityForecast(tasks, blockDays, sinceMs) {
@@ -1788,14 +1844,14 @@ function milestoneTasks(questId) {
 // Every milestone task across every live quest, labeled by quest name since
 // the global Timeline shows every quest's milestones together.
 function allMilestoneTasks() {
-  return live(state.tasks).filter(function (t) { return t.milestone; });
+  return live(state.tasks).filter(function (t) { return t.milestone && inGuild(t); });
 }
 // A decision must link to a real step -- no "None" option. If questId is
 // given, only that quest's steps are offered.
 function stepOptions(questId) {
   var o = [];
   orderedCounted().forEach(function (t) {
-    if (questId && t.questId !== questId) return;
+    if (questId ? t.questId !== questId : !inGuild(t)) return;
     t.steps.forEach(function (s) { o.push({ value: s.id, label: dispQuest(t) + ": " + short(s.text, 60) }); });
   });
   return o;
@@ -1823,6 +1879,7 @@ function findAnyTask(id) { for (var i = 0; i < state.tasks.length; i++) if (stat
 
 
 
+
 var KEY2 = "sidequest-template-v1", UIKEY = "sidequest-template-ui";
 var STATUSES = ["Not started", "In progress", "Completed"];
 // An extra status only an issue can have: closed without being fixed.
@@ -1841,12 +1898,12 @@ function task(id, block, questId, what, done, steps, extra) {
 // A quest's lifecycle: "candidate" or "active". Promoted in place -- the
 // same record and id carry through candidate -> active -> vaulted, never a second record.
 function quest(id, name, status, extra) {
-  var p = { id: id, name: name, status: status, start: "", days: 7, due: "", notes: "", vault: null, linkedQuestIds: [], hist: {}, lastSlip: null, wasPinned: false, justReopened: false, hideDone: { tasks: false, issues: false }, touched: "", sig: "", client: { org: "", poc: "", phone: "", email: "", address: "", website: "", coin: "", per: "Hour" } };
+  var p = { id: id, name: name, status: status, guild: "", start: "", days: 7, due: "", notes: "", vault: null, linkedQuestIds: [], hist: {}, lastSlip: null, wasPinned: false, justReopened: false, hideDone: { tasks: false, issues: false }, touched: "", sig: "", client: { org: "", poc: "", phone: "", email: "", address: "", website: "", coin: "", per: "Hour" } };
   if (extra) Object.keys(extra).forEach(function (k) { p[k] = extra[k]; });
   return p;
 }
 // The name other modules import. The single-file build cannot rename an import (`quest as makeQuest`), so this is a real export.
-function makeQuest(id, name, status, extra) { return quest(id, name, status, extra); }
+function makeQuest(id, name, status, extra) { return quest(id, name, status, Object.assign({ guild: newGuild() }, extra)); }
 function sampleData() {
   var n = new Date(), D = 86400000;
   var thisMon = Date.UTC(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7));
@@ -1965,12 +2022,49 @@ function sampleData() {
 function defaults() {
   var d = sampleData();
   return {
-    v: 5, start: d.start, days: 7,
+    v: 5, start: d.start, days: 7, guildMeta: {},
     tasks: d.tasks, hist: d.hist,
     decisions: d.decisions, quests: d.quests, workshop: d.workshop, jobs: d.jobs, hand: [], bin: [],
     pins: ["quest:pApp"],
     settings: { theme: "auto", dateFormat: "us", coinFormat: "us", blockWord: "Sprint", hideWelcome: false, showSplash: true, animatedBurndown: true, animatedReroll: true, lastBackup: "", since: iso(TODAY), binDays: 30, dustDays: 30, wipLimit: 0, contact: { name: "", company: "", phone: "", email: "", address: "", website: "" }, brandmark: "", audio: true, completionFx: true, hideDoneErrands: false, hideDoneTasks: true, hideBacklog: false, dialCode: "1", affirmationBucket: [], dismissedUpdateVersion: "", seenVersion: "" }
   };
+}
+
+function guildTag(v) { return typeof v === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(v) ? v : ""; }
+var BLOCK_WORDS = ["Block", "Sprint", "Iteration", "Phase", "Week"];
+function guildDefaults() { return { start: iso(TODAY), days: 7, hist: {}, blockWord: "Sprint", wipLimit: 0, binDays: 30 }; }
+// Each shared guild's schedule defaults, burndown history, and settings; the personal guild keeps the old fields.
+function cleanGuildMeta(raw) {
+  var out = {};
+  if (!raw || typeof raw !== "object") return out;
+  Object.keys(raw).slice(0, 400).forEach(function (g) {
+    var m = raw[g];
+    if (!guildTag(g) || !m || typeof m !== "object") return;
+    var d = guildDefaults();
+    if (isISO(m.start)) d.start = m.start;
+    if (typeof m.days === "number" && m.days >= 1 && m.days <= 30) d.days = Math.round(m.days);
+    d.hist = cleanHist(m.hist);
+    if (BLOCK_WORDS.indexOf(m.blockWord) >= 0) d.blockWord = m.blockWord;
+    if ([0, 2, 3, 4, 5].indexOf(m.wipLimit) >= 0) d.wipLimit = m.wipLimit;
+    if (BIN_DAYS.indexOf(m.binDays) >= 0) d.binDays = m.binDays;
+    out[g] = d;
+  });
+  return out;
+}
+// The personal guild's values, read and written through the fields it always used.
+var personalValues = {
+  get start() { return state.start; }, set start(v) { state.start = v; },
+  get days() { return state.days; }, set days(v) { state.days = v; },
+  get hist() { return state.hist; }, set hist(v) { state.hist = v; },
+  get blockWord() { return state.settings.blockWord; }, set blockWord(v) { state.settings.blockWord = v; },
+  get wipLimit() { return state.settings.wipLimit; }, set wipLimit(v) { state.settings.wipLimit = v; },
+  get binDays() { return state.settings.binDays; }, set binDays(v) { state.settings.binDays = v; }
+};
+// One guild's values to read or change; "" is the personal guild. A guild seen for the first time gets defaults.
+function guildValues(g) {
+  if (!g) return personalValues;
+  if (!state.guildMeta[g]) state.guildMeta[g] = guildDefaults();
+  return state.guildMeta[g];
 }
 
 var BIN_KINDS = ["quest", "idea"];
@@ -1985,7 +2079,7 @@ function cleanBin(raw) {
     var list = e.data[need[e.kind]];
     return Array.isArray(list) && list.length && list[0] && typeof list[0].id === "string";
   }).slice(0, 1000).map(function (e) {
-    return { id: S(e.id, 40), at: e.at, kind: e.kind, title: S(e.title, 300), data: e.data };
+    return { id: S(e.id, 40), at: e.at, kind: e.kind, title: S(e.title, 300), data: e.data, guild: e.kind === "quest" ? guildTag(e.guild) : "" };
   });
 }
 
@@ -2054,7 +2148,7 @@ function normalize(s) {
         wasPinned: x.wasPinned === true,
         // A view choice per list: hide the resolved rows on this quest's page.
         hideDone: { tasks: !!(x.hideDone && x.hideDone.tasks === true), issues: !!(x.hideDone && x.hideDone.issues === true) },
-        touched: isISO(x.touched) ? x.touched : "", sig: S(x.sig, 20),
+        touched: isISO(x.touched) ? x.touched : "", sig: S(x.sig, 20), guild: guildTag(x.guild),
         // Validated below, once every quest's real id is known.
         linkedQuestIds: Array.isArray(linked) ? linked.filter(function (id) { return typeof id === "string"; }).slice(0, 60) : [],
         savedLinkIds: saved ? saved.filter(function (id) { return typeof id === "string"; }).slice(0, 60) : null,
@@ -2062,9 +2156,10 @@ function normalize(s) {
       };
     });
   }
-  var questIds = {}; d.quests.forEach(function (p) { questIds[p.id] = true; });
+  // Links stay within one guild, since a guild's members can't see another guild's quests.
+  var questIds = {}, questGuild = {}; d.quests.forEach(function (p) { questIds[p.id] = true; questGuild[p.id] = p.guild; });
   d.quests.forEach(function (p) {
-    p.linkedQuestIds = p.linkedQuestIds.filter(function (id) { return id !== p.id && questIds[id]; });
+    p.linkedQuestIds = p.linkedQuestIds.filter(function (id) { return id !== p.id && questIds[id] && questGuild[id] === p.guild; });
   });
   // A demoted quest used to keep its links in savedLinkIds; they are ordinary links now, on both sides.
   var byId = {}; d.quests.forEach(function (p) { byId[p.id] = p; });
@@ -2131,6 +2226,7 @@ function normalize(s) {
   // The errands hand: ids of open errands, no duplicates, at most three, in display order.
   d.hand = cleanHand(s.hand, d.jobs);
   d.bin = cleanBin(s.bin);
+  d.guildMeta = cleanGuildMeta(s.guildMeta);
   if (s.settings && typeof s.settings === "object") {
     if (["auto", "light", "dark"].indexOf(s.settings.theme) >= 0) d.settings.theme = s.settings.theme;
     if (["us", "intl", "mdy", "dmy", "iso"].indexOf(s.settings.dateFormat) >= 0) d.settings.dateFormat = s.settings.dateFormat;
@@ -2374,10 +2470,9 @@ function removeQuestTasks(ids) {
   state.tasks = state.tasks.filter(function (t) { return ids.indexOf(t.questId) < 0; });
   state.decisions = state.decisions.filter(function (d) { return !steps[d.step]; });
 }
-// Removes Bin entries older than settings.binDays, checked at boot. The Vault itself never purges.
+// Removes Bin entries older than their guild's Bin duration, checked at boot. The Vault itself never purges.
 function purgeBin() {
-  var cutoff = TODAY - state.settings.binDays * DAY;
-  state.bin = state.bin.filter(function (e) { return parseISO(e.at) >= cutoff; });
+  state.bin = state.bin.filter(function (e) { return parseISO(e.at) >= TODAY - guildValues(e.guild).binDays * DAY; });
 }
 // Shuffled-bucket picker: no quote repeats until every one has shown. `count` is the live AFFIRMATIONS.length.
 function nextAffirmationIndex(count) {
@@ -2451,6 +2546,7 @@ function changed() {
 
 
 // ---- chart.js ----
+
 
 
 
@@ -2679,10 +2775,10 @@ function scopeSteps(cps, hist, liveCount) {
 
 function drawChart(host, wide) {
   var total = totalUnits(), cps = checkpoints(), n = cps.length, ga = globalActual(cps);
-  var pl = cps.map(planned), tasks = burnTasks(), span = checkpointStep() * 86400000, sc = scopeSteps(cps, state.hist, total);
+  var pl = cps.map(planned), tasks = burnTasks(), span = checkpointStep() * 86400000, sc = scopeSteps(cps, viewHist(), total);
   renderBurn(host, wide, {
     key: "global",
-    forecast: velocityForecast(tasks, state.days, cps[0]),
+    forecast: velocityForecast(tasks, guildValues(viewGuild()).days, cps[0]),
     cps: cps, planned: pl, actual: ga.actual, total: total, scopeSteps: sc.steps, scopeEnd: sc.end,
     label: "Burndown chart. Planned tasks remaining fall from " + pl[0] + " to " + pl[n - 1] + " between " + fmt(cps[0]) + " and " + fmt(cps[n - 1]) + ". An orange line shows the tasks in scope.",
     tip: function (i) { return weekTip(cps, i, pl, ga.actual, ga.scope, tasks, span, true); }
@@ -2786,7 +2882,7 @@ function rangeBlock() {
   var rs = Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), 1);
   var lanes = [], groups = {}, order = [];
   counted().forEach(function (t) {
-    if (t.block === 0 || isHiddenFromPlan(t)) return;
+    if (t.block === 0 || isHiddenFromPlan(t) || !inGuild(t)) return;
     var g = groups[t.questId], a = taskStart(t), b = taskEnd(t);
     if (!g) { g = groups[t.questId] = { questId: t.questId, name: dispQuest(t), a: a, b: b }; order.push(t.questId); }
     if (a < g.a) g.a = a;
@@ -2838,6 +2934,7 @@ function questRangeBlock(p) {
 
 
 // ---- export.js ----
+
 
 
 
@@ -2972,7 +3069,7 @@ function questMetaLine(p) {
   var eff = pset(p.id);
   var parts = ["Started " + (eff.start || "unset")];
   if (p.due) parts.push("due " + fmt(parseISO(p.due)));
-  parts.push(wl() + " length " + eff.days + " days");
+  parts.push(wl(guildOf(p)) + " length " + eff.days + " days");
   return parts.join(", ") + ".";
 }
 function estimateLine(p) {
@@ -3400,6 +3497,7 @@ function exportFileName(p) {
 
 
 
+
 /* search */
 var SEARCH_LABELS = { task: "Tasks", step: "Steps", quest: "Quests", idea: "Ideas", job: "Errands", decision: "Decisions" };
 var SEARCH_ORDER = ["task", "step", "quest", "idea", "job", "decision"];
@@ -3439,6 +3537,7 @@ function searchAll(q, includeVault) {
     return rec;
   }
   state.tasks.forEach(function (t) {
+    if (!inGuild(t)) return;
     var dates = t.block === 0 ? "" : fmt(taskStart(t)) + " to " + fmt(taskEnd(t));
     var when = t.issue ? "Issue" + (dates ? " · " + dates : "") : (dates || "Backlog");
     consider("task", t.what, [t.notes, t.done, dispQuest(t)], dispQuest(t) + " · " + when + " · " + t.status, function () { if (t.vault) go("vault"); else openTask(t.id); }, !!t.vault, ["Notes", "Done when", ""]);
@@ -3449,7 +3548,7 @@ function searchAll(q, includeVault) {
   liveQuests().forEach(function (p) {
     consider("quest", p.name, [p.notes], questMeta(p), function () { go(validPage("quest:" + p.id) ? "quest:" + p.id : "projects"); }, false, ["Notes"]);
   });
-  state.quests.forEach(function (p) { if (p.vault) consider("quest", p.name, [p.notes], "Vaulted quest", function () { go("vault"); }, true, ["Notes"]); });
+  state.quests.forEach(function (p) { if (p.vault && showsQuest(p)) consider("quest", p.name, [p.notes], "Vaulted quest", function () { go("vault"); }, true, ["Notes"]); });
   state.workshop.forEach(function (p) { consider("idea", p.text, [p.note], "Workshop", function () { go(p.vault ? "vault" : "workshop"); }, !!p.vault, ["Note"]); });
   state.jobs.forEach(function (j) {
     var rec = consider("job", j.text, [], j.done ? "Errands · completed" : "Errands" + (j.due ? " · due " + fmt(parseISO(j.due)) : ""), function () { showJob(j.id); go("jobs"); }, false);
@@ -3458,6 +3557,7 @@ function searchAll(q, includeVault) {
   // Quest comes from following Decision -> Step -> Task -> Quest.
   state.decisions.forEach(function (d) {
     var ls = findStep(d.step);
+    if (ls && !inGuild(ls.t)) return;
     consider("decision", d.q, [d.a], d.a ? "Decided" : "Open", function () { if (d.vault) go("vault"); else if (ls) openTask(ls.t.id); else go("projects"); }, !!d.vault, ["Answer"]);
   });
   SEARCH_ORDER.forEach(function (k) { groups[k].sort(function (a, b) { return b.score - a.score || a.idx - b.idx; }); });
@@ -3545,6 +3645,7 @@ function renderSearch(root) {
 
 
 // ---- dialogs.js ----
+
 
 
 
@@ -3818,7 +3919,7 @@ function questDialog() {
 // Links are bidirectional, so the chosen quest shows this one too. Only
 // quests not already linked are offered.
 function linkQuestDialog(p) {
-  var opts = liveQuests().filter(function (x) { return x.id !== p.id && x.status !== "candidate" && p.linkedQuestIds.indexOf(x.id) < 0; }).map(function (x) { return { value: x.id, label: x.name }; });
+  var opts = liveQuests().filter(function (x) { return x.id !== p.id && x.status !== "candidate" && p.linkedQuestIds.indexOf(x.id) < 0 && guildOf(x) === guildOf(p); }).map(function (x) { return { value: x.id, label: x.name }; });
   if (!opts.length) { notify("Every other quest is already linked.", null, "problem"); return; }
   formDialog("Link quest", [{ key: "quest", label: "Quest to link", type: "select", options: opts, value: opts[0].value }], "Link quest", function (v) {
     var other = findQuest(v.quest);
@@ -4250,14 +4351,18 @@ function startTutorial() {
 
 
 
+
 // Records the main burndown's and each quest's task counts on every change
 // (see recordHist() in model.js for how that history is kept and read back).
 function recordHistory() {
-  if (totalUnits() > 0 || Object.keys(state.hist).length) recordHist(state.hist, totalUnits(), remainingUnits());
+  guildKeys().forEach(function (g) {
+    var hist = guildValues(g).hist, total = totalUnits(g);
+    if (total > 0 || Object.keys(hist).length) recordHist(hist, total, remainingUnits(g));
+  });
 }
 
 function recordQuestHistory() {
-  liveQuests().forEach(function (p) {
+  allLiveQuests().forEach(function (p) {
     if (p.status !== "active" && p.status !== "complete") return;
     var total = questTotalUnits(p);
     if (total > 0 || Object.keys(p.hist).length) recordHist(p.hist, total, questRemainingUnits(p));
@@ -4303,13 +4408,14 @@ function completionDialog(p) {
 }
 
 // Promotes in place: the same record and id. Its links were kept while it was a Candidate.
-function overWip() { var n = state.settings.wipLimit; return !!n && activeQuests().length >= n; }
+function overWip(g) { var n = guildValues(g || "").wipLimit; return !!n && guildActive(g || "").length >= n; }
+function guildActive(g) { return allLiveQuests().filter(function (p) { return p.status === "active" && guildOf(p) === g; }); }
 
 function promoteToActive(id) {
   var p = findQuest(id);
   if (!p) return;
-  var n = activeQuests().length;
-  if (overWip() && p.status !== "active") {
+  var g = guildOf(p), n = guildActive(g).length;
+  if (overWip(g) && p.status !== "active") {
     confirmDialog("Quest limit reached", "You already have " + n + (n === 1 ? " quest" : " quests") + " in progress. Do you want to move this quest to In progress anyway?", "Continue anyway", function () { doPromote(p); });
     return;
   }
@@ -4402,8 +4508,9 @@ function removeNow(item, list, label) {
 
 function vaultEntries() {
   var out = [];
-  state.quests.forEach(function (p) { if (p.vault) out.push({ kind: "quest", list: "quests", item: p, title: p.name }); });
-  state.workshop.forEach(function (p) { if (p.vault) out.push({ kind: "idea", list: "workshop", item: p, title: p.text }); });
+  state.quests.forEach(function (p) { if (p.vault && showsQuest(p)) out.push({ kind: "quest", list: "quests", item: p, title: p.name }); });
+  // Ideas are personal, so they show with the personal guild and All guilds.
+  if (showsGuild("")) state.workshop.forEach(function (p) { if (p.vault) out.push({ kind: "idea", list: "workshop", item: p, title: p.text }); });
   return out.sort(function (a, b) { return a.item.vault.at < b.item.vault.at ? 1 : (a.item.vault.at > b.item.vault.at ? -1 : 0); });
 }
 
@@ -4423,10 +4530,14 @@ function restoreEntry(e) {
   changed(); notify(KIND_LABEL[e.kind] + " restored to " + where + ".");
 }
 
+// The open guild's Bin entries; ideas are personal, so theirs belong to the personal guild.
+function binEntries() { return state.bin.filter(function (e) { return showsGuild(e.guild); }); }
+
 // The Bin holds only quests and ideas deleted from the Vault. An entry keeps a copy of the removed
 // records: for a quest, its tasks, their decisions, and which quests linked to it.
 function addToBin(kind, title, data) {
-  state.bin.unshift({ id: uid(), at: iso(TODAY), kind: kind, title: String(title || "").slice(0, 300), data: JSON.parse(JSON.stringify(data)) });
+  var g = kind === "quest" ? guildOf(data.quests[0]) : "";
+  state.bin.unshift({ id: uid(), at: iso(TODAY), kind: kind, title: String(title || "").slice(0, 300), data: JSON.parse(JSON.stringify(data)), guild: g });
 }
 
 function binVaultEntry(e) {
@@ -4449,7 +4560,7 @@ function restoreFromBin(b) {
   var d = b.data;
   if (b.kind === "quest") {
     var q = d.quests[0];
-    if (questNameTaken(q.name, q.id)) { notify("A quest named “" + q.name + "” already exists. Rename that one first, then restore this one.", null, "problem"); return; }
+    if (questNameTaken(q.name, q.id, guildOf(q))) { notify("A quest named “" + q.name + "” already exists. Rename that one first, then restore this one.", null, "problem"); return; }
     state.quests.push(q);
     state.tasks = state.tasks.concat(d.tasks || []);
     state.decisions = state.decisions.concat(d.decisions || []);
@@ -4468,9 +4579,10 @@ function deleteFromBin(b) {
 }
 
 function emptyBin() {
-  var n = state.bin.length;
+  var n = binEntries().length;
   confirmDialog("Empty the Bin?", n + (n === 1 ? " item" : " items") + " will be permanently deleted. This cannot be undone.", "Delete everything in the Bin", function () {
-    state.bin = []; save(); renderAll(); notify("Bin emptied.");
+    var gone = binEntries();
+    state.bin = state.bin.filter(function (x) { return gone.indexOf(x) < 0; }); save(); renderAll(); notify("Bin emptied.");
   });
 }
 
@@ -5900,6 +6012,7 @@ function openHandEditor() {
 
 
 
+
 // A vaulted quest’s tasks carry the vault mark, which the export’s task queries skip, so it is lifted while one runs.
 function whileUnvaulted(p, fn) {
   var marked = state.tasks.filter(function (t) { return t.questId === p.id && t.vault; }), saved = marked.map(function (t) { return t.vault; });
@@ -6037,12 +6150,12 @@ function buildDetail(t, inline, readOnly) {
       var startedToday = !t.start && iso(TODAY) >= pset(t.questId).start && iso(TODAY) <= bd.value;
       if (startedToday) t.start = iso(TODAY);
       t.due = bd.value; t.block = blk; changed();
-      notify("Due " + fmt(taskEnd(t)) + ", in " + wd() + " " + blk + "." + (startedToday ? " Starts today." : ""));
+      notify("Due " + fmt(taskEnd(t)) + ", in " + wd(guildOf(findQuest(t.questId))) + " " + blk + "." + (startedToday ? " Starts today." : ""));
     }
     function saveStart() {
       if (sd.value === shownStart()) return;
       var m = liveCheck();
-      if (sd.value === "") { setMsg(smsg, "", ""); t.start = ""; changed(); notify(t.block === 0 ? "Start date cleared." : "Start date cleared. The task starts when its " + wl() + " does."); return; }
+      if (sd.value === "") { setMsg(smsg, "", ""); t.start = ""; changed(); notify(t.block === 0 ? "Start date cleared." : "Start date cleared. The task starts when its " + wl(guildOf(findQuest(t.questId))) + " does."); return; }
       if (!isISO(sd.value)) { setMsg(smsg, "Enter a valid start date, or leave it empty.", "error"); return; }
       if (m.start) return;
       if (t.block > 0 && sd.value > iso(taskEnd(t))) { setMsg(smsg, "You can’t begin after you finish! Choose a start date on or before the due date.", "error"); return; }
@@ -6217,7 +6330,7 @@ function linksSection(root, p) {
   root.appendChild(ul);
   if (p.vault) return;
   // A Candidate is not a link target, and neither is a vaulted quest.
-  var candidates = liveQuests().filter(function (x) { return x.id !== p.id && x.status !== "candidate" && p.linkedQuestIds.indexOf(x.id) < 0; });
+  var candidates = liveQuests().filter(function (x) { return x.id !== p.id && x.status !== "candidate" && p.linkedQuestIds.indexOf(x.id) < 0 && guildOf(x) === guildOf(p); });
   if (candidates.length) {
     var addRow = el("div", { "class": "actions", style: "margin-top:10px" });
     addRow.appendChild(on(el("button", { type: "button", "class": "small", title: "Create a link to another quest" }, "Link quest"), "click", function () { linkQuestDialog(p); }));
@@ -6502,7 +6615,7 @@ function scheduleSection(host, p, readOnly, first, extraBtn) {
   host.appendChild(hd);
   var eff = pset(p.id);
   if (readOnly) {
-    host.appendChild(el("p", { "class": "hint" }, "Started " + (eff.start ? fmtY(parseISO(eff.start)) : "unset") + (p.due ? ", due " + fmtY(parseISO(p.due)) : "") + ", " + wl() + " length " + eff.days + " days" + "."));
+    host.appendChild(el("p", { "class": "hint" }, "Started " + (eff.start ? fmtY(parseISO(eff.start)) : "unset") + (p.due ? ", due " + fmtY(parseISO(p.due)) : "") + ", " + wl(guildOf(p)) + " length " + eff.days + " days" + "."));
   } else {
     var sg = el("div", { "class": "setgrid" }), smsg = el("p", { "class": "msg schedmsg", role: "status", "aria-live": "polite" });
     function sfield(id2, label, input) { var w = el("div", { "class": "field" }); w.appendChild(el("label", { "for": id2 }, label)); w.appendChild(input); sg.appendChild(w); }
@@ -6519,7 +6632,7 @@ function scheduleSection(host, p, readOnly, first, extraBtn) {
       var sv = ps.value, lv = parseInt(pl.value, 10);
       if (sv === eff.start && lv === eff.days) { setMsg(smsg, "", ""); return; }
       if (!isISO(sv)) { setMsg(smsg, "Enter a valid start date.", "error"); return; }
-      if (isNaN(lv) || lv < 1 || lv > 90) { setMsg(smsg, wd() + " length must be from 1 to 90 days.", "error"); return; }
+      if (isNaN(lv) || lv < 1 || lv > 90) { setMsg(smsg, wd(guildOf(p)) + " length must be from 1 to 90 days.", "error"); return; }
       if (p.due && sv > p.due) { setMsg(smsg, "This quest is due " + fmtY(parseISO(p.due)) + ". Choose a start date on or before then.", "error"); return; }
       if (firstTask && sv > firstTask) { setMsg(smsg, "A task in this quest is dated " + fmtY(parseISO(firstTask)) + ". Choose a start date on or before that.", "error"); return; }
       p.start = sv; p.days = lv; changed(); notify(p.name + " schedule saved.");
@@ -6534,7 +6647,7 @@ function scheduleSection(host, p, readOnly, first, extraBtn) {
       if (dv && lastTask && dv < lastTask) { setMsg(smsg, "A task in this quest is due " + fmtY(parseISO(lastTask)) + ". Choose a due date on or after that.", "error"); return; }
       p.due = dv; changed(); notify(p.due ? "Due date saved." : "Due date cleared.");
     });
-    sfield("proj-start", "Start date", ps); sfield("proj-due", "Due date", pd); sfield("proj-days", "Days per " + wd().toLowerCase(), pl);
+    sfield("proj-start", "Start date", ps); sfield("proj-due", "Due date", pd); sfield("proj-days", "Days per " + wd(guildOf(p)).toLowerCase(), pl);
     host.appendChild(sg); host.appendChild(smsg);
   }
 }
@@ -6577,6 +6690,7 @@ function questCharts(p, wide, expandBtn, first) {
 
 // ---- settings.js ----
 /* Options: Start fresh, brandmark, install, and the page itself */
+
 
 
 
@@ -6764,24 +6878,27 @@ function renderSettings(page) {
 
   var msg = el("p", { "class": "msg schedulesmsg", role: "status", "aria-live": "polite" });
   root.appendChild(el("h2", { "class": "setmain-head" }, "Schedule defaults"));
+  // The open guild's schedule, block word, WIP limit, and Bin duration; All guilds shows them without editing.
+  var gv = guildValues(viewGuild()), locked = allGuildsOpen();
   var scheduleBox = el("div", { "class": "box", style: "margin-top:10px" });
   var grid = el("div", { "class": "setgrid hinted" });
   function fieldOf(id, label, input, hint, term) { var w = el("div", { "class": "field" }), lab = el("label", { "for": id }, label); if (term) { var lr = el("div", { "class": "labelrow" }); lr.appendChild(lab); lr.appendChild(helpLink(term[0], term[1])); w.appendChild(lr); } else w.appendChild(lab); w.appendChild(input); if (hint) { input.setAttribute("aria-describedby", id + "-hint"); w.appendChild(el("p", { "class": "hint", id: id + "-hint" }, hint)); } grid.appendChild(w); }
-  var da = el("input", { type: "number", id: "set-days", min: "1", max: "30", step: "1", inputmode: "numeric" }); da.value = state.days;
-  on(da, "change", function () { var v = parseInt(da.value, 10); if (isNaN(v) || v < 1 || v > 30) { da.value = state.days; setMsg(msg, wd() + " length must be from 1 to 30 days.", "error"); return; } state.days = v; changed(); notify(wd() + " length saved."); });
+  var da = el("input", { type: "number", id: "set-days", min: "1", max: "30", step: "1", inputmode: "numeric" }); da.value = gv.days;
+  on(da, "change", function () { var v = parseInt(da.value, 10); if (isNaN(v) || v < 1 || v > 30) { da.value = gv.days; setMsg(msg, wd() + " length must be from 1 to 30 days.", "error"); return; } gv.days = v; changed(); notify(wd() + " length saved."); });
   fieldOf("set-days", "Default days per " + wd().toLowerCase(), da);
   var bwSel = el("select", { id: "set-word", "class": "plain" });
   Object.keys(WORDS).forEach(function (k) { var op = el("option", { value: k }, k); if (k === wd()) op.selected = true; bwSel.appendChild(op); });
-  on(bwSel, "change", function () { state.settings.blockWord = bwSel.value; changed(); });
+  on(bwSel, "change", function () { gv.blockWord = bwSel.value; changed(); });
   fieldOf("set-word", "Name for each stretch of work", bwSel, undefined, ["stretch-of-work", "Stretch of work"]);
   var dustSel = el("select", { id: "set-dust", "class": "plain" });
   [[0, "Never"], [7, "7 days"], [14, "14 days"], [30, "30 days"], [60, "60 days"]].forEach(function (o) { var op = el("option", { value: String(o[0]) }, o[1]); if (o[0] === state.settings.dustDays) op.selected = true; dustSel.appendChild(op); });
   on(dustSel, "change", function () { state.settings.dustDays = parseInt(dustSel.value, 10); changed(); });
   var wipSel = el("select", { id: "set-wip", "class": "plain" });
-  [[0, "No limit"], [2, "2"], [3, "3"], [4, "4"], [5, "5"]].forEach(function (o) { var op = el("option", { value: String(o[0]) }, o[1]); if (o[0] === state.settings.wipLimit) op.selected = true; wipSel.appendChild(op); });
-  on(wipSel, "change", function () { state.settings.wipLimit = parseInt(wipSel.value, 10); changed(); });
+  [[0, "No limit"], [2, "2"], [3, "3"], [4, "4"], [5, "5"]].forEach(function (o) { var op = el("option", { value: String(o[0]) }, o[1]); if (o[0] === gv.wipLimit) op.selected = true; wipSel.appendChild(op); });
+  on(wipSel, "change", function () { gv.wipLimit = parseInt(wipSel.value, 10); changed(); });
   fieldOf("set-wip", "Warn when quests in progress exceed", wipSel);
   fieldOf("set-dust", "Quests begin gathering dust after", dustSel);
+  if (locked) { [da, bwSel, wipSel].forEach(function (x) { x.disabled = true; }); scheduleBox.appendChild(el("p", { "class": "hint" }, "Open a guild to change these.")); }
   scheduleBox.appendChild(grid); scheduleBox.appendChild(msg); root.appendChild(scheduleBox);
 
   root.appendChild(el("h2", null, "Appearance and formats"));
@@ -6843,8 +6960,9 @@ function renderSettings(page) {
   var binBox = el("div", { "class": "box", style: "margin-top:10px" }), bg = el("div", { "class": "setgrid" });
   var bw = el("div", { "class": "field" }); bw.appendChild(el("label", { "for": "set-bin" }, "Permanently delete items in the Bin after"));
   var bs = el("select", { id: "set-bin", "class": "plain" });
-  BIN_DAYS.forEach(function (n) { var op = el("option", { value: String(n) }, n + " days"); if (n === state.settings.binDays) op.selected = true; bs.appendChild(op); });
-  on(bs, "change", function () { state.settings.binDays = parseInt(bs.value, 10); changed(); });
+  BIN_DAYS.forEach(function (n) { var op = el("option", { value: String(n) }, n + " days"); if (n === gv.binDays) op.selected = true; bs.appendChild(op); });
+  on(bs, "change", function () { gv.binDays = parseInt(bs.value, 10); changed(); });
+  if (locked) bs.disabled = true;
   bw.appendChild(bs); bg.appendChild(bw); binBox.appendChild(bg);
   root.appendChild(binBox);
 
@@ -6955,6 +7073,7 @@ function renderSettings(page) {
 
 
 // ---- views.js ----
+
 
 
 
@@ -7517,7 +7636,7 @@ var KIND_FILTERS = [["all", "All"], ["quest", "Quests"], ["idea", "Ideas"]];
 
 // The Bin is reached only from this button on the Vault page.
 function binButton() {
-  var n = state.bin.length;
+  var n = binEntries().length;
   var b = el("button", { type: "button", "class": "small", title: "Open the Bin, where deleted quests and ideas wait before they’re deleted for good" }, "Bin" + (n ? " (" + n + ")" : ""));
   return on(b, "click", function () { go("bin"); });
 }
@@ -7567,13 +7686,13 @@ function renderVault(root) {
 
 /* bin */
 function renderBin(root) {
-  var days = state.settings.binDays;
+  var days = guildValues(viewGuild()).binDays, entries = binEntries();
   var bar = el("div", { "class": "pagebar" });
   bar.appendChild(on(el("button", { type: "button", "class": "small", title: "Back to the Vault" }, "Back to the Vault"), "click", function () { go("vault"); }));
   root.appendChild(bar);
-  if (!state.bin.length) { root.appendChild(emptyList("The Bin is empty. Quests and ideas removed from the Vault appear here until they’re permanently deleted after the duration set in Options.")); return; }
+  if (!entries.length) { root.appendChild(emptyList("The Bin is empty. Quests and ideas removed from the Vault appear here until they’re permanently deleted after the duration set in Options.")); return; }
   var ul = el("ul", { "class": "list" });
-  state.bin.forEach(function (b) {
+  entries.forEach(function (b) {
     var li = el("li"), row = el("div", { "class": "crow", style: "align-items:center" });
     var info = el("div", { style: "flex:1 1 220px" });
     info.appendChild(el("span", { style: "font-weight:600" }, b.title || "(untitled)"));

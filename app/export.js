@@ -1,4 +1,5 @@
 import { state } from "./state.js";
+import { guildOf } from "./guild-view.js";
 import { fmt, fmtY, iso, parseISO, TODAY } from "./dates.js";
 import {
   wl, pset, linkedQuests, questBurn, questBurnTasks, isLate,
@@ -137,7 +138,7 @@ function questMetaLine(p) {
   var eff = pset(p.id);
   var parts = ["Started " + (eff.start || "unset")];
   if (p.due) parts.push("due " + fmt(parseISO(p.due)));
-  parts.push(wl() + " length " + eff.days + " days");
+  parts.push(wl(guildOf(p)) + " length " + eff.days + " days");
   return parts.join(", ") + ".";
 }
 function estimateLine(p) {

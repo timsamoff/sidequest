@@ -4,6 +4,7 @@ import { notify, newPin, inClaude, playSfx } from "./dom.js";
 import { recordHistory, recordQuestHistory, sweepQuestCompletion } from "./lifecycle.js";
 import { renderAll } from "./app.js";
 import { isDialCode, setPhoneMemory } from "./phone.js";
+import { newGuild } from "./guild-view.js";
 
 export var KEY2 = "sidequest-template-v1", UIKEY = "sidequest-template-ui";
 export var STATUSES = ["Not started", "In progress", "Completed"];
@@ -23,12 +24,12 @@ export function task(id, block, questId, what, done, steps, extra) {
 // A quest's lifecycle: "candidate" or "active". Promoted in place -- the
 // same record and id carry through candidate -> active -> vaulted, never a second record.
 export function quest(id, name, status, extra) {
-  var p = { id: id, name: name, status: status, start: "", days: 7, due: "", notes: "", vault: null, linkedQuestIds: [], hist: {}, lastSlip: null, wasPinned: false, justReopened: false, hideDone: { tasks: false, issues: false }, touched: "", sig: "", client: { org: "", poc: "", phone: "", email: "", address: "", website: "", coin: "", per: "Hour" } };
+  var p = { id: id, name: name, status: status, guild: "", start: "", days: 7, due: "", notes: "", vault: null, linkedQuestIds: [], hist: {}, lastSlip: null, wasPinned: false, justReopened: false, hideDone: { tasks: false, issues: false }, touched: "", sig: "", client: { org: "", poc: "", phone: "", email: "", address: "", website: "", coin: "", per: "Hour" } };
   if (extra) Object.keys(extra).forEach(function (k) { p[k] = extra[k]; });
   return p;
 }
 // The name other modules import. The single-file build cannot rename an import (`quest as makeQuest`), so this is a real export.
-export function makeQuest(id, name, status, extra) { return quest(id, name, status, extra); }
+export function makeQuest(id, name, status, extra) { return quest(id, name, status, Object.assign({ guild: newGuild() }, extra)); }
 export function sampleData() {
   var n = new Date(), D = 86400000;
   var thisMon = Date.UTC(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7));
@@ -147,12 +148,49 @@ export function sampleData() {
 export function defaults() {
   var d = sampleData();
   return {
-    v: 5, start: d.start, days: 7,
+    v: 5, start: d.start, days: 7, guildMeta: {},
     tasks: d.tasks, hist: d.hist,
     decisions: d.decisions, quests: d.quests, workshop: d.workshop, jobs: d.jobs, hand: [], bin: [],
     pins: ["quest:pApp"],
     settings: { theme: "auto", dateFormat: "us", coinFormat: "us", blockWord: "Sprint", hideWelcome: false, showSplash: true, animatedBurndown: true, animatedReroll: true, lastBackup: "", since: iso(TODAY), binDays: 30, dustDays: 30, wipLimit: 0, contact: { name: "", company: "", phone: "", email: "", address: "", website: "" }, brandmark: "", audio: true, completionFx: true, hideDoneErrands: false, hideDoneTasks: true, hideBacklog: false, dialCode: "1", affirmationBucket: [], dismissedUpdateVersion: "", seenVersion: "" }
   };
+}
+
+export function guildTag(v) { return typeof v === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(v) ? v : ""; }
+var BLOCK_WORDS = ["Block", "Sprint", "Iteration", "Phase", "Week"];
+function guildDefaults() { return { start: iso(TODAY), days: 7, hist: {}, blockWord: "Sprint", wipLimit: 0, binDays: 30 }; }
+// Each shared guild's schedule defaults, burndown history, and settings; the personal guild keeps the old fields.
+export function cleanGuildMeta(raw) {
+  var out = {};
+  if (!raw || typeof raw !== "object") return out;
+  Object.keys(raw).slice(0, 400).forEach(function (g) {
+    var m = raw[g];
+    if (!guildTag(g) || !m || typeof m !== "object") return;
+    var d = guildDefaults();
+    if (isISO(m.start)) d.start = m.start;
+    if (typeof m.days === "number" && m.days >= 1 && m.days <= 30) d.days = Math.round(m.days);
+    d.hist = cleanHist(m.hist);
+    if (BLOCK_WORDS.indexOf(m.blockWord) >= 0) d.blockWord = m.blockWord;
+    if ([0, 2, 3, 4, 5].indexOf(m.wipLimit) >= 0) d.wipLimit = m.wipLimit;
+    if (BIN_DAYS.indexOf(m.binDays) >= 0) d.binDays = m.binDays;
+    out[g] = d;
+  });
+  return out;
+}
+// The personal guild's values, read and written through the fields it always used.
+var personalValues = {
+  get start() { return state.start; }, set start(v) { state.start = v; },
+  get days() { return state.days; }, set days(v) { state.days = v; },
+  get hist() { return state.hist; }, set hist(v) { state.hist = v; },
+  get blockWord() { return state.settings.blockWord; }, set blockWord(v) { state.settings.blockWord = v; },
+  get wipLimit() { return state.settings.wipLimit; }, set wipLimit(v) { state.settings.wipLimit = v; },
+  get binDays() { return state.settings.binDays; }, set binDays(v) { state.settings.binDays = v; }
+};
+// One guild's values to read or change; "" is the personal guild. A guild seen for the first time gets defaults.
+export function guildValues(g) {
+  if (!g) return personalValues;
+  if (!state.guildMeta[g]) state.guildMeta[g] = guildDefaults();
+  return state.guildMeta[g];
 }
 
 export var BIN_KINDS = ["quest", "idea"];
@@ -167,7 +205,7 @@ export function cleanBin(raw) {
     var list = e.data[need[e.kind]];
     return Array.isArray(list) && list.length && list[0] && typeof list[0].id === "string";
   }).slice(0, 1000).map(function (e) {
-    return { id: S(e.id, 40), at: e.at, kind: e.kind, title: S(e.title, 300), data: e.data };
+    return { id: S(e.id, 40), at: e.at, kind: e.kind, title: S(e.title, 300), data: e.data, guild: e.kind === "quest" ? guildTag(e.guild) : "" };
   });
 }
 
@@ -236,7 +274,7 @@ export function normalize(s) {
         wasPinned: x.wasPinned === true,
         // A view choice per list: hide the resolved rows on this quest's page.
         hideDone: { tasks: !!(x.hideDone && x.hideDone.tasks === true), issues: !!(x.hideDone && x.hideDone.issues === true) },
-        touched: isISO(x.touched) ? x.touched : "", sig: S(x.sig, 20),
+        touched: isISO(x.touched) ? x.touched : "", sig: S(x.sig, 20), guild: guildTag(x.guild),
         // Validated below, once every quest's real id is known.
         linkedQuestIds: Array.isArray(linked) ? linked.filter(function (id) { return typeof id === "string"; }).slice(0, 60) : [],
         savedLinkIds: saved ? saved.filter(function (id) { return typeof id === "string"; }).slice(0, 60) : null,
@@ -244,9 +282,10 @@ export function normalize(s) {
       };
     });
   }
-  var questIds = {}; d.quests.forEach(function (p) { questIds[p.id] = true; });
+  // Links stay within one guild, since a guild's members can't see another guild's quests.
+  var questIds = {}, questGuild = {}; d.quests.forEach(function (p) { questIds[p.id] = true; questGuild[p.id] = p.guild; });
   d.quests.forEach(function (p) {
-    p.linkedQuestIds = p.linkedQuestIds.filter(function (id) { return id !== p.id && questIds[id]; });
+    p.linkedQuestIds = p.linkedQuestIds.filter(function (id) { return id !== p.id && questIds[id] && questGuild[id] === p.guild; });
   });
   // A demoted quest used to keep its links in savedLinkIds; they are ordinary links now, on both sides.
   var byId = {}; d.quests.forEach(function (p) { byId[p.id] = p; });
@@ -313,6 +352,7 @@ export function normalize(s) {
   // The errands hand: ids of open errands, no duplicates, at most three, in display order.
   d.hand = cleanHand(s.hand, d.jobs);
   d.bin = cleanBin(s.bin);
+  d.guildMeta = cleanGuildMeta(s.guildMeta);
   if (s.settings && typeof s.settings === "object") {
     if (["auto", "light", "dark"].indexOf(s.settings.theme) >= 0) d.settings.theme = s.settings.theme;
     if (["us", "intl", "mdy", "dmy", "iso"].indexOf(s.settings.dateFormat) >= 0) d.settings.dateFormat = s.settings.dateFormat;
@@ -556,10 +596,9 @@ export function removeQuestTasks(ids) {
   state.tasks = state.tasks.filter(function (t) { return ids.indexOf(t.questId) < 0; });
   state.decisions = state.decisions.filter(function (d) { return !steps[d.step]; });
 }
-// Removes Bin entries older than settings.binDays, checked at boot. The Vault itself never purges.
+// Removes Bin entries older than their guild's Bin duration, checked at boot. The Vault itself never purges.
 export function purgeBin() {
-  var cutoff = TODAY - state.settings.binDays * DAY;
-  state.bin = state.bin.filter(function (e) { return parseISO(e.at) >= cutoff; });
+  state.bin = state.bin.filter(function (e) { return parseISO(e.at) >= TODAY - guildValues(e.guild).binDays * DAY; });
 }
 // Shuffled-bucket picker: no quote repeats until every one has shown. `count` is the live AFFIRMATIONS.length.
 export function nextAffirmationIndex(count) {

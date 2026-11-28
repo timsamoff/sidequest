@@ -1,6 +1,7 @@
 import { state, ui } from "./state.js";
 import { fmt, parseISO } from "./dates.js";
-import { taskStart, taskEnd, dispQuest, liveQuests, questMeta, short, validPage, findStep } from "./model.js";
+import { taskStart, taskEnd, dispQuest, liveQuests, questMeta, short, validPage, findStep, inGuild } from "./model.js";
+import { showsQuest } from "./guild-view.js";
 import { $, el, on, scrollTop } from "./dom.js";
 import { go, openTask, renderAll } from "./app.js";
 import { setJobDone, showJob } from "./errands.js";
@@ -44,6 +45,7 @@ export function searchAll(q, includeVault) {
     return rec;
   }
   state.tasks.forEach(function (t) {
+    if (!inGuild(t)) return;
     var dates = t.block === 0 ? "" : fmt(taskStart(t)) + " to " + fmt(taskEnd(t));
     var when = t.issue ? "Issue" + (dates ? " · " + dates : "") : (dates || "Backlog");
     consider("task", t.what, [t.notes, t.done, dispQuest(t)], dispQuest(t) + " · " + when + " · " + t.status, function () { if (t.vault) go("vault"); else openTask(t.id); }, !!t.vault, ["Notes", "Done when", ""]);
@@ -54,7 +56,7 @@ export function searchAll(q, includeVault) {
   liveQuests().forEach(function (p) {
     consider("quest", p.name, [p.notes], questMeta(p), function () { go(validPage("quest:" + p.id) ? "quest:" + p.id : "projects"); }, false, ["Notes"]);
   });
-  state.quests.forEach(function (p) { if (p.vault) consider("quest", p.name, [p.notes], "Vaulted quest", function () { go("vault"); }, true, ["Notes"]); });
+  state.quests.forEach(function (p) { if (p.vault && showsQuest(p)) consider("quest", p.name, [p.notes], "Vaulted quest", function () { go("vault"); }, true, ["Notes"]); });
   state.workshop.forEach(function (p) { consider("idea", p.text, [p.note], "Workshop", function () { go(p.vault ? "vault" : "workshop"); }, !!p.vault, ["Note"]); });
   state.jobs.forEach(function (j) {
     var rec = consider("job", j.text, [], j.done ? "Errands · completed" : "Errands" + (j.due ? " · due " + fmt(parseISO(j.due)) : ""), function () { showJob(j.id); go("jobs"); }, false);
@@ -63,6 +65,7 @@ export function searchAll(q, includeVault) {
   // Quest comes from following Decision -> Step -> Task -> Quest.
   state.decisions.forEach(function (d) {
     var ls = findStep(d.step);
+    if (ls && !inGuild(ls.t)) return;
     consider("decision", d.q, [d.a], d.a ? "Decided" : "Open", function () { if (d.vault) go("vault"); else if (ls) openTask(ls.t.id); else go("projects"); }, !!d.vault, ["Answer"]);
   });
   SEARCH_ORDER.forEach(function (k) { groups[k].sort(function (a, b) { return b.score - a.score || a.idx - b.idx; }); });

@@ -4,18 +4,22 @@ import { playConfetti } from "./confetti.js";
 import { TODAY, iso } from "./dates.js";
 import { closeModal, confirmDialog, openModal } from "./dialogs.js";
 import { el, notify, on, playSfx, setFocusKey, uid } from "./dom.js";
-import { activeQuests, questNameTaken, findQuest, isPinned, liveQuests, openIssues, questRemainingUnits, questState, questTasksAllDone, questTotalUnits, recordHist, remainingUnits, short, totalUnits } from "./model.js";
-import { changed, normalize, removeLinksTo, removeQuestTasks, save, setState, state } from "./state.js";
+import { activeQuests, allLiveQuests, guildKeys, questNameTaken, findQuest, isPinned, openIssues, questRemainingUnits, questState, questTasksAllDone, questTotalUnits, recordHist, remainingUnits, short, totalUnits } from "./model.js";
+import { changed, guildValues, normalize, removeLinksTo, removeQuestTasks, save, setState, state } from "./state.js";
+import { guildOf, showsGuild, showsQuest } from "./guild-view.js";
 import { KIND_LABEL } from "./views.js";
 
 // Records the main burndown's and each quest's task counts on every change
 // (see recordHist() in model.js for how that history is kept and read back).
 export function recordHistory() {
-  if (totalUnits() > 0 || Object.keys(state.hist).length) recordHist(state.hist, totalUnits(), remainingUnits());
+  guildKeys().forEach(function (g) {
+    var hist = guildValues(g).hist, total = totalUnits(g);
+    if (total > 0 || Object.keys(hist).length) recordHist(hist, total, remainingUnits(g));
+  });
 }
 
 export function recordQuestHistory() {
-  liveQuests().forEach(function (p) {
+  allLiveQuests().forEach(function (p) {
     if (p.status !== "active" && p.status !== "complete") return;
     var total = questTotalUnits(p);
     if (total > 0 || Object.keys(p.hist).length) recordHist(p.hist, total, questRemainingUnits(p));
@@ -61,13 +65,14 @@ export function completionDialog(p) {
 }
 
 // Promotes in place: the same record and id. Its links were kept while it was a Candidate.
-export function overWip() { var n = state.settings.wipLimit; return !!n && activeQuests().length >= n; }
+export function overWip(g) { var n = guildValues(g || "").wipLimit; return !!n && guildActive(g || "").length >= n; }
+function guildActive(g) { return allLiveQuests().filter(function (p) { return p.status === "active" && guildOf(p) === g; }); }
 
 export function promoteToActive(id) {
   var p = findQuest(id);
   if (!p) return;
-  var n = activeQuests().length;
-  if (overWip() && p.status !== "active") {
+  var g = guildOf(p), n = guildActive(g).length;
+  if (overWip(g) && p.status !== "active") {
     confirmDialog("Quest limit reached", "You already have " + n + (n === 1 ? " quest" : " quests") + " in progress. Do you want to move this quest to In progress anyway?", "Continue anyway", function () { doPromote(p); });
     return;
   }
@@ -160,8 +165,9 @@ export function removeNow(item, list, label) {
 
 export function vaultEntries() {
   var out = [];
-  state.quests.forEach(function (p) { if (p.vault) out.push({ kind: "quest", list: "quests", item: p, title: p.name }); });
-  state.workshop.forEach(function (p) { if (p.vault) out.push({ kind: "idea", list: "workshop", item: p, title: p.text }); });
+  state.quests.forEach(function (p) { if (p.vault && showsQuest(p)) out.push({ kind: "quest", list: "quests", item: p, title: p.name }); });
+  // Ideas are personal, so they show with the personal guild and All guilds.
+  if (showsGuild("")) state.workshop.forEach(function (p) { if (p.vault) out.push({ kind: "idea", list: "workshop", item: p, title: p.text }); });
   return out.sort(function (a, b) { return a.item.vault.at < b.item.vault.at ? 1 : (a.item.vault.at > b.item.vault.at ? -1 : 0); });
 }
 
@@ -181,10 +187,14 @@ export function restoreEntry(e) {
   changed(); notify(KIND_LABEL[e.kind] + " restored to " + where + ".");
 }
 
+// The open guild's Bin entries; ideas are personal, so theirs belong to the personal guild.
+export function binEntries() { return state.bin.filter(function (e) { return showsGuild(e.guild); }); }
+
 // The Bin holds only quests and ideas deleted from the Vault. An entry keeps a copy of the removed
 // records: for a quest, its tasks, their decisions, and which quests linked to it.
 function addToBin(kind, title, data) {
-  state.bin.unshift({ id: uid(), at: iso(TODAY), kind: kind, title: String(title || "").slice(0, 300), data: JSON.parse(JSON.stringify(data)) });
+  var g = kind === "quest" ? guildOf(data.quests[0]) : "";
+  state.bin.unshift({ id: uid(), at: iso(TODAY), kind: kind, title: String(title || "").slice(0, 300), data: JSON.parse(JSON.stringify(data)), guild: g });
 }
 
 export function binVaultEntry(e) {
@@ -207,7 +217,7 @@ export function restoreFromBin(b) {
   var d = b.data;
   if (b.kind === "quest") {
     var q = d.quests[0];
-    if (questNameTaken(q.name, q.id)) { notify("A quest named “" + q.name + "” already exists. Rename that one first, then restore this one.", null, "problem"); return; }
+    if (questNameTaken(q.name, q.id, guildOf(q))) { notify("A quest named “" + q.name + "” already exists. Rename that one first, then restore this one.", null, "problem"); return; }
     state.quests.push(q);
     state.tasks = state.tasks.concat(d.tasks || []);
     state.decisions = state.decisions.concat(d.decisions || []);
@@ -226,8 +236,9 @@ export function deleteFromBin(b) {
 }
 
 export function emptyBin() {
-  var n = state.bin.length;
+  var n = binEntries().length;
   confirmDialog("Empty the Bin?", n + (n === 1 ? " item" : " items") + " will be permanently deleted. This cannot be undone.", "Delete everything in the Bin", function () {
-    state.bin = []; save(); renderAll(); notify("Bin emptied.");
+    var gone = binEntries();
+    state.bin = state.bin.filter(function (x) { return gone.indexOf(x) < 0; }); save(); renderAll(); notify("Bin emptied.");
   });
 }

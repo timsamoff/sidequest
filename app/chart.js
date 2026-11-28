@@ -1,6 +1,7 @@
-import { state } from "./state.js";
+import { state, guildValues } from "./state.js";
+import { viewGuild } from "./guild-view.js";
 import { fmt, fmtY, addDays, addMonths, parseISO, TODAY } from "./dates.js";
-import { velocityForecast, pset, totalUnits, checkpoints, planned, chartStart, counted, taskStart, taskEnd, chosen, dispQuest, findQuest, questBurn, questBurnTasks, burnTasks, short, isHiddenFromPlan, blockStartFor, blockEndFor, blockForDate, checkpointStep, globalActual, histAt, milestoneTasks, allMilestoneTasks } from "./model.js";
+import { velocityForecast, viewHist, inGuild, pset, totalUnits, checkpoints, planned, chartStart, counted, taskStart, taskEnd, chosen, dispQuest, findQuest, questBurn, questBurnTasks, burnTasks, short, isHiddenFromPlan, blockStartFor, blockEndFor, blockForDate, checkpointStep, globalActual, histAt, milestoneTasks, allMilestoneTasks } from "./model.js";
 import { el, on } from "./dom.js";
 
 export function svgEl(tag, attrs, text) {
@@ -227,10 +228,10 @@ export function scopeSteps(cps, hist, liveCount) {
 
 export function drawChart(host, wide) {
   var total = totalUnits(), cps = checkpoints(), n = cps.length, ga = globalActual(cps);
-  var pl = cps.map(planned), tasks = burnTasks(), span = checkpointStep() * 86400000, sc = scopeSteps(cps, state.hist, total);
+  var pl = cps.map(planned), tasks = burnTasks(), span = checkpointStep() * 86400000, sc = scopeSteps(cps, viewHist(), total);
   renderBurn(host, wide, {
     key: "global",
-    forecast: velocityForecast(tasks, state.days, cps[0]),
+    forecast: velocityForecast(tasks, guildValues(viewGuild()).days, cps[0]),
     cps: cps, planned: pl, actual: ga.actual, total: total, scopeSteps: sc.steps, scopeEnd: sc.end,
     label: "Burndown chart. Planned tasks remaining fall from " + pl[0] + " to " + pl[n - 1] + " between " + fmt(cps[0]) + " and " + fmt(cps[n - 1]) + ". An orange line shows the tasks in scope.",
     tip: function (i) { return weekTip(cps, i, pl, ga.actual, ga.scope, tasks, span, true); }
@@ -334,7 +335,7 @@ export function rangeBlock() {
   var rs = Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), 1);
   var lanes = [], groups = {}, order = [];
   counted().forEach(function (t) {
-    if (t.block === 0 || isHiddenFromPlan(t)) return;
+    if (t.block === 0 || isHiddenFromPlan(t) || !inGuild(t)) return;
     var g = groups[t.questId], a = taskStart(t), b = taskEnd(t);
     if (!g) { g = groups[t.questId] = { questId: t.questId, name: dispQuest(t), a: a, b: b }; order.push(t.questId); }
     if (a < g.a) g.a = a;
