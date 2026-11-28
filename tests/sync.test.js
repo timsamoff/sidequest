@@ -1,5 +1,5 @@
 // The sync client (app/sync.js) against the real server change log, over fake sockets: comparison, ordering,
-// offline edits from two devices, rejected edits, big uploads, and unsent edits surviving a reload.
+// offline edits from two devices, rejected edits, big uploads, unsent edits surviving a reload, and storage.
 const { DatabaseSync } = require("node:sqlite");
 
 let fails = 0;
@@ -8,6 +8,7 @@ const NOW = 1800000000000;
 
 async function main() {
   const S = await import("../app/sync.js");
+  const ST = await import("../app/storage.js");
   const C = await import("../server/src/changelog.js");
   const P = await import("../server/src/sync-protocol.js");
 
@@ -24,7 +25,15 @@ async function main() {
 
   // Messages are delivered through one queue, so tests control when the network moves.
   const queue = [];
-  async function drain() { let guard = 0; while (queue.length && guard++ < 100000) queue.shift()(); }
+  // Saves resolve as promises, so each round also lets pending promise callbacks run.
+  async function drain() {
+    for (let round = 0; round < 1000; round++) {
+      let guard = 0;
+      while (queue.length && guard++ < 100000) queue.shift()();
+      await new Promise((r) => setImmediate(r));
+      if (!queue.length) return;
+    }
+  }
   const deliver = (sock, m) => queue.push(() => { if (sock.open && sock.onmessage) sock.onmessage({ data: JSON.stringify(m) }); });
 
   function makeServer() { return { store: makeStore(), sockets: new Set() }; }
@@ -178,16 +187,15 @@ async function main() {
 
   // --- Offline edits stay small and survive a reload ---
   {
-    const server = makeServer();
-    let saved = null;
-    const A = client(server, { onPersist: (d) => { saved = d; } });
+    const server = makeServer(), store = ST.openStore(ST.memoryBackend());
+    const A = client(server, { onPersist: (parts) => ST.saveGuild(store, "g1", parts) });
     A.connect(); await drain();
     let doc = A.display(); doc.colls.quests = [q("q1")]; A.update(doc); await drain();
     A.sock().drop();
     for (let i = 0; i < 30; i++) { doc = A.display(); doc.colls.quests[0].notes = "draft " + i; A.update(doc); }
     ok(A.pendingCount() === 1, "thirty saves of one field while offline queue as one edit");
-    A.close();
-    const again = client(server, { saved: saved });
+    A.close(); await drain();
+    const again = client(server, { saved: await ST.loadGuild(store, "g1") });
     ok(again.device === A.device && again.display().colls.quests[0].notes === "draft 29", "unsent edits come back after a reload");
     again.connect(); await drain();
     doc = again.display(); doc.colls.quests[0].name = "After reload"; again.update(doc); await drain();
@@ -198,18 +206,59 @@ async function main() {
   // --- A device far behind gets a snapshot and keeps its own edits ---
   {
     const server = makeServer();
-    let saved = null;
-    const A = client(server), B = client(server, { onPersist: (d) => { saved = d; } });
+    const store = ST.openStore(ST.memoryBackend());
+    const A = client(server), B = client(server, { onPersist: (parts) => ST.saveGuild(store, "g2", parts) });
     A.connect(); B.connect(); await drain();
     let doc = A.display(); doc.colls.quests = [q("q1")]; A.update(doc); await drain();
     B.close();
     for (let i = 0; i < 5; i++) { doc = A.display(); doc.colls.quests[0].name = "v" + i; A.update(doc); await drain(); }
     C.compact(server.store, NOW + 1);
-    const B2 = client(server, { saved: saved });
+    await drain();
+    const B2 = client(server, { saved: await ST.loadGuild(store, "g2") });
     let mine = B2.display(); mine.colls.quests[0].notes = "offline note"; B2.update(mine);
     B2.connect(); await drain();
     const got = B2.display().colls.quests[0];
     ok(got.name === "v4" && got.notes === "offline note", "after the log is compacted, a late device catches up and keeps its edit");
+  }
+
+  // --- An edit is saved on the device before it is sent ---
+  {
+    const server = makeServer();
+    let release = null;
+    const A = client(server, { onPersist: () => new Promise((r) => { release = r; }) });
+    A.connect(); await drain();
+    const doc = A.display(); doc.colls.quests = [q("q1")]; A.update(doc); await drain();
+    ok(!(C.snapshot(server.store).colls.quests || []).length && A.pendingCount() === 1, "an edit waits until its save finishes");
+    release(); await drain();
+    ok((C.snapshot(server.store).colls.quests || []).length === 1 && A.pendingCount() === 0, "the edit goes once it is saved");
+    const B = client(server, { onPersist: () => Promise.reject(new Error("full")), onPersistError: () => { B.failed = true; } });
+    B.connect(); await drain();
+    const d2 = B.display(); d2.colls.quests[0].name = "Still sent"; B.update(d2); await drain();
+    ok(B.failed && C.snapshot(server.store).colls.quests[0].name === "Still sent", "a failed save is reported and the edit still goes to the server");
+  }
+
+  // --- The store ---
+  {
+    const mem = ST.memoryBackend();
+    let writes = 0;
+    const counted = Object.assign({}, mem, { putMany: (o) => { writes++; return mem.putMany(o); } });
+    const store = ST.openStore(counted);
+    const p1 = store.put({ a: 1 }), p2 = store.put({ b: 2 }), p3 = store.put({ a: 3 });
+    await Promise.all([p1, p2, p3]);
+    ok(writes === 2 && (await store.get("a")) === 3 && (await store.get("b")) === 2, "writes made during a write join one more, latest value winning");
+    store.put({ c: 1 });
+    await store.del(["c"]);
+    ok((await store.get("c")) === undefined, "a delete waits for writes already on their way");
+    await ST.saveGuild(store, "g-1", { queue: { device: "d1", pending: [], lastN: 4 }, base: { base: { root: {}, colls: {} }, seq: 9 } });
+    await ST.saveGuild(store, "g-2", { queue: { device: "d1", pending: [], lastN: 1 } });
+    const g1 = await ST.loadGuild(store, "g-1");
+    ok(g1.lastN === 4 && g1.seq === 9 && g1.device === "d1", "a guild's queue and copy load back together");
+    ok((await ST.loadGuild(store, "nope")) === null, "an unknown guild loads as nothing");
+    ok((await ST.savedGuildIds(store)).join(",") === "g-1,g-2", "saved guilds are listed");
+    await ST.forgetGuild(store, "g-2");
+    ok((await ST.savedGuildIds(store)).join(",") === "g-1", "forgetting a guild removes its copy");
+    await ST.clearAll(store);
+    ok((await store.keys("")).length === 0, "clearing removes everything");
   }
 
   console.log(fails ? fails + " failed" : "all passed");

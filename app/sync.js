@@ -183,13 +183,14 @@ export function newDeviceId() {
 function samePath(a, b) { return a.length === b.length && a.every(function (k, i) { return k === b[i]; }); }
 function overlaps(a, b) { var n = Math.min(a.length, b.length); for (var i = 0; i < n; i++) if (a[i] !== b[i]) return false; return true; }
 
-// Keeps one guild in step with the server. `saved` is what dump() returned last time, so unsent edits and
-// their numbers survive a reload; reusing a number the server has seen would drop the edit as a duplicate.
+// Keeps one guild in step with the server. Unsent edits and their numbers are saved before sending, since a
+// number reused after a reload would be dropped by the server as a duplicate.
 export function createGuildSync(opts) {
   var saved = opts.saved || {};
   var device = saved.device || opts.device || newDeviceId();
   var base = saved.base || { root: {}, colls: {} }, seq = typeof saved.seq === "number" ? saved.seq : null;
   var pending = saved.pending || [], lastN = saved.lastN || 0, display = null;
+  var savedN = lastN, baseDirty = false;
   var ws = null, inFlight = 0, awaiting = null, status = "offline", stopped = true, retry = 0, retryTimer = null, pingTimer = null;
   var timers = opts.timers || { set: function (f, ms) { return setTimeout(f, ms); }, clear: function (t) { clearTimeout(t); } };
 
@@ -201,7 +202,17 @@ export function createGuildSync(opts) {
 
   function setStatus(s) { if (s !== status) { status = s; if (opts.onStatus) opts.onStatus(s); } }
   function changed(why) { if (opts.onChange) opts.onChange(clone(display), why); }
-  function persist() { if (opts.onPersist) opts.onPersist(dump()); }
+  function persist() {
+    var upto = lastN;
+    if (!opts.onPersist) { savedN = upto; return; }
+    var parts = { queue: clone({ device: device, pending: pending, lastN: lastN }) };
+    if (baseDirty) { parts.base = clone({ base: base, seq: seq }); baseDirty = false; }
+    var done = function () { if (upto > savedN) { savedN = upto; flush(); } };
+    var r = opts.onPersist(parts);
+    if (!r || typeof r.then !== "function") { savedN = Math.max(savedN, upto); return; }
+    // A failed local save still sends: the server copy is then the only safe one.
+    r.then(done, function (e) { if (parts.base) baseDirty = true; done(); if (opts.onPersistError) opts.onPersistError(e); });
+  }
 
   function dump() { return clone({ device: device, base: base, seq: seq, pending: pending, lastN: lastN }); }
 
@@ -235,11 +246,12 @@ export function createGuildSync(opts) {
       return;
     }
     var batch = [], bytes = 0;
-    for (var i = 0; i < pending.length && batch.length < PUSH_MAX; i++) {
+    for (var i = 0; i < pending.length && batch.length < PUSH_MAX && pending[i].n <= savedN; i++) {
       var item = Object.assign({ n: pending[i].n }, pending[i].change), size = JSON.stringify(item).length;
       if (batch.length && bytes + size > PUSH_BYTES) break;
       batch.push(item); bytes += size;
     }
+    if (!batch.length) { setStatus("syncing"); return; }
     inFlight = batch.length;
     setStatus("syncing");
     if (!send({ t: "push", changes: batch })) inFlight = 0;
@@ -252,6 +264,7 @@ export function createGuildSync(opts) {
     entries.forEach(function (e) {
       if (seq !== null && e.seq <= seq) return;
       applyChange(base, e.change);
+      baseDirty = true;
       seq = e.seq;
       if (e.device === device) { mine = true; pending = pending.filter(function (p) { return p.n !== e.n; }); }
       else theirs = true;
@@ -265,7 +278,7 @@ export function createGuildSync(opts) {
     if (!msg || typeof msg !== "object") return;
     if (msg.t === "snapshot" || (msg.t === "changes" && msg.ackN !== undefined)) {
       // The answer to hello: what the server has, and how far it got with this device's numbers.
-      if (msg.t === "snapshot") { base = { root: msg.root || {}, colls: msg.colls || {} }; seq = msg.seq; }
+      if (msg.t === "snapshot") { base = { root: msg.root || {}, colls: msg.colls || {} }; seq = msg.seq; baseDirty = true; }
       else takeEntries(msg.changes || []);
       if (msg.seq !== undefined) seq = msg.seq;
       dropThrough(msg.ackN || 0);

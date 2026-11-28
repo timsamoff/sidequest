@@ -26,7 +26,7 @@ function buildFaviconDataUri(html) {
 }
 
 // Signed-in modules the single-file build never carries; it stays local-only. A bundled import of one fails the build.
-const LOCAL_ONLY_EXCLUDED = ["sync.js"];
+const LOCAL_ONLY_EXCLUDED = ["storage.js", "sync.js"];
 
 // Dependency order, matching each file's imports; hoisting makes it mostly irrelevant for declarations, but top-level side effects (dialogs.js DOM wiring) must run after what they depend on.
 const MODULE_ORDER = [
