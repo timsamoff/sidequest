@@ -260,6 +260,7 @@ export async function deleteGuild(db, user, guildId) {
   if (m.personal_for) fail(400, "personal_guild", "A personal guild cannot be deleted.");
   const members = await db.prepare("SELECT user_id FROM guild_member WHERE guild_id = ?").bind(guildId).all();
   await db.batch([
+    db.prepare("DELETE FROM guest_link WHERE guild_id = ?").bind(guildId),
     db.prepare("DELETE FROM guild_invite WHERE guild_id = ?").bind(guildId),
     db.prepare("DELETE FROM guild_member WHERE guild_id = ?").bind(guildId),
     db.prepare("DELETE FROM guild WHERE id = ?").bind(guildId)

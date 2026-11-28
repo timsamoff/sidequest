@@ -1,4 +1,5 @@
 import * as G from "./guilds.js";
+import * as Q from "./guests.js";
 
 function json(body, status) {
   return new Response(JSON.stringify(body), {
@@ -88,6 +89,15 @@ export async function guildApi(request, env, url, user) {
       }
     } else if (sub === "invites" && method === "DELETE") {
       await G.revokeInvite(db, user, id, subId, now);
+      return json({ ok: true });
+    } else if (sub === "guests" && !subId) {
+      if (method === "GET") return json({ links: await Q.listGuestLinks(db, user, id, url.searchParams.get("quest"), now) });
+      if (method === "POST") {
+        if (await G.overLimit(db, "guest-create:" + user.id, 30, 3600000, now)) return json({ error: "too_many", message: "That\u2019s a lot of guest links at once. Try again in an hour." }, 429);
+        return json({ link: await Q.createGuestLink(db, user, id, await readBody(request), now) }, 201);
+      }
+    } else if (sub === "guests" && method === "DELETE") {
+      await Q.revokeGuestLink(db, user, id, subId, now);
       return json({ ok: true });
     } else if (sub === "members" && !subId && method === "GET") {
       return json({ members: await G.listMembers(db, user, id) });

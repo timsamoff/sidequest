@@ -6557,6 +6557,83 @@ function askExportSides(p) {
   }, sides.by || sides.forWhom ? "Choose what appears on the export." : "Choose whether the export lists this quest’s issues.");
 }
 
+// Signed in, a guest link replaces the export file: a read-only copy of the quest as it is now, for anyone with the
+// link. Only the chosen sections leave the device, and the Bounty never does.
+function guestDialog(p) {
+  var sides = exportSides(p), hasIssues = whileUnvaulted(p, function () { return exportHasIssues(p); }), made = null;
+  openModal("Share with a guest", function (body) {
+    function render() {
+      body.innerHTML = "";
+      body.appendChild(el("p", { "class": "hint first" }, "Anyone with the link can see a read-only copy of this quest as it is now. It doesn\u2019t change when the quest does; share again for an updated copy."));
+      var boxes = {};
+      function box(key, label, value) {
+        var row = el("label", { "class": "radiorow" }), cb = el("input", { type: "checkbox" }); cb.checked = value;
+        row.appendChild(cb); row.appendChild(el("span", null, label)); body.appendChild(el("div", { "class": "field" }, null)).appendChild(row); boxes[key] = cb;
+      }
+      if (sides.by) box("by", "Include \u201cPrepared by\u201d (your Calling card)", true);
+      if (sides.forWhom) box("forWhom", "Include \u201cPrepared for\u201d (this quest\u2019s Quest giver)", true);
+      if (hasIssues) box("issues", "Include issues (title, status, and notes)", false);
+      var row = el("div", { "class": "actions" });
+      var exp = el("select", { "class": "plain", "aria-label": "Link expires", style: "width:auto" });
+      [[0, "Never expires"], [7, "Expires in 7 days"], [30, "Expires in 30 days"], [90, "Expires in 90 days"]].forEach(function (d) { exp.appendChild(el("option", { value: String(d[0]) }, d[1])); });
+      var make = el("button", { type: "button", "class": "small primary" }, "Create guest link");
+      var msg = el("p", { "class": "msg", role: "alert" });
+      on(make, "click", function () {
+        var opts = { preparedBy: !sides.by || boxes.by.checked, preparedFor: !sides.forWhom || boxes.forWhom.checked, issues: !!(boxes.issues && boxes.issues.checked) };
+        var html = whileUnvaulted(p, function () { return renderExportDocument(buildExportSnapshot(p, opts)); });
+        var days = Number(exp.value), expiresAt = days ? Date.now() + days * 86400000 : null;
+        make.disabled = true; setMsg(msg, "", "");
+        account.createGuestLink(guildOf(p), p.id, p.name, html, expiresAt).then(function (r) {
+          make.disabled = false;
+          if (r.error) { setMsg(msg, r.error, "error"); return; }
+          made = r.url; render();
+        });
+      });
+      row.appendChild(exp); row.appendChild(make);
+      body.appendChild(row); body.appendChild(msg);
+      if (made) body.appendChild(linkBox(made, "Guest link", "Copied. Send it to anyone you\u2019d like to show this quest to.", "See \u201c" + p.name + "\u201d on Sidequest"));
+      body.appendChild(el("h3", { "class": "guildshead" }, "Shared links"));
+      var list = el("ul", { "class": "guildrows" }); body.appendChild(list);
+      account.guestLinks(guildOf(p), p.id).then(function (links) {
+        if (!links) { list.appendChild(el("li", { "class": "hint" }, "Sidequest couldn\u2019t reach the server. Try again when you\u2019re online.")); return; }
+        if (!links.length) { list.appendChild(el("li", { "class": "hint" }, "No shared links for this quest.")); return; }
+        links.forEach(function (l) {
+          var li = el("li"), info = el("span", null, "Made " + fmtY(l.createdAt) + (l.by ? " by " + l.by : ""));
+          info.appendChild(el("span", { "class": "hint guildrole" }, l.expiresAt ? "Expires " + fmtY(l.expiresAt) : "No expiry"));
+          li.appendChild(info);
+          var acts = el("div", { "class": "actions" });
+          acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Copy"), "click", function () {
+            if (window.navigator.clipboard) window.navigator.clipboard.writeText(l.url).then(function () { notify("Guest link copied."); });
+          }));
+          if (l.canRevoke) acts.appendChild(on(el("button", { type: "button", "class": "small danger" }, "Revoke"), "click", function () {
+            account.revokeGuestLink(guildOf(p), l.token).then(function (err) { if (err) notify(err, null, "problem"); else { notify("Guest link revoked."); render(); } });
+          }));
+          li.appendChild(acts); list.appendChild(li);
+        });
+      });
+    }
+    render();
+  });
+}
+
+// A read-only link field with Copy and, where the device offers it, Share; "Copied" shows under the link.
+function linkBox(url, label, copiedText, shareTitle) {
+  var wrap = el("div", { "class": "field" }), input = el("input", { type: "text", readonly: "readonly", "aria-label": label });
+  input.value = url;
+  var copied = el("p", { "class": "msg okmsg", role: "status" });
+  wrap.appendChild(input); wrap.appendChild(copied);
+  var acts = el("div", { "class": "actions" });
+  acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Copy link"), "click", function () {
+    if (window.navigator.clipboard) window.navigator.clipboard.writeText(url).then(function () { copied.textContent = copiedText; }, function () { input.select(); });
+    else input.select();
+  }));
+  if (window.navigator.share) acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Share"), "click", function () {
+    window.navigator.share({ title: shareTitle, url: url }).catch(function () { /* closed */ });
+  }));
+  wrap.appendChild(acts);
+  return wrap;
+}
+
 // Builds the standalone read-only export and offers it for saving, same
 // fallback order as saveBackupFile(). Scoped to Active/Complete quests only.
 function exportQuestForClient(p, opts) {
@@ -7116,7 +7193,8 @@ function renderQuestPage(root, id) {
   // The export button sits under the Quest giver section; a Candidate has no export.
   if (p.status !== "candidate") {
     var xa = el("div", { "class": "actions" });
-    xa.appendChild(on(el("button", { type: "button", "class": "small", title: "Export web page for client review" }, "Quest giver export"), "click", function () { askExportSides(p); }));
+    if (account.user) xa.appendChild(on(el("button", { type: "button", "class": "small", title: "Share a read-only copy of this quest by link" }, "Share with a guest"), "click", function () { guestDialog(p); }));
+    else xa.appendChild(on(el("button", { type: "button", "class": "small", title: "Export web page for client review" }, "Quest giver export"), "click", function () { askExportSides(p); }));
     root.appendChild(xa);
   }
 

@@ -3,10 +3,10 @@
 import { Guild } from "./guild.js";
 import { createAuth } from "./auth.js";
 import { guildApi, syncSocket, invitePreview } from "./guild-api.js";
+import { guestPage } from "./guests.js";
 import { planFor } from "./guilds.js";
 import { polarWebhook, claimPurchases } from "./payments.js";
-import { accountInfo, listUsers, listPurchases, setPaid, updateUserInfo, inviteMail, reminderMail } from "./admin.js";
-import { mail } from "./email.js";
+import { accountInfo, listUsers, listPurchases, setPaid, updateUserInfo } from "./admin.js";
 
 export { Guild };
 
@@ -69,29 +69,12 @@ async function api(request, env, url) {
   return json({ error: "Not found" }, 404);
 }
 
-async function sendOrFail(env, out) {
-  try {
-    await mail.send(env, out.to, out.message);
-    return json({ ok: true, email: out.to });
-  } catch (e) {
-    return json({ error: e.message }, 502);
-  }
-}
-
 async function adminApi(request, env, url, actor) {
   if (request.method === "GET" && url.pathname === "/api/admin/users") {
     return json({ users: await listUsers(env.DB, Date.now()) });
   }
   if (request.method === "GET" && url.pathname === "/api/admin/purchases") return json({ purchases: await listPurchases(env.DB) });
-  if (request.method === "POST" && url.pathname === "/api/admin/invite") {
-    if (request.headers.get("origin") !== env.BASE_URL) return json({ error: "bad_origin" }, 403);
-    let body;
-    try { body = await request.json(); } catch (e) { return json({ error: "bad_json" }, 400); }
-    const out = await inviteMail(env.DB, body.email, env.BASE_URL);
-    if (out.error) return json({ error: out.error }, 400);
-    return sendOrFail(env, out);
-  }
-  const m = url.pathname.match(/^\/api\/admin\/users\/([^/]+)(?:\/(paid|reset|reminder))?$/);
+  const m = url.pathname.match(/^\/api\/admin\/users\/([^/]+)(?:\/(paid|reset))?$/);
   if (m && request.method === "POST") {
     if (request.headers.get("origin") !== env.BASE_URL) return json({ error: "bad_origin" }, 403);
     const id = decodeURIComponent(m[1]);
@@ -100,10 +83,6 @@ async function adminApi(request, env, url, actor) {
     if (m[2] === "paid") {
       const ok = await setPaid(env.DB, id, body.paid === true, Date.now());
       return ok ? json({ ok: true }) : json({ error: "no_user" }, 404);
-    }
-    if (m[2] === "reminder") {
-      const out = await reminderMail(env.DB, id, env.BASE_URL);
-      return out ? sendOrFail(env, out) : json({ error: "no_user" }, 404);
     }
     if (m[2] === "reset") {
       const row = await env.DB.prepare('SELECT email FROM "user" WHERE id = ?').bind(id).first();
@@ -117,6 +96,30 @@ async function adminApi(request, env, url, actor) {
   return json({ error: "Not found" }, 404);
 }
 
+// A guest page's HTML came from a member's device, so it runs sandboxed: its chart script may draw, but it can't
+// reach the network, submit forms, or act as whoever is viewing it.
+const GUEST_HEADERS = {
+  "content-type": "text/html; charset=utf-8",
+  "cache-control": "no-store",
+  "x-robots-tag": "noindex, nofollow",
+  "referrer-policy": "no-referrer",
+  "x-content-type-options": "nosniff",
+  "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox"
+};
+const GUEST_GONE = {
+  missing: "This link isn\u2019t valid.",
+  revoked: "This shared quest was taken down by the person who shared it.",
+  expired: "This shared quest has expired."
+};
+async function serveGuest(env, token) {
+  const page = await guestPage(env.DB, token, Date.now());
+  if (page.status === "ok") return new Response(page.html, { headers: GUEST_HEADERS });
+  const body = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Sidequest</title>"
+    + "<style>body{font-family:system-ui,sans-serif;margin:0;padding:48px 16px;text-align:center;background:#F5EFDC;color:#1A2733}</style></head>"
+    + "<body><p>" + GUEST_GONE[page.status] + "</p></body></html>";
+  return new Response(body, { status: page.status === "missing" ? 404 : 410, headers: GUEST_HEADERS });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -125,6 +128,8 @@ export default {
       return Response.redirect(url.toString(), 301);
     }
     if (url.pathname.startsWith("/api/")) return api(request, env, url);
+    const guest = url.pathname.match(/^\/guest\/([A-Za-z0-9_-]{20,100})\/?$/);
+    if (guest) return serveGuest(env, guest[1]);
     // An invite link opens the app, which takes it from there; the path stays stable for the phone apps.
     const join = url.pathname.match(/^\/join\/([A-Za-z0-9_-]{20,100})\/?$/);
     if (join) return Response.redirect(url.origin + "/?invite=" + join[1], 302);

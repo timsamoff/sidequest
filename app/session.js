@@ -86,7 +86,8 @@ function publishGuilds() {
     guilds: (marker.guilds || []).map(function (g) { return Object.assign({}, g, { unseen: !!unseen[g.id] }); }),
     plan: marker.plan || "free", switchGuild: switchGuild, createGuild: createGuild,
     editGuild: editGuild, deleteGuild: deleteGuild, leaveGuild: leaveGuild, transferGuild: transferGuild, guildMembers: guildMembers,
-    guildInvites: guildInvites, createInvite: createInvite, revokeInvite: revokeInvite, removeMember: removeMember
+    guildInvites: guildInvites, createInvite: createInvite, revokeInvite: revokeInvite, removeMember: removeMember,
+    guestLinks: guestLinks, createGuestLink: createGuestLink, revokeGuestLink: revokeGuestLink
   });
 }
 
@@ -141,6 +142,28 @@ function createInvite(id, days, singleUse) {
 function revokeInvite(id, inviteId) { return guildCall("/api/guilds/" + encodeURIComponent(id) + "/invites/" + encodeURIComponent(inviteId), undefined, "DELETE"); }
 function removeMember(id, userId) { return guildCall("/api/guilds/" + encodeURIComponent(id) + "/members/" + encodeURIComponent(userId), undefined, "DELETE"); }
 var OFFLINE = "Sidequest couldn\u2019t reach the server. Try again when you\u2019re online.";
+
+// Guest links are made per quest in the quest's guild ("" is the personal guild).
+function serverGuild(tag) { return tag ? tag : marker.personal; }
+function guestUrl(token) { return window.location.origin + "/guest/" + token; }
+function guestLinks(tag, questId) {
+  return api("/api/guilds/" + encodeURIComponent(serverGuild(tag)) + "/guests?quest=" + encodeURIComponent(questId)).then(function (r) {
+    return r.ok && r.body ? r.body.links.map(function (l) { return Object.assign({ url: guestUrl(l.token) }, l); }) : null;
+  }, function () { return null; });
+}
+// Resolves { url } for the new link, or { error }.
+function createGuestLink(tag, questId, title, html, expiresAt) {
+  return api("/api/guilds/" + encodeURIComponent(serverGuild(tag)) + "/guests", { questId: questId, title: title, html: html, expiresAt: expiresAt }).then(function (r) {
+    if (!r.ok || !r.body || !r.body.link) return { error: (r.body && r.body.message) || "The guest link couldn\u2019t be made. Try again." };
+    return { url: guestUrl(r.body.link.token) };
+  }, function () { return { error: OFFLINE }; });
+}
+function revokeGuestLink(tag, token) {
+  var opts = { method: "DELETE", credentials: "same-origin" };
+  return window.fetch("/api/guilds/" + encodeURIComponent(serverGuild(tag)) + "/guests/" + encodeURIComponent(token), opts).then(function (res) {
+    return res.ok ? null : res.json().then(function (d) { return d.message || "That didn\u2019t work. Try again."; }, function () { return "That didn\u2019t work. Try again."; });
+  }, function () { return OFFLINE; });
+}
 
 // Resolves null once the guild is made and open, or a message saying why it wasn't.
 function createGuild(name, color) {
