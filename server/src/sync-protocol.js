@@ -31,7 +31,7 @@ export function onMessage(store, session, raw, now) {
 
   if (msg.t === "push") {
     if (!session.device) return out(error("no_hello"));
-    const res = receive(store, session.device, msg.changes, { userId: session.userId, role: session.role }, now);
+    const res = receive(store, session.device, msg.changes, { userId: session.userId, role: session.role, personal: !!session.personal }, now);
     if (res.error) return out(error(res.error));
     const replies = [{ t: "ack", ackN: res.ackN, results: res.results }];
     const broadcast = res.accepted.length ? [{ t: "changes", seq: headSeq(store), changes: res.accepted }] : [];

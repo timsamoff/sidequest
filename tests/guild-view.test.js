@@ -89,6 +89,7 @@ async function main() {
   s.quests.find((p) => p.id === "w2").vault = { at: today, why: "removed" };
   s.workshop = [{ id: "i1", text: "Idea", note: "", created: today, pin: null, vault: { at: today, why: "removed" } }];
   s.bin = [{ id: "b1", at: today, kind: "quest", title: "Old work", data: { quests: [mkq("w9", "Old work", "work")] }, guild: "work" }];
+  G.setAccount({ guilds: [{ id: "me1", name: "My guild", role: "guildmaster", personal: true }, { id: "work", name: "Work", role: "guildmaster", personal: false }] });
   G.setGuildView("work");
   ok(L.vaultEntries().map((e) => e.item.id).join(",") === "w2" && L.binEntries().length === 1, "the work guild's Vault and Bin show only work entries");
   G.setGuildView("");
@@ -207,6 +208,27 @@ async function main() {
   ok(doc.getElementById("guildStrap").hidden, "one guild hides the strap");
   G.setAccount({ guilds: null, status: "" });
   A.renderChrome();
+
+  // A member of a shared guild: hides instead of deleting, no Bin, read-only guild settings.
+  G.setAccount({ guilds: [{ id: "me1", name: "My guild", role: "guildmaster", personal: true }, { id: "work", name: "Work", role: "member", personal: false, guildmaster: "Ann" }] });
+  G.setGuildView("work");
+  const wq = s.quests.find((q) => q.id === "w2"); wq.vault = { at: today, why: "removed" }; s.settings.hiddenQuests = [];
+  s.bin = [{ id: "bw", at: "2000-01-01", kind: "quest", title: "Old", data: { quests: [St.quest("w8", "Old", "active", { guild: "work" })] }, guild: "work" }];
+  A.go("vault");
+  const vtext = () => doc.getElementById("view").textContent;
+  ok(/Hide/.test(vtext()) && !/Send to Bin/.test(vtext()) && L.binEntries().length === 0, "a member's Vault offers Hide, not Send to Bin, and shows no Bin");
+  L.binVaultEntry({ kind: "quest", list: "quests", item: wq, title: wq.name });
+  ok(s.quests.some((q) => q.id === "w2") && s.bin.length === 1, "a member can't send a guild's quest to the Bin");
+  St.purgeBin();
+  ok(s.bin.length === 1, "a member's device leaves the guild's Bin alone");
+  L.hideEntry({ kind: "quest", item: wq, title: wq.name });
+  A.go("vault");
+  ok(/Hidden \(1\)/.test(vtext()) && !L.vaultEntries().filter((e) => !e.hidden).some((e) => e.item.id === "w2"), "hiding moves the quest under Hidden");
+  L.unhideEntry({ kind: "quest", item: wq, title: wq.name });
+  ok(s.settings.hiddenQuests.length === 0, "Unhide brings it back");
+  A.go("settings");
+  ok(doc.getElementById("set-word").disabled && /Set by Ann, the Guildmaster of Work/.test(vtext()), "guild settings are read-only for a member, naming the Guildmaster");
+  wq.vault = null;
 
   G.clearGuildView();
   ok(St.withSharedGuilds(restored) === restored, "signed out, a restore replaces everything as before");

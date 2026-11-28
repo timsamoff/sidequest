@@ -183,3 +183,32 @@ test("protocol: wrong version, bad JSON, bad device, and huge messages are handl
   assert.equal(onMessage(s, session, "x".repeat(1048577), NOW).close.code, 1009);
   assert.equal(onMessage(s, session, JSON.stringify({ t: "ping" }), NOW).replies[0].t, "pong");
 });
+
+test("guild rules: members can edit and record history but not delete quests, use the Bin, or change settings", () => {
+  const s = makeStore();
+  const GM = { userId: "gm", role: "guildmaster", personal: false }, MEM = { userId: "m1", role: "member", personal: false };
+  const pushAs = (ctx, device, list, start) => C.receive(s, device, list.map((c, i) => Object.assign({ n: (start || 1) + i }, c)), ctx, NOW);
+  pushAs(GM, A, [create("q1"), create("c1", { status: "candidate", by: "m1" }), create("c2", { status: "candidate", by: "gm" })]);
+  const r = pushAs(MEM, B, [
+    { type: "set", coll: "quests", id: "q1", path: ["name"], value: "Edited" },
+    { type: "set", path: ["guild", "hist", "2026-11-28"], value: [3, 2] },
+    { type: "remove", coll: "quests", id: "q1" },
+    { type: "create", coll: "bin", id: "b1", record: { id: "b1" } },
+    { type: "set", path: ["guild", "settings", "blockWord"], value: "Week" },
+    { type: "remove", coll: "quests", id: "c1" },
+    { type: "remove", coll: "quests", id: "c2" }
+  ]);
+  assert.deepEqual(r.results.map((x) => x.ok ? "ok" : x.reason), ["ok", "ok", "guildmaster_only", "guildmaster_only", "guildmaster_only", "ok", "guildmaster_only"]);
+  assert.deepEqual(ids(s, "quests"), ["q1", "c2"]);
+  const g = pushAs(GM, A, [{ type: "remove", coll: "quests", id: "q1" }, { type: "set", path: ["guild", "settings", "blockWord"], value: "Week" }], 4);
+  assert.ok(g.results.every((x) => x.ok));
+});
+
+test("guild rules: personal records are refused outside the personal guild", () => {
+  const s = makeStore();
+  const GM = { userId: "gm", role: "guildmaster", personal: false }, ME = { userId: "gm", role: "guildmaster", personal: true };
+  const shared = C.receive(s, A, [{ n: 1, type: "create", coll: "errands", id: "e1", record: { id: "e1" } }, { n: 2, type: "set", path: ["me", "pins"], value: [] }], GM, NOW);
+  assert.deepEqual(shared.results.map((x) => x.reason), ["personal_only", "personal_only"]);
+  const s2 = makeStore();
+  assert.ok(C.receive(s2, A, [{ n: 1, type: "create", coll: "errands", id: "e1", record: { id: "e1" } }], ME, NOW).results[0].ok);
+});

@@ -28,11 +28,12 @@ export async function syncSocket(request, env, guildId, user) {
   if (request.headers.get("upgrade") !== "websocket") return json({ error: "websocket_only" }, 426);
   if (request.headers.get("origin") !== env.BASE_URL) return json({ error: "bad_origin" }, 403);
   if (!user) return json({ error: "signed_out" }, 401);
-  const role = await G.roleIn(env.DB, guildId, user.id);
-  if (!role) return json({ error: "no_guild" }, 404);
+  const info = await G.memberInfo(env.DB, guildId, user.id);
+  if (!info) return json({ error: "no_guild" }, 404);
   const headers = new Headers(request.headers);
   headers.set("x-user-id", user.id);
-  headers.set("x-role", role);
+  headers.set("x-role", info.role);
+  headers.set("x-personal", info.personal ? "1" : "0");
   const stub = env.GUILD.get(env.GUILD.idFromName(guildId));
   return stub.fetch(new Request("https://guild/sync", { headers: headers }));
 }

@@ -7,7 +7,7 @@ import { el, notify, on, playSfx, setFocusKey, uid } from "./dom.js";
 import { uniqueQuestName } from "./model.js";
 import { activeQuests, allLiveQuests, guildKeys, questNameTaken, findQuest, isPinned, openIssues, questRemainingUnits, questState, questTasksAllDone, questTotalUnits, recordHist, remainingUnits, short, totalUnits } from "./model.js";
 import { changed, guildValues, normalize, removeLinksTo, removeQuestTasks, save, setState, state } from "./state.js";
-import { account, guildNameOf, guildOf, multiGuild, showsGuild, showsQuest } from "./guild-view.js";
+import { account, guildNameOf, guildOf, leadsGuild, multiGuild, showsGuild, showsQuest } from "./guild-view.js";
 import { KIND_LABEL } from "./views.js";
 
 // Records the main burndown's and each quest's task counts on every change
@@ -166,7 +166,7 @@ export function removeNow(item, list, label) {
 
 export function vaultEntries() {
   var out = [];
-  state.quests.forEach(function (p) { if (p.vault && showsQuest(p)) out.push({ kind: "quest", list: "quests", item: p, title: p.name }); });
+  state.quests.forEach(function (p) { if (p.vault && showsQuest(p)) out.push({ kind: "quest", list: "quests", item: p, title: p.name, hidden: isHidden(p) }); });
   // Ideas are personal, so they show with the personal guild and All guilds.
   if (showsGuild("")) state.workshop.forEach(function (p) { if (p.vault) out.push({ kind: "idea", list: "workshop", item: p, title: p.text }); });
   return out.sort(function (a, b) { return a.item.vault.at < b.item.vault.at ? 1 : (a.item.vault.at > b.item.vault.at ? -1 : 0); });
@@ -215,7 +215,18 @@ export function moveQuestTo(p, g) {
 }
 
 // The open guild's Bin entries; ideas are personal, so theirs belong to the personal guild.
-export function binEntries() { return state.bin.filter(function (e) { return showsGuild(e.guild); }); }
+export function binEntries() { return state.bin.filter(function (e) { return showsGuild(e.guild) && leadsGuild(e.guild); }); }
+
+// Hiding takes a shared vaulted quest out of this person's Vault only; the list follows them on every device.
+export function isHidden(p) { return state.settings.hiddenQuests.indexOf(p.id) >= 0; }
+export function hideEntry(e) {
+  if (!isHidden(e.item)) state.settings.hiddenQuests.push(e.item.id);
+  changed(); notify("“" + e.title + "” is hidden from your Vault. Find it under Hidden.");
+}
+export function unhideEntry(e) {
+  state.settings.hiddenQuests = state.settings.hiddenQuests.filter(function (id) { return id !== e.item.id; });
+  changed(); notify("“" + e.title + "” is back in your Vault.");
+}
 
 // The Bin holds only quests and ideas deleted from the Vault. An entry keeps a copy of the removed
 // records: for a quest, its tasks, their decisions, and which quests linked to it.
@@ -225,6 +236,7 @@ function addToBin(kind, title, data) {
 }
 
 export function binVaultEntry(e) {
+  if (e.kind === "quest" && !leadsGuild(guildOf(e.item))) { notify("Only the Guildmaster can delete a guild’s quests. You can hide it from your Vault instead.", null, "problem"); return; }
   var data = {};
   if (e.kind === "quest") {
     var id = e.item.id, tasks = state.tasks.filter(function (t) { return t.questId === id; }), steps = {};

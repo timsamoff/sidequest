@@ -4,7 +4,7 @@ import { notify, newPin, inClaude, playSfx } from "./dom.js";
 import { recordHistory, recordQuestHistory, sweepQuestCompletion } from "./lifecycle.js";
 import { renderAll } from "./app.js";
 import { isDialCode, setPhoneMemory } from "./phone.js";
-import { newGuild, guildsOn, account, guildNameOf } from "./guild-view.js";
+import { newGuild, guildsOn, account, guildNameOf, leadsGuild } from "./guild-view.js";
 
 export var KEY2 = "sidequest-template-v1", UIKEY = "sidequest-template-ui";
 export var STATUSES = ["Not started", "In progress", "Completed"];
@@ -153,7 +153,7 @@ export function defaults() {
     tasks: d.tasks, hist: d.hist,
     decisions: d.decisions, quests: d.quests, workshop: d.workshop, jobs: d.jobs, hand: [], bin: [],
     pins: ["quest:pApp"],
-    settings: { theme: "auto", dateFormat: "us", coinFormat: "us", blockWord: "Sprint", hideWelcome: false, showSplash: true, animatedBurndown: true, animatedReroll: true, lastBackup: "", since: iso(TODAY), binDays: 30, dustDays: 30, wipLimit: 0, contact: { name: "", company: "", phone: "", email: "", address: "", website: "" }, brandmark: "", audio: true, completionFx: true, hideDoneErrands: false, hideDoneTasks: true, hideBacklog: false, dialCode: "1", affirmationBucket: [], dismissedUpdateVersion: "", seenVersion: "", guildOrgs: {} }
+    settings: { theme: "auto", dateFormat: "us", coinFormat: "us", blockWord: "Sprint", hideWelcome: false, showSplash: true, animatedBurndown: true, animatedReroll: true, lastBackup: "", since: iso(TODAY), binDays: 30, dustDays: 30, wipLimit: 0, contact: { name: "", company: "", phone: "", email: "", address: "", website: "" }, brandmark: "", audio: true, completionFx: true, hideDoneErrands: false, hideDoneTasks: true, hideBacklog: false, dialCode: "1", affirmationBucket: [], dismissedUpdateVersion: "", seenVersion: "", guildOrgs: {}, hiddenQuests: [] }
   };
 }
 
@@ -376,6 +376,8 @@ export function normalize(s) {
     if (s.settings.guildOrgs && typeof s.settings.guildOrgs === "object") Object.keys(s.settings.guildOrgs).slice(0, 400).forEach(function (g) {
       if (guildTag(g) && typeof s.settings.guildOrgs[g] === "string") d.settings.guildOrgs[g] = S(s.settings.guildOrgs[g], 200);
     });
+    // Shared vaulted quests this person has hidden from their own Vault.
+    if (Array.isArray(s.settings.hiddenQuests)) d.settings.hiddenQuests = s.settings.hiddenQuests.filter(function (id) { return typeof id === "string" && id.length <= 40; }).slice(0, 2000);
     if (s.settings.contact && typeof s.settings.contact === "object") {
       var c = s.settings.contact;
       d.settings.contact = { name: S(c.name, 200), company: S(c.company, 200), phone: S(c.phone, 200), email: S(c.email, 200), address: S(c.address, 500), website: S(c.website, 200) };
@@ -646,9 +648,10 @@ export function removeQuestTasks(ids) {
   state.tasks = state.tasks.filter(function (t) { return ids.indexOf(t.questId) < 0; });
   state.decisions = state.decisions.filter(function (d) { return !steps[d.step]; });
 }
-// Removes Bin entries older than their guild's Bin duration, checked at boot. The Vault itself never purges.
+// Removes Bin entries past their guild's Bin duration at boot; the Vault never purges. A shared guild's Bin
+// is its Guildmaster's, so only their devices clear it.
 export function purgeBin() {
-  state.bin = state.bin.filter(function (e) { return parseISO(e.at) >= TODAY - guildValues(e.guild).binDays * DAY; });
+  state.bin = state.bin.filter(function (e) { return !leadsGuild(e.guild) || parseISO(e.at) >= TODAY - guildValues(e.guild).binDays * DAY; });
 }
 // Shuffled-bucket picker: no quote repeats until every one has shown. `count` is the live AFFIRMATIONS.length.
 export function nextAffirmationIndex(count) {

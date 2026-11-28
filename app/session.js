@@ -2,7 +2,7 @@
 // It loads from its own script tag, which the single-file build removes along with this file.
 import { state, ui, setState, normalize, save, autoVault, purgeBin, useSyncSave, stopSyncSave, accountMarker, ACCOUNT_KEY, KEY2, isSampleOrBlank } from "./state.js";
 import { renderAll, renderChrome, go } from "./app.js";
-import { setGuildView, clearGuildView, setAccount, openGuild, showsQuest, ALL_GUILDS } from "./guild-view.js";
+import { setGuildView, clearGuildView, setAccount, openGuild, showsQuest, leadsGuild, ALL_GUILDS } from "./guild-view.js";
 import { findQuest } from "./model.js";
 import { createGuildSync, docsFromState, stateFromDocs, diffDocs, mergeDevice, DEVICE_SETTINGS } from "./sync.js";
 import { openStore, idbBackend, saveGuild, loadGuild, forgetGuild, savedGuildIds, clearAll } from "./storage.js";
@@ -183,7 +183,11 @@ function flushLocal() {
   var docs = docsFromState(state, sharedIds());
   Object.keys(docs).forEach(function (tag) {
     var e = engines[tag === "" ? marker.personal : tag];
-    if (e) e.push(diffDocs(lastDocs[tag] || { root: {}, colls: {} }, docs[tag]));
+    if (!e) return;
+    var list = diffDocs(lastDocs[tag] || { root: {}, colls: {} }, docs[tag]);
+    // A member never sends the guild's settings, which only its Guildmaster may change; history still goes.
+    if (!leadsGuild(tag)) list = list.filter(function (c) { return c.coll != null || !(c.path[0] === "guild" && c.path[1] !== "hist"); });
+    e.push(list);
   });
   lastDocs = docs;
 }

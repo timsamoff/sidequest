@@ -5,11 +5,11 @@ import { DAY, TODAY, fmt, fmtY, iso, parseISO } from "./dates.js";
 import { ideaDialog, questDialog } from "./dialogs.js";
 import { $, el, helpLink, isHosted, isNarrow, notify, on, scrollTop, setFocusKey, uid } from "./dom.js";
 import { backupControls, backupReminderDue, daysSinceBackup } from "./files.js";
-import { binEntries, binVaultEntry, deleteFromBin, emptyBin, questStatusSelect, removeToVault, restoreEntry, restoreFromBin, vaultEntries } from "./lifecycle.js";
+import { binEntries, binVaultEntry, hideEntry, unhideEntry, deleteFromBin, emptyBin, questStatusSelect, removeToVault, restoreEntry, restoreFromBin, vaultEntries } from "./lifecycle.js";
 import { questNameTaken, activeQuests, backlogTasks, candidateQuests, checkpointStep, checkpoints, counted, dispQuest, findQuest, findTask, fmtHours, globalActual, isClosed, isDusty, isLate, isPinned, lateTasks, live, liveQuests, nextTask, openIssues, ordered, pinPage, planCounted, planned, pset, questMeta, questRemainingUnits, questTotalUnits, remainingUnits, short, sortTasks, taskEnd, taskStart, totalUnits, unpinPage, validPage, wl } from "./model.js";
 import { addRowControls, buildDetail, setRowOpen } from "./quest-page.js";
 import { APP_VERSION, changed, guildValues, makeQuest, quest, releaseFileUrl, save, state, ui } from "./state.js";
-import { viewGuild, multiGuild, guildNameOf, newGuild } from "./guild-view.js";
+import { viewGuild, multiGuild, guildNameOf, newGuild, leadsGuild, guildOf } from "./guild-view.js";
 import { pickGuild } from "./guilds-ui.js";
 import { startTutorial } from "./tutorial.js";
 
@@ -575,25 +575,30 @@ function binButton() {
 }
 
 export function renderVault(root) {
-  var all = vaultEntries(), filter = ui.vaultFilter || "all";
-  var counts = { all: all.length }; all.forEach(function (e) { counts[e.kind] = (counts[e.kind] || 0) + 1; });
+  var every = vaultEntries(), hidden = every.filter(function (e) { return e.hidden; }), all = every.filter(function (e) { return !e.hidden; });
+  var filter = ui.vaultFilter || "all";
+  if (filter === "hidden" && !hidden.length) filter = "all";
+  var counts = { all: all.length, hidden: hidden.length }; all.forEach(function (e) { counts[e.kind] = (counts[e.kind] || 0) + 1; });
   var bar = el("div", { "class": "pagebar" }), bb = binButton();
   bb.classList.add("push");
-  if (!all.length) {
+  // A shared guild's Bin is its Guildmaster's.
+  if (!leadsGuild(viewGuild())) bb.hidden = true;
+  var filters = hidden.length ? KIND_FILTERS.concat([["hidden", "Hidden"]]) : KIND_FILTERS;
+  if (!every.length) {
     bar.appendChild(bb); root.appendChild(bar);
     root.appendChild(emptyList("The Vault is empty. This is where you can store ideas and quests you’re no longer actively working on but may want to keep."));
     return;
   }
   // The filters and the Bin button share one row; only the filters are in the group.
   var chips = el("div", { role: "group", "aria-label": "Filter the Vault", style: "display:flex;flex-wrap:wrap;gap:var(--space-8)" });
-  KIND_FILTERS.forEach(function (f) {
+  filters.forEach(function (f) {
     var b = el("button", { type: "button", "class": "chipbtn", "aria-pressed": filter === f[0] ? "true" : "false" }, f[1] + " (" + (counts[f[0]] || 0) + ")");
     on(b, "click", function () { ui.vaultFilter = f[0]; renderView(); });
     chips.appendChild(b);
   });
   bar.appendChild(chips); bar.appendChild(bb);
   root.appendChild(bar);
-  var shown = all.filter(function (e) { return filter === "all" || e.kind === filter; });
+  var shown = filter === "hidden" ? hidden : all.filter(function (e) { return filter === "all" || e.kind === filter; });
   if (!shown.length) { root.appendChild(emptyList("Nothing of that kind in the Vault.")); return; }
   var ul = el("ul", { "class": "list" });
   shown.forEach(function (e) {
@@ -611,7 +616,10 @@ export function renderVault(root) {
     row.appendChild(info);
     var acts = el("div", { "class": "li-actions" });
     acts.appendChild(on(el("button", { type: "button", "class": "small primary", title: "Restore this " + e.kind }, "Restore"), "click", function () { restoreEntry(e); }));
-    acts.appendChild(on(el("button", { type: "button", "class": "small danger", title: "Send this " + e.kind + " to the Bin" }, "Send to Bin"), "click", function () { binVaultEntry(e); }));
+    // In a shared guild only the Guildmaster deletes; a member hides the quest from their own Vault.
+    if (e.hidden) acts.appendChild(on(el("button", { type: "button", "class": "small", title: "Show this quest in your Vault again" }, "Unhide"), "click", function () { unhideEntry(e); }));
+    else if (e.kind === "quest" && !leadsGuild(guildOf(e.item))) acts.appendChild(on(el("button", { type: "button", "class": "small", title: "Hide this quest from your Vault; the guild keeps it" }, "Hide"), "click", function () { hideEntry(e); }));
+    else acts.appendChild(on(el("button", { type: "button", "class": "small danger", title: "Send this " + e.kind + " to the Bin" }, "Send to Bin"), "click", function () { binVaultEntry(e); }));
     row.appendChild(acts); li.appendChild(row); ul.appendChild(li);
   });
   root.appendChild(ul);

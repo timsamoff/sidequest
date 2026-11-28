@@ -22,11 +22,11 @@ export class Guild extends DurableObject {
   async fetch(request) {
     const url = new URL(request.url);
     if (url.pathname === "/sync") {
-      const userId = request.headers.get("x-user-id"), role = request.headers.get("x-role");
+      const userId = request.headers.get("x-user-id"), role = request.headers.get("x-role"), personal = request.headers.get("x-personal") === "1";
       if (request.headers.get("upgrade") !== "websocket" || !userId || !role) return new Response("Forbidden", { status: 403 });
       const pair = new WebSocketPair();
       this.ctx.acceptWebSocket(pair[1]);
-      pair[1].serializeAttachment({ userId: userId, role: role, device: null });
+      pair[1].serializeAttachment({ userId: userId, role: role, personal: personal, device: null });
       return new Response(null, { status: 101, webSocket: pair[0] });
     }
     if (url.pathname === "/destroy") {

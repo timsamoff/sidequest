@@ -19,6 +19,13 @@ export function showsQuest(q) { return showsGuild(guildOf(q)); }
 // `status` is "", "local" (signed out on a server copy), or a sync state from createGuildSync().
 export var account = { user: null, status: "", signInUrl: "", signOut: null };
 export function setAccount(a) { Object.keys(a).forEach(function (k) { account[k] = a[k]; }); }
+// Whether this person leads guild `tag`: always signed out and in the personal guild; in a shared guild, its Guildmaster.
+export function leadsGuild(tag) {
+  if (!view.on || !tag) return true;
+  var g = (account.guilds || []).filter(function (x) { return !x.personal && x.id === tag; })[0];
+  return !!g && g.role === "guildmaster";
+}
+export function guildmasterOf(tag) { var g = (account.guilds || []).filter(function (x) { return !x.personal && x.id === tag; })[0]; return g ? g.guildmaster || "" : ""; }
 // The guilds a quest can go to, as { tag, name } with "" for the personal guild.
 export var PERSONAL_NAME = "Personal Sidequest";
 export function guildChoices() { return (account.guilds || []).map(function (g) { return { tag: g.personal ? "" : g.id, name: g.personal ? PERSONAL_NAME : g.name }; }); }

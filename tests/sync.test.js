@@ -39,7 +39,7 @@ async function main() {
   function makeServer() { return { store: makeStore(), sockets: new Set() }; }
   function socketFor(server) {
     return () => {
-      const sock = { open: true, session: { userId: "u1", role: "guildmaster", device: null } };
+      const sock = { open: true, session: { userId: "u1", role: "guildmaster", personal: true, device: null } };
       sock.send = (raw) => {
         if (!sock.open) throw new Error("closed");
         queue.push(() => {

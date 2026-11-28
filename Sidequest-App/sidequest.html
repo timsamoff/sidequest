@@ -1123,6 +1123,13 @@ function showsQuest(q) { return showsGuild(guildOf(q)); }
 // `status` is "", "local" (signed out on a server copy), or a sync state from createGuildSync().
 var account = { user: null, status: "", signInUrl: "", signOut: null };
 function setAccount(a) { Object.keys(a).forEach(function (k) { account[k] = a[k]; }); }
+// Whether this person leads guild `tag`: always signed out and in the personal guild; in a shared guild, its Guildmaster.
+function leadsGuild(tag) {
+  if (!view.on || !tag) return true;
+  var g = (account.guilds || []).filter(function (x) { return !x.personal && x.id === tag; })[0];
+  return !!g && g.role === "guildmaster";
+}
+function guildmasterOf(tag) { var g = (account.guilds || []).filter(function (x) { return !x.personal && x.id === tag; })[0]; return g ? g.guildmaster || "" : ""; }
 // The guilds a quest can go to, as { tag, name } with "" for the personal guild.
 var PERSONAL_NAME = "Personal Sidequest";
 function guildChoices() { return (account.guilds || []).map(function (g) { return { tag: g.personal ? "" : g.id, name: g.personal ? PERSONAL_NAME : g.name }; }); }
@@ -2091,7 +2098,7 @@ function defaults() {
     tasks: d.tasks, hist: d.hist,
     decisions: d.decisions, quests: d.quests, workshop: d.workshop, jobs: d.jobs, hand: [], bin: [],
     pins: ["quest:pApp"],
-    settings: { theme: "auto", dateFormat: "us", coinFormat: "us", blockWord: "Sprint", hideWelcome: false, showSplash: true, animatedBurndown: true, animatedReroll: true, lastBackup: "", since: iso(TODAY), binDays: 30, dustDays: 30, wipLimit: 0, contact: { name: "", company: "", phone: "", email: "", address: "", website: "" }, brandmark: "", audio: true, completionFx: true, hideDoneErrands: false, hideDoneTasks: true, hideBacklog: false, dialCode: "1", affirmationBucket: [], dismissedUpdateVersion: "", seenVersion: "", guildOrgs: {} }
+    settings: { theme: "auto", dateFormat: "us", coinFormat: "us", blockWord: "Sprint", hideWelcome: false, showSplash: true, animatedBurndown: true, animatedReroll: true, lastBackup: "", since: iso(TODAY), binDays: 30, dustDays: 30, wipLimit: 0, contact: { name: "", company: "", phone: "", email: "", address: "", website: "" }, brandmark: "", audio: true, completionFx: true, hideDoneErrands: false, hideDoneTasks: true, hideBacklog: false, dialCode: "1", affirmationBucket: [], dismissedUpdateVersion: "", seenVersion: "", guildOrgs: {}, hiddenQuests: [] }
   };
 }
 
@@ -2314,6 +2321,8 @@ function normalize(s) {
     if (s.settings.guildOrgs && typeof s.settings.guildOrgs === "object") Object.keys(s.settings.guildOrgs).slice(0, 400).forEach(function (g) {
       if (guildTag(g) && typeof s.settings.guildOrgs[g] === "string") d.settings.guildOrgs[g] = S(s.settings.guildOrgs[g], 200);
     });
+    // Shared vaulted quests this person has hidden from their own Vault.
+    if (Array.isArray(s.settings.hiddenQuests)) d.settings.hiddenQuests = s.settings.hiddenQuests.filter(function (id) { return typeof id === "string" && id.length <= 40; }).slice(0, 2000);
     if (s.settings.contact && typeof s.settings.contact === "object") {
       var c = s.settings.contact;
       d.settings.contact = { name: S(c.name, 200), company: S(c.company, 200), phone: S(c.phone, 200), email: S(c.email, 200), address: S(c.address, 500), website: S(c.website, 200) };
@@ -2584,9 +2593,10 @@ function removeQuestTasks(ids) {
   state.tasks = state.tasks.filter(function (t) { return ids.indexOf(t.questId) < 0; });
   state.decisions = state.decisions.filter(function (d) { return !steps[d.step]; });
 }
-// Removes Bin entries older than their guild's Bin duration, checked at boot. The Vault itself never purges.
+// Removes Bin entries past their guild's Bin duration at boot; the Vault never purges. A shared guild's Bin
+// is its Guildmaster's, so only their devices clear it.
 function purgeBin() {
-  state.bin = state.bin.filter(function (e) { return parseISO(e.at) >= TODAY - guildValues(e.guild).binDays * DAY; });
+  state.bin = state.bin.filter(function (e) { return !leadsGuild(e.guild) || parseISO(e.at) >= TODAY - guildValues(e.guild).binDays * DAY; });
 }
 // Shuffled-bucket picker: no quote repeats until every one has shown. `count` is the live AFFIRMATIONS.length.
 function nextAffirmationIndex(count) {
@@ -4980,7 +4990,7 @@ function removeNow(item, list, label) {
 
 function vaultEntries() {
   var out = [];
-  state.quests.forEach(function (p) { if (p.vault && showsQuest(p)) out.push({ kind: "quest", list: "quests", item: p, title: p.name }); });
+  state.quests.forEach(function (p) { if (p.vault && showsQuest(p)) out.push({ kind: "quest", list: "quests", item: p, title: p.name, hidden: isHidden(p) }); });
   // Ideas are personal, so they show with the personal guild and All guilds.
   if (showsGuild("")) state.workshop.forEach(function (p) { if (p.vault) out.push({ kind: "idea", list: "workshop", item: p, title: p.text }); });
   return out.sort(function (a, b) { return a.item.vault.at < b.item.vault.at ? 1 : (a.item.vault.at > b.item.vault.at ? -1 : 0); });
@@ -5029,7 +5039,18 @@ function moveQuestTo(p, g) {
 }
 
 // The open guild's Bin entries; ideas are personal, so theirs belong to the personal guild.
-function binEntries() { return state.bin.filter(function (e) { return showsGuild(e.guild); }); }
+function binEntries() { return state.bin.filter(function (e) { return showsGuild(e.guild) && leadsGuild(e.guild); }); }
+
+// Hiding takes a shared vaulted quest out of this person's Vault only; the list follows them on every device.
+function isHidden(p) { return state.settings.hiddenQuests.indexOf(p.id) >= 0; }
+function hideEntry(e) {
+  if (!isHidden(e.item)) state.settings.hiddenQuests.push(e.item.id);
+  changed(); notify("“" + e.title + "” is hidden from your Vault. Find it under Hidden.");
+}
+function unhideEntry(e) {
+  state.settings.hiddenQuests = state.settings.hiddenQuests.filter(function (id) { return id !== e.item.id; });
+  changed(); notify("“" + e.title + "” is back in your Vault.");
+}
 
 // The Bin holds only quests and ideas deleted from the Vault. An entry keeps a copy of the removed
 // records: for a quest, its tasks, their decisions, and which quests linked to it.
@@ -5039,6 +5060,7 @@ function addToBin(kind, title, data) {
 }
 
 function binVaultEntry(e) {
+  if (e.kind === "quest" && !leadsGuild(guildOf(e.item))) { notify("Only the Guildmaster can delete a guild’s quests. You can hide it from your Vault instead.", null, "problem"); return; }
   var data = {};
   if (e.kind === "quest") {
     var id = e.item.id, tasks = state.tasks.filter(function (t) { return t.questId === id; }), steps = {};
@@ -7417,7 +7439,8 @@ function renderSettings(page) {
   var hasAccount = accountSection(root);
   root.appendChild(el("h2", hasAccount ? null : { "class": "setmain-head" }, "Schedule defaults"));
   // The open guild's schedule, block word, WIP limit, and Bin duration; All guilds shows them without editing.
-  var gv = guildValues(viewGuild()), locked = allGuildsOpen();
+  var gv = guildValues(viewGuild()), locked = allGuildsOpen() || !leadsGuild(viewGuild());
+  var lockNote = allGuildsOpen() ? "Open a guild to change these." : "Set by " + (guildmasterOf(viewGuild()) || "the Guildmaster") + ", the Guildmaster of " + guildNameOf(viewGuild()) + ".";
   var scheduleBox = el("div", { "class": "box", style: "margin-top:10px" });
   var grid = el("div", { "class": "setgrid hinted" });
   function fieldOf(id, label, input, hint, term) { var w = el("div", { "class": "field" }), lab = el("label", { "for": id }, label); if (term) { var lr = el("div", { "class": "labelrow" }); lr.appendChild(lab); lr.appendChild(helpLink(term[0], term[1])); w.appendChild(lr); } else w.appendChild(lab); w.appendChild(input); if (hint) { input.setAttribute("aria-describedby", id + "-hint"); w.appendChild(el("p", { "class": "hint", id: id + "-hint" }, hint)); } grid.appendChild(w); }
@@ -7436,7 +7459,7 @@ function renderSettings(page) {
   on(wipSel, "change", function () { gv.wipLimit = parseInt(wipSel.value, 10); changed(); });
   fieldOf("set-wip", "Warn when quests in progress exceed", wipSel);
   fieldOf("set-dust", "Quests begin gathering dust after", dustSel);
-  if (locked) { [da, bwSel, wipSel].forEach(function (x) { x.disabled = true; }); scheduleBox.appendChild(el("p", { "class": "hint" }, "Open a guild to change these.")); }
+  if (locked) { [da, bwSel, wipSel].forEach(function (x) { x.disabled = true; }); scheduleBox.appendChild(el("p", { "class": "hint" }, lockNote)); }
   scheduleBox.appendChild(grid); scheduleBox.appendChild(msg); root.appendChild(scheduleBox);
 
   root.appendChild(el("h2", null, "Appearance and formats"));
@@ -8187,25 +8210,30 @@ function binButton() {
 }
 
 function renderVault(root) {
-  var all = vaultEntries(), filter = ui.vaultFilter || "all";
-  var counts = { all: all.length }; all.forEach(function (e) { counts[e.kind] = (counts[e.kind] || 0) + 1; });
+  var every = vaultEntries(), hidden = every.filter(function (e) { return e.hidden; }), all = every.filter(function (e) { return !e.hidden; });
+  var filter = ui.vaultFilter || "all";
+  if (filter === "hidden" && !hidden.length) filter = "all";
+  var counts = { all: all.length, hidden: hidden.length }; all.forEach(function (e) { counts[e.kind] = (counts[e.kind] || 0) + 1; });
   var bar = el("div", { "class": "pagebar" }), bb = binButton();
   bb.classList.add("push");
-  if (!all.length) {
+  // A shared guild's Bin is its Guildmaster's.
+  if (!leadsGuild(viewGuild())) bb.hidden = true;
+  var filters = hidden.length ? KIND_FILTERS.concat([["hidden", "Hidden"]]) : KIND_FILTERS;
+  if (!every.length) {
     bar.appendChild(bb); root.appendChild(bar);
     root.appendChild(emptyList("The Vault is empty. This is where you can store ideas and quests you’re no longer actively working on but may want to keep."));
     return;
   }
   // The filters and the Bin button share one row; only the filters are in the group.
   var chips = el("div", { role: "group", "aria-label": "Filter the Vault", style: "display:flex;flex-wrap:wrap;gap:var(--space-8)" });
-  KIND_FILTERS.forEach(function (f) {
+  filters.forEach(function (f) {
     var b = el("button", { type: "button", "class": "chipbtn", "aria-pressed": filter === f[0] ? "true" : "false" }, f[1] + " (" + (counts[f[0]] || 0) + ")");
     on(b, "click", function () { ui.vaultFilter = f[0]; renderView(); });
     chips.appendChild(b);
   });
   bar.appendChild(chips); bar.appendChild(bb);
   root.appendChild(bar);
-  var shown = all.filter(function (e) { return filter === "all" || e.kind === filter; });
+  var shown = filter === "hidden" ? hidden : all.filter(function (e) { return filter === "all" || e.kind === filter; });
   if (!shown.length) { root.appendChild(emptyList("Nothing of that kind in the Vault.")); return; }
   var ul = el("ul", { "class": "list" });
   shown.forEach(function (e) {
@@ -8223,7 +8251,10 @@ function renderVault(root) {
     row.appendChild(info);
     var acts = el("div", { "class": "li-actions" });
     acts.appendChild(on(el("button", { type: "button", "class": "small primary", title: "Restore this " + e.kind }, "Restore"), "click", function () { restoreEntry(e); }));
-    acts.appendChild(on(el("button", { type: "button", "class": "small danger", title: "Send this " + e.kind + " to the Bin" }, "Send to Bin"), "click", function () { binVaultEntry(e); }));
+    // In a shared guild only the Guildmaster deletes; a member hides the quest from their own Vault.
+    if (e.hidden) acts.appendChild(on(el("button", { type: "button", "class": "small", title: "Show this quest in your Vault again" }, "Unhide"), "click", function () { unhideEntry(e); }));
+    else if (e.kind === "quest" && !leadsGuild(guildOf(e.item))) acts.appendChild(on(el("button", { type: "button", "class": "small", title: "Hide this quest from your Vault; the guild keeps it" }, "Hide"), "click", function () { hideEntry(e); }));
+    else acts.appendChild(on(el("button", { type: "button", "class": "small danger", title: "Send this " + e.kind + " to the Bin" }, "Send to Bin"), "click", function () { binVaultEntry(e); }));
     row.appendChild(acts); li.appendChild(row); ul.appendChild(li);
   });
   root.appendChild(ul);

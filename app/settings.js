@@ -9,7 +9,7 @@ import { importPanel } from "./imports.js";
 import { WORDS, wd } from "./model.js";
 import { collapsibleSection } from "./quest-page.js";
 import { APP_NAME, APP_VERSION, BIN_DAYS, changed, defaults, guildValues, save, setState, state, ui, withSharedGuilds, callingCard } from "./state.js";
-import { account, allGuildsOpen, viewGuild, guildNameOf } from "./guild-view.js";
+import { account, allGuildsOpen, viewGuild, guildNameOf, leadsGuild, guildmasterOf } from "./guild-view.js";
 import { guildManager } from "./guilds-ui.js";
 import { withHelp } from "./views.js";
 
@@ -220,7 +220,8 @@ export function renderSettings(page) {
   var hasAccount = accountSection(root);
   root.appendChild(el("h2", hasAccount ? null : { "class": "setmain-head" }, "Schedule defaults"));
   // The open guild's schedule, block word, WIP limit, and Bin duration; All guilds shows them without editing.
-  var gv = guildValues(viewGuild()), locked = allGuildsOpen();
+  var gv = guildValues(viewGuild()), locked = allGuildsOpen() || !leadsGuild(viewGuild());
+  var lockNote = allGuildsOpen() ? "Open a guild to change these." : "Set by " + (guildmasterOf(viewGuild()) || "the Guildmaster") + ", the Guildmaster of " + guildNameOf(viewGuild()) + ".";
   var scheduleBox = el("div", { "class": "box", style: "margin-top:10px" });
   var grid = el("div", { "class": "setgrid hinted" });
   function fieldOf(id, label, input, hint, term) { var w = el("div", { "class": "field" }), lab = el("label", { "for": id }, label); if (term) { var lr = el("div", { "class": "labelrow" }); lr.appendChild(lab); lr.appendChild(helpLink(term[0], term[1])); w.appendChild(lr); } else w.appendChild(lab); w.appendChild(input); if (hint) { input.setAttribute("aria-describedby", id + "-hint"); w.appendChild(el("p", { "class": "hint", id: id + "-hint" }, hint)); } grid.appendChild(w); }
@@ -239,7 +240,7 @@ export function renderSettings(page) {
   on(wipSel, "change", function () { gv.wipLimit = parseInt(wipSel.value, 10); changed(); });
   fieldOf("set-wip", "Warn when quests in progress exceed", wipSel);
   fieldOf("set-dust", "Quests begin gathering dust after", dustSel);
-  if (locked) { [da, bwSel, wipSel].forEach(function (x) { x.disabled = true; }); scheduleBox.appendChild(el("p", { "class": "hint" }, "Open a guild to change these.")); }
+  if (locked) { [da, bwSel, wipSel].forEach(function (x) { x.disabled = true; }); scheduleBox.appendChild(el("p", { "class": "hint" }, lockNote)); }
   scheduleBox.appendChild(grid); scheduleBox.appendChild(msg); root.appendChild(scheduleBox);
 
   root.appendChild(el("h2", null, "Appearance and formats"));

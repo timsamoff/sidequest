@@ -55,8 +55,20 @@ export function validate(c) {
   return null;
 }
 
-// The Guild rules go here (who may remove what). Everything is allowed until the shared-guild rules are built.
-export function authorize(c, ctx) {
+const PERSONAL_COLLS = ["errands", "ideas", "files"];
+// The Guild rules. Personal records stay in the personal guild. In a shared guild only the Guildmaster deletes
+// quests, uses the Bin, and sets the guild's settings; a member may move a Candidate they made, and record history.
+export function authorize(c, ctx, store) {
+  if (!ctx) return null;
+  if (!ctx.personal && (PERSONAL_COLLS.indexOf(c.coll) >= 0 || (c.coll == null && c.path && c.path[0] === "me"))) return "personal_only";
+  if (ctx.role === "guildmaster") return null;
+  if (c.coll == null) return c.path && c.path[0] === "guild" && c.path[1] === "hist" ? null : "guildmaster_only";
+  if (c.coll === "bin") return "guildmaster_only";
+  if (c.coll === "quests" && c.type === "remove") {
+    const rec = store ? getRec(store, "quests", c.id) : null;
+    if (rec && rec.data.status === "candidate" && rec.data.by && rec.data.by === ctx.userId) return null;
+    return "guildmaster_only";
+  }
   return null;
 }
 
@@ -180,7 +192,7 @@ export function receive(store, device, changes, ctx, now) {
       if (n !== last + 1) { results.push({ n: n, ok: false, reason: "gap" }); break; }
       const change = Object.assign({}, c);
       delete change.n;
-      const reason = validate(change) || authorize(change, ctx) || apply(store, change);
+      const reason = validate(change) || authorize(change, ctx, store) || apply(store, change);
       last = n;
       if (reason) { results.push({ n: n, ok: false, reason: reason }); continue; }
       const entry = logIt(store, device, n, change, now);

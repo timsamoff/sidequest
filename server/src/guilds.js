@@ -86,6 +86,12 @@ async function membership(db, guildId, userId) {
   ).bind(guildId, userId).first();
 }
 
+// A person's role in a guild and whether it is their personal guild, or null when they are not a member.
+export async function memberInfo(db, guildId, userId) {
+  const m = await membership(db, guildId, userId);
+  return m ? { role: m.role, personal: !!m.personal_for } : null;
+}
+
 // The role a person holds in a guild, or null when they are not a member.
 export async function roleIn(db, guildId, userId) {
   const m = await membership(db, guildId, userId);
