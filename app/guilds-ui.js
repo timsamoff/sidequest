@@ -1,8 +1,8 @@
-// The guild switcher: the open guild's name, the strap that opens the guild list, and New guild.
+// The guild switcher: the open guild's name, the strap that opens the guild list, and managing guilds.
 // It draws from `account` (filled by session.js), so it shows nothing signed out or in the single-file build.
 import { account, ALL_GUILDS, openGuild, guildChoices, multiGuild, PERSONAL_NAME } from "./guild-view.js";
-import { $, el, on, setMsg } from "./dom.js";
-import { openModal, closeModal } from "./dialogs.js";
+import { $, el, on, setMsg, notify } from "./dom.js";
+import { openModal, closeModal, confirmDialog } from "./dialogs.js";
 
 export var GUILD_COLORS = [["brass", "Brass"], ["blue", "Blue"], ["red", "Red"], ["green", "Green"], ["plum", "Plum"], ["orange", "Orange"]];
 
@@ -77,7 +77,7 @@ function fillList() {
     list.appendChild(el("li", { "class": "glabel" }, "Joined"));
     joined.forEach(function (g) { item(list, g.name, g.guildmaster ? "Guildmaster: " + g.guildmaster : "Member", tagOf(g), guildColor(g.color), open === tagOf(g), g.unseen); });
   }
-  var li = el("li"), nb = el("button", { type: "button", "class": "gnew" }, "+ New guild");
+  var li = el("li"), nb = el("button", { type: "button", "class": "gnew" }, "+ Add guild");
   on(nb, "click", function () { closeLining(); newGuildDialog(); });
   li.appendChild(nb); list.appendChild(li);
 }
@@ -140,11 +140,41 @@ function colorField(value) {
   return wrap;
 }
 
+// The name and color form, shared by Add guild and Edit. `submit` resolves null when done or an error message.
+function guildForm(title, intro, initial, submitLabel, submit) {
+  openModal(title, function (body) {
+    if (intro) body.appendChild(el("p", { "class": "hint first" }, intro));
+    var f = el("div", { "class": "field" }), name = el("input", { type: "text", id: "f-guildname", autocomplete: "off", maxlength: "60" });
+    name.value = initial.name || "";
+    f.appendChild(el("label", { "for": "f-guildname" }, "Guild name")); f.appendChild(name); body.appendChild(f);
+    var nameMsg = el("p", { "class": "msg", role: "alert" }); body.appendChild(nameMsg);
+    var c = el("div", { "class": "field" });
+    c.appendChild(el("span", { "class": "label" }, "Color")); c.appendChild(colorField(initial.color || GUILD_COLORS[0][0]));
+    body.appendChild(c);
+    var msg = el("p", { "class": "msg", role: "status" }); body.appendChild(msg);
+    var acts = el("div", { "class": "actions" });
+    var go = el("button", { type: "button", "class": "small primary" }, submitLabel);
+    on(go, "click", function () {
+      var v = name.value.trim();
+      if (!v) { setMsg(nameMsg, "Enter a name for the guild.", "error"); name.focus(); return; }
+      var checked = body.querySelector("input[name=guildcolor]:checked");
+      go.disabled = true; setMsg(msg, "Saving…", "");
+      submit(v, checked ? checked.value : GUILD_COLORS[0][0]).then(function (err) {
+        if (!err) { closeModal(); return; }
+        go.disabled = false; setMsg(msg, err, "error");
+      });
+    });
+    acts.appendChild(go);
+    acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Cancel"), "click", closeModal));
+    body.appendChild(acts);
+  });
+}
+
 // More guilds come with the paid plan; a free account is pointed to it instead of the form.
 export function newGuildDialog() {
   if (account.plan !== "paid") {
-    openModal("New guild", function (body) {
-      body.appendChild(el("p", { "class": "first" }, "More guilds come with the paid plan, along with inviting other Adventurers into them. Your own guild and one guild you’re invited to are free."));
+    openModal("Add guild", function (body) {
+      body.appendChild(el("p", { "class": "first" }, "More guilds come with the paid plan, along with inviting other Adventurers into them. Your Personal Sidequest and one guild you’re invited to are free."));
       var acts = el("div", { "class": "actions" });
       acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Close"), "click", closeModal));
       acts.appendChild(el("a", { "class": "btnlink small primary", href: "account.html" }, "See the paid plan"));
@@ -152,29 +182,80 @@ export function newGuildDialog() {
     });
     return;
   }
-  openModal("New guild", function (body) {
-    body.appendChild(el("p", { "class": "hint first" }, "A guild holds its own quests. You can invite other Adventurers into it once it’s made."));
-    var f = el("div", { "class": "field" }), name = el("input", { type: "text", id: "f-guildname", autocomplete: "off", maxlength: "60" });
-    f.appendChild(el("label", { "for": "f-guildname" }, "Guild name")); f.appendChild(name); body.appendChild(f);
-    var nameMsg = el("p", { "class": "msg", role: "alert" }); body.appendChild(nameMsg);
-    var c = el("div", { "class": "field" });
-    c.appendChild(el("span", { "class": "label", id: "guildColorLabel" }, "Color")); c.appendChild(colorField(GUILD_COLORS[0][0]));
-    body.appendChild(c);
-    var msg = el("p", { "class": "msg", role: "status" }); body.appendChild(msg);
-    var acts = el("div", { "class": "actions" });
-    var make = el("button", { type: "button", "class": "small primary" }, "Make guild");
-    on(make, "click", function () {
-      var v = name.value.trim();
-      if (!v) { setMsg(nameMsg, "Enter a name for the guild.", "error"); name.focus(); return; }
-      var checked = body.querySelector("input[name=guildcolor]:checked");
-      make.disabled = true; setMsg(msg, "Making the guild…", "");
-      account.createGuild(v, checked ? checked.value : GUILD_COLORS[0][0]).then(function (err) {
-        if (!err) { closeModal(); return; }
-        make.disabled = false; setMsg(msg, err, "error");
+  guildForm("Add guild", "A guild holds its own quests. You can invite other Adventurers into it once it’s made.", {}, "Add guild", account.createGuild);
+}
+
+var OFFLINE = "Sidequest couldn’t reach the server. Try again when you’re online.";
+function report(err, done) { if (err) notify(err, null, "problem"); else if (done) notify(done); }
+
+function transferDialog(g) {
+  account.guildMembers(g.id).then(function (members) {
+    if (!members) { notify(OFFLINE, null, "problem"); return; }
+    var others = members.filter(function (m) { return m.role !== "guildmaster"; });
+    if (!others.length) { notify("Invite someone into " + g.name + " first. A guild can only go to one of its members.", null, "problem"); return; }
+    openModal("Transfer " + g.name, function (body) {
+      body.appendChild(el("p", { "class": "first" }, "Choose the member who becomes Guildmaster. You stay in " + g.name + " as a member."));
+      var acts = el("div", { "class": "actions" });
+      others.forEach(function (m) {
+        acts.appendChild(on(el("button", { type: "button", "class": "small" }, m.displayName), "click", function () {
+          closeModal();
+          confirmDialog("Make " + m.displayName + " Guildmaster?", m.displayName + " will lead " + g.name + ", and only they can give it back.", "Transfer guild", function () {
+            account.transferGuild(g.id, m.userId).then(function (err) { report(err, m.displayName + " is now Guildmaster of " + g.name + "."); });
+          });
+        }));
       });
+      acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Cancel"), "click", closeModal));
+      body.appendChild(acts);
     });
-    acts.appendChild(make);
-    acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Cancel"), "click", closeModal));
-    body.appendChild(acts);
   });
+}
+
+// The warning names how many other members lose the guild along with you.
+function deleteDialog(g) {
+  account.guildMembers(g.id).then(function (members) {
+    if (!members) { notify(OFFLINE, null, "problem"); return; }
+    var n = members.filter(function (m) { return m.role !== "guildmaster"; }).length;
+    var text = n
+      ? g.name + " has " + n + (n === 1 ? " other member" : " other members") + ". Deleting it removes " + g.name + " and all its quests for " + (n === 1 ? "them" : "all of them") + " too. This can’t be undone."
+      : g.name + " and all its quests are deleted. This can’t be undone.";
+    confirmDialog("Delete " + g.name + "?", text, "Delete guild", function () {
+      account.deleteGuild(g.id).then(function (err) { report(err, g.name + " was deleted."); });
+    });
+  });
+}
+
+// The Guilds list in Options' Account box, shown with more than one guild, and the Add guild button.
+export function guildManager(box) {
+  if (!account.guilds) return;
+  if (multiGuild()) {
+    box.appendChild(el("h3", { "class": "guildshead" }, "Guilds"));
+    var ul = el("ul", { "class": "guildrows" });
+    account.guilds.forEach(function (g) {
+      var li = el("li"), info = el("div", { "class": "guildinfo" });
+      var sw = el("span", { "class": "gdotsmall", "aria-hidden": "true" }); sw.style.setProperty("--gcolor", guildColor(g.color));
+      info.appendChild(sw);
+      var txt = el("span", null, g.personal ? PERSONAL_NAME : g.name);
+      txt.appendChild(el("span", { "class": "hint guildrole" }, g.personal ? "Only you" : g.role === "guildmaster" ? "Guildmaster" : g.guildmaster ? "Guildmaster: " + g.guildmaster : "Member"));
+      info.appendChild(txt); li.appendChild(info);
+      var acts = el("div", { "class": "actions" });
+      if (!g.personal && g.role === "guildmaster") {
+        acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Edit"), "click", function () {
+          guildForm("Edit " + g.name, null, g, "Save", function (name, color) { return account.editGuild(g.id, name, color); });
+        }));
+        acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Transfer"), "click", function () { transferDialog(g); }));
+        acts.appendChild(on(el("button", { type: "button", "class": "small danger" }, "Delete"), "click", function () { deleteDialog(g); }));
+      } else if (!g.personal) {
+        acts.appendChild(on(el("button", { type: "button", "class": "small danger" }, "Leave"), "click", function () {
+          confirmDialog("Leave " + g.name + "?", "Its quests leave your devices. The Guildmaster can invite you back.", "Leave guild", function () {
+            account.leaveGuild(g.id).then(function (err) { report(err, "You left " + g.name + "."); });
+          });
+        }));
+      }
+      li.appendChild(acts); ul.appendChild(li);
+    });
+    box.appendChild(ul);
+  }
+  var add = el("div", { "class": "actions" });
+  add.appendChild(on(el("button", { type: "button", "class": "small" }, "+ Add guild"), "click", newGuildDialog));
+  box.appendChild(add);
 }

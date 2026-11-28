@@ -856,9 +856,9 @@ li.tutorialtarget .qlink { text-decoration: underline; text-decoration-color: va
 /* Guild switcher: the open guild beside guild pages' titles, a strap like the website's clasp hanging from the
    leather, and the lining that drops down with the guild list. Both show only with more than one guild. */
 .viewguild { flex: none; align-self: center; margin-left: var(--space-8); font-size: var(--text-sm); color: var(--muted); white-space: nowrap; }
-.viewguild .gswatch { display: inline-block; width: .6em; height: .6em; margin-right: .35em; border-radius: 50%; background: var(--gcolor, var(--guild-none)); box-shadow: 0 0 0 1px rgba(0, 0, 0, .35); vertical-align: .05em; }
+.viewguild .gswatch, .gdotsmall { display: inline-block; width: .32em; height: .32em; margin: 0 .45em 0 .1em; border-radius: 50%; background: var(--gcolor, var(--guild-none)); vertical-align: middle; }
 .side .brandrow { z-index: 10; }
-.gstrap { position: absolute; z-index: 4; left: 50%; top: calc(100% - 26px); width: 44px; height: 75px; margin-left: -22px; padding: 4px 6px 8px; background: none; border: 0; min-height: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.gstrap { position: absolute; z-index: 4; left: 50%; top: calc(100% - 40px); width: 44px; height: 75px; margin-left: -22px; padding: 4px 6px 8px; background: none; border: 0; min-height: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .gstrapart { position: absolute; inset: 4px 6px 8px; border-radius: var(--radius-track) var(--radius-track) 16px 16px; box-shadow: 0 3px 6px rgba(0, 0, 0, .35); transition: transform .2s linear; }
 .gleather { position: absolute; inset: 0; border-radius: inherit; background: var(--strap) url("../assets/strap.jpg") 0 0 / 128px 128px; }
 /* The wide page header is not leather, so its strap only shows on narrow screens. */
@@ -892,6 +892,13 @@ li.tutorialtarget .qlink { text-decoration: underline; text-decoration-color: va
 }
 .pinswatch { display: inline-block; flex: none; width: .55em; height: .55em; margin-left: var(--space-6); border-radius: 50%; background: var(--gcolor); box-shadow: 0 0 0 1px rgba(0, 0, 0, .35); }
 .actions .gswatch { display: inline-block; width: .6em; height: .6em; margin-right: var(--space-6); border-radius: 50%; background: var(--gcolor); box-shadow: 0 0 0 1px rgba(0, 0, 0, .35); }
+.guildshead { margin: var(--space-16) 0 var(--space-6); font-size: var(--text-100); }
+.guildrows { list-style: none; margin: 0; padding: 0; }
+.guildrows li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-8); padding: var(--space-8) 0; border-bottom: 1px solid var(--line); }
+.guildrows .actions { margin: 0; }
+.guildinfo { display: flex; align-items: flex-start; min-width: 0; }
+.guildinfo .gdotsmall { margin-top: .62em; }
+.guildrole { display: block; margin-top: 0; }
 
 /* The launch splash: markup in index.html, behavior in app/splash.js. Also used inline by the landing site. */
 /* Viewport-relative sizing so the ~75% panel works in either orientation. */
@@ -4222,7 +4229,7 @@ function confirmDialog(title, text, label, onConfirm) {
 
 
 // ---- guilds-ui.js ----
-// The guild switcher: the open guild's name, the strap that opens the guild list, and New guild.
+// The guild switcher: the open guild's name, the strap that opens the guild list, and managing guilds.
 // It draws from `account` (filled by session.js), so it shows nothing signed out or in the single-file build.
 
 
@@ -4300,7 +4307,7 @@ function fillList() {
     list.appendChild(el("li", { "class": "glabel" }, "Joined"));
     joined.forEach(function (g) { item(list, g.name, g.guildmaster ? "Guildmaster: " + g.guildmaster : "Member", tagOf(g), guildColor(g.color), open === tagOf(g), g.unseen); });
   }
-  var li = el("li"), nb = el("button", { type: "button", "class": "gnew" }, "+ New guild");
+  var li = el("li"), nb = el("button", { type: "button", "class": "gnew" }, "+ Add guild");
   on(nb, "click", function () { closeLining(); newGuildDialog(); });
   li.appendChild(nb); list.appendChild(li);
 }
@@ -4363,11 +4370,41 @@ function colorField(value) {
   return wrap;
 }
 
+// The name and color form, shared by Add guild and Edit. `submit` resolves null when done or an error message.
+function guildForm(title, intro, initial, submitLabel, submit) {
+  openModal(title, function (body) {
+    if (intro) body.appendChild(el("p", { "class": "hint first" }, intro));
+    var f = el("div", { "class": "field" }), name = el("input", { type: "text", id: "f-guildname", autocomplete: "off", maxlength: "60" });
+    name.value = initial.name || "";
+    f.appendChild(el("label", { "for": "f-guildname" }, "Guild name")); f.appendChild(name); body.appendChild(f);
+    var nameMsg = el("p", { "class": "msg", role: "alert" }); body.appendChild(nameMsg);
+    var c = el("div", { "class": "field" });
+    c.appendChild(el("span", { "class": "label" }, "Color")); c.appendChild(colorField(initial.color || GUILD_COLORS[0][0]));
+    body.appendChild(c);
+    var msg = el("p", { "class": "msg", role: "status" }); body.appendChild(msg);
+    var acts = el("div", { "class": "actions" });
+    var go = el("button", { type: "button", "class": "small primary" }, submitLabel);
+    on(go, "click", function () {
+      var v = name.value.trim();
+      if (!v) { setMsg(nameMsg, "Enter a name for the guild.", "error"); name.focus(); return; }
+      var checked = body.querySelector("input[name=guildcolor]:checked");
+      go.disabled = true; setMsg(msg, "Saving…", "");
+      submit(v, checked ? checked.value : GUILD_COLORS[0][0]).then(function (err) {
+        if (!err) { closeModal(); return; }
+        go.disabled = false; setMsg(msg, err, "error");
+      });
+    });
+    acts.appendChild(go);
+    acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Cancel"), "click", closeModal));
+    body.appendChild(acts);
+  });
+}
+
 // More guilds come with the paid plan; a free account is pointed to it instead of the form.
 function newGuildDialog() {
   if (account.plan !== "paid") {
-    openModal("New guild", function (body) {
-      body.appendChild(el("p", { "class": "first" }, "More guilds come with the paid plan, along with inviting other Adventurers into them. Your own guild and one guild you’re invited to are free."));
+    openModal("Add guild", function (body) {
+      body.appendChild(el("p", { "class": "first" }, "More guilds come with the paid plan, along with inviting other Adventurers into them. Your Personal Sidequest and one guild you’re invited to are free."));
       var acts = el("div", { "class": "actions" });
       acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Close"), "click", closeModal));
       acts.appendChild(el("a", { "class": "btnlink small primary", href: "account.html" }, "See the paid plan"));
@@ -4375,31 +4412,82 @@ function newGuildDialog() {
     });
     return;
   }
-  openModal("New guild", function (body) {
-    body.appendChild(el("p", { "class": "hint first" }, "A guild holds its own quests. You can invite other Adventurers into it once it’s made."));
-    var f = el("div", { "class": "field" }), name = el("input", { type: "text", id: "f-guildname", autocomplete: "off", maxlength: "60" });
-    f.appendChild(el("label", { "for": "f-guildname" }, "Guild name")); f.appendChild(name); body.appendChild(f);
-    var nameMsg = el("p", { "class": "msg", role: "alert" }); body.appendChild(nameMsg);
-    var c = el("div", { "class": "field" });
-    c.appendChild(el("span", { "class": "label", id: "guildColorLabel" }, "Color")); c.appendChild(colorField(GUILD_COLORS[0][0]));
-    body.appendChild(c);
-    var msg = el("p", { "class": "msg", role: "status" }); body.appendChild(msg);
-    var acts = el("div", { "class": "actions" });
-    var make = el("button", { type: "button", "class": "small primary" }, "Make guild");
-    on(make, "click", function () {
-      var v = name.value.trim();
-      if (!v) { setMsg(nameMsg, "Enter a name for the guild.", "error"); name.focus(); return; }
-      var checked = body.querySelector("input[name=guildcolor]:checked");
-      make.disabled = true; setMsg(msg, "Making the guild…", "");
-      account.createGuild(v, checked ? checked.value : GUILD_COLORS[0][0]).then(function (err) {
-        if (!err) { closeModal(); return; }
-        make.disabled = false; setMsg(msg, err, "error");
+  guildForm("Add guild", "A guild holds its own quests. You can invite other Adventurers into it once it’s made.", {}, "Add guild", account.createGuild);
+}
+
+var OFFLINE = "Sidequest couldn’t reach the server. Try again when you’re online.";
+function report(err, done) { if (err) notify(err, null, "problem"); else if (done) notify(done); }
+
+function transferDialog(g) {
+  account.guildMembers(g.id).then(function (members) {
+    if (!members) { notify(OFFLINE, null, "problem"); return; }
+    var others = members.filter(function (m) { return m.role !== "guildmaster"; });
+    if (!others.length) { notify("Invite someone into " + g.name + " first. A guild can only go to one of its members.", null, "problem"); return; }
+    openModal("Transfer " + g.name, function (body) {
+      body.appendChild(el("p", { "class": "first" }, "Choose the member who becomes Guildmaster. You stay in " + g.name + " as a member."));
+      var acts = el("div", { "class": "actions" });
+      others.forEach(function (m) {
+        acts.appendChild(on(el("button", { type: "button", "class": "small" }, m.displayName), "click", function () {
+          closeModal();
+          confirmDialog("Make " + m.displayName + " Guildmaster?", m.displayName + " will lead " + g.name + ", and only they can give it back.", "Transfer guild", function () {
+            account.transferGuild(g.id, m.userId).then(function (err) { report(err, m.displayName + " is now Guildmaster of " + g.name + "."); });
+          });
+        }));
       });
+      acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Cancel"), "click", closeModal));
+      body.appendChild(acts);
     });
-    acts.appendChild(make);
-    acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Cancel"), "click", closeModal));
-    body.appendChild(acts);
   });
+}
+
+// The warning names how many other members lose the guild along with you.
+function deleteDialog(g) {
+  account.guildMembers(g.id).then(function (members) {
+    if (!members) { notify(OFFLINE, null, "problem"); return; }
+    var n = members.filter(function (m) { return m.role !== "guildmaster"; }).length;
+    var text = n
+      ? g.name + " has " + n + (n === 1 ? " other member" : " other members") + ". Deleting it removes " + g.name + " and all its quests for " + (n === 1 ? "them" : "all of them") + " too. This can’t be undone."
+      : g.name + " and all its quests are deleted. This can’t be undone.";
+    confirmDialog("Delete " + g.name + "?", text, "Delete guild", function () {
+      account.deleteGuild(g.id).then(function (err) { report(err, g.name + " was deleted."); });
+    });
+  });
+}
+
+// The Guilds list in Options' Account box, shown with more than one guild, and the Add guild button.
+function guildManager(box) {
+  if (!account.guilds) return;
+  if (multiGuild()) {
+    box.appendChild(el("h3", { "class": "guildshead" }, "Guilds"));
+    var ul = el("ul", { "class": "guildrows" });
+    account.guilds.forEach(function (g) {
+      var li = el("li"), info = el("div", { "class": "guildinfo" });
+      var sw = el("span", { "class": "gdotsmall", "aria-hidden": "true" }); sw.style.setProperty("--gcolor", guildColor(g.color));
+      info.appendChild(sw);
+      var txt = el("span", null, g.personal ? PERSONAL_NAME : g.name);
+      txt.appendChild(el("span", { "class": "hint guildrole" }, g.personal ? "Only you" : g.role === "guildmaster" ? "Guildmaster" : g.guildmaster ? "Guildmaster: " + g.guildmaster : "Member"));
+      info.appendChild(txt); li.appendChild(info);
+      var acts = el("div", { "class": "actions" });
+      if (!g.personal && g.role === "guildmaster") {
+        acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Edit"), "click", function () {
+          guildForm("Edit " + g.name, null, g, "Save", function (name, color) { return account.editGuild(g.id, name, color); });
+        }));
+        acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Transfer"), "click", function () { transferDialog(g); }));
+        acts.appendChild(on(el("button", { type: "button", "class": "small danger" }, "Delete"), "click", function () { deleteDialog(g); }));
+      } else if (!g.personal) {
+        acts.appendChild(on(el("button", { type: "button", "class": "small danger" }, "Leave"), "click", function () {
+          confirmDialog("Leave " + g.name + "?", "Its quests leave your devices. The Guildmaster can invite you back.", "Leave guild", function () {
+            account.leaveGuild(g.id).then(function (err) { report(err, "You left " + g.name + "."); });
+          });
+        }));
+      }
+      li.appendChild(acts); ul.appendChild(li);
+    });
+    box.appendChild(ul);
+  }
+  var add = el("div", { "class": "actions" });
+  add.appendChild(on(el("button", { type: "button", "class": "small" }, "+ Add guild"), "click", newGuildDialog));
+  box.appendChild(add);
 }
 
 
@@ -7174,9 +7262,9 @@ function accountSection(root) {
     box.appendChild(el("p", { "class": "first" }, "Signed in as " + (account.user.username || account.user.name || account.user.email) + ". Your quests sync to every device where you sign in."));
     var acts = el("div", { "class": "actions" });
     acts.appendChild(el("a", { "class": "btnlink small primary", href: "account.html" }, "Account page"));
-    if (account.guilds) acts.appendChild(on(el("button", { type: "button", "class": "small" }, "New guild"), "click", newGuildDialog));
     if (account.signOut) acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Sign out"), "click", function () { account.signOut(); }));
     box.appendChild(acts);
+    guildManager(box);
   } else {
     box.appendChild(el("p", { "class": "first" }, "Sign in to sync your quests across your devices and share guilds with other Adventurers."));
     var a2 = el("div", { "class": "actions" });

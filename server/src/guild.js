@@ -29,6 +29,12 @@ export class Guild extends DurableObject {
       pair[1].serializeAttachment({ userId: userId, role: role, device: null });
       return new Response(null, { status: 101, webSocket: pair[0] });
     }
+    if (url.pathname === "/destroy") {
+      // The guild was deleted: everyone is disconnected and its data erased.
+      this.ctx.getWebSockets().forEach((ws) => ws.close(4001, "guild deleted"));
+      await this.ctx.storage.deleteAll();
+      return Response.json({ ok: true });
+    }
     if (url.pathname === "/kick") {
       // Called when a member is removed or their role changes, so their connections reopen with the new rules.
       const who = url.searchParams.get("user");

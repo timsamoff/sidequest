@@ -15,6 +15,14 @@ async function kickUser(env, guildId, userId) {
   } catch (e) { console.error("kick failed", e); }
 }
 
+// Closes every connection to a deleted guild and erases its stored quests.
+async function destroyGuild(env, guildId) {
+  try {
+    const stub = env.GUILD.get(env.GUILD.idFromName(guildId));
+    await stub.fetch("https://guild/destroy", { method: "POST" });
+  } catch (e) { console.error("destroy failed", e); }
+}
+
 // Opens a device's sync WebSocket after checking the origin, the sign-in, and guild membership.
 export async function syncSocket(request, env, guildId, user) {
   if (request.headers.get("upgrade") !== "websocket") return json({ error: "websocket_only" }, 426);
@@ -52,6 +60,11 @@ export async function guildApi(request, env, url, user) {
       if (method === "POST") return json({ guild: await G.createGuild(db, user, await readBody(request), now) }, 201);
     } else if (!sub) {
       if (method === "PATCH") return json({ guild: await G.updateGuild(db, user, id, await readBody(request)) });
+      if (method === "DELETE") {
+        await G.deleteGuild(db, user, id);
+        await destroyGuild(env, id);
+        return json({ ok: true });
+      }
     } else if (sub === "invites" && !subId) {
       if (method === "GET") return json({ invites: await G.listInvites(db, user, id, now) });
       if (method === "POST") return json({ invite: await G.createInvite(db, user, id, await readBody(request), now) }, 201);

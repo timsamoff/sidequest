@@ -219,6 +219,20 @@ export async function leaveGuild(db, user, guildId) {
   await db.prepare("DELETE FROM guild_member WHERE guild_id = ? AND user_id = ?").bind(guildId, user.id).run();
 }
 
+// Deletes a shared guild for everyone; members and invites go with it. The caller wipes its Durable Object.
+// Returns the members who should be told, so their connections can be closed.
+export async function deleteGuild(db, user, guildId) {
+  const m = await requireGuildmaster(db, guildId, user.id);
+  if (m.personal_for) fail(400, "personal_guild", "A personal guild cannot be deleted.");
+  const members = await db.prepare("SELECT user_id FROM guild_member WHERE guild_id = ?").bind(guildId).all();
+  await db.batch([
+    db.prepare("DELETE FROM guild_invite WHERE guild_id = ?").bind(guildId),
+    db.prepare("DELETE FROM guild_member WHERE guild_id = ?").bind(guildId),
+    db.prepare("DELETE FROM guild WHERE id = ?").bind(guildId)
+  ]);
+  return members.results.map((r) => r.user_id);
+}
+
 export async function transferGuild(db, user, guildId, targetId) {
   const m = await requireGuildmaster(db, guildId, user.id);
   if (m.personal_for) fail(400, "personal_guild", "A personal guild cannot be transferred.");

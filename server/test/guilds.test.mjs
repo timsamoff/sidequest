@@ -209,3 +209,19 @@ test("deleting a user removes their memberships but not other people's guilds", 
   assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM guild WHERE personal_for = 'bob'").get().n, 0);
   assert.equal((await G.listGuilds(db, "ann")).some((g) => g.id === guild.id), true);
 });
+
+test("delete: only the Guildmaster deletes a shared guild, and members and invites go with it", async () => {
+  const db = makeDb();
+  const ann = addUser(db, "ann", "Ann"), bob = addUser(db, "bob", "Bob");
+  makePaid(db, "ann");
+  const guild = await G.createGuild(db, ann, { name: "Crew" }, NOW);
+  const inv = await G.createInvite(db, ann, guild.id, {}, NOW);
+  await G.acceptInvite(db, bob, inv.token, NOW);
+  await rejects(G.deleteGuild(db, bob, guild.id), "not_guildmaster");
+  const personal = await G.ensurePersonalGuild(db, ann, NOW);
+  await rejects(G.deleteGuild(db, ann, personal), "personal_guild");
+  const told = await G.deleteGuild(db, ann, guild.id);
+  assert.deepEqual(told.sort(), ["ann", "bob"]);
+  assert.equal((await G.listGuilds(db, "bob")).some((g) => g.id === guild.id), false);
+  assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM guild_invite WHERE guild_id = ?").get(guild.id).n, 0);
+});

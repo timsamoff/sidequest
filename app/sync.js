@@ -413,6 +413,7 @@ export function createGuildSync(opts) {
       if (pingTimer) { timers.clear(pingTimer); pingTimer = null; }
       setStatus("offline");
       if (ev && ev.code === 4002) { stopped = true; if (opts.onError) opts.onError("proto"); return; }
+      if (opts.onClose && ev) opts.onClose(ev.code);
       scheduleRetry();
     };
     sock.onerror = function () { /* onclose follows */ };

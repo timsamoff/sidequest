@@ -133,7 +133,7 @@ async function main() {
   ok(!doc.getElementById("guildStrap").hidden && !doc.querySelector("#guildStrap .gdot").hidden, "two guilds show the strap, with a dot for unseen changes");
   doc.getElementById("guildStrap").click();
   const items = Array.from(doc.querySelectorAll("#guildList button")).map((b) => b.textContent);
-  ok(items.length === 4 && /All guilds/.test(items[0]) && /Guildmaster: Ann/.test(items[2]) && /New guild/.test(items[3]), "the list has All guilds, own, joined with its Guildmaster, and New guild");
+  ok(items.length === 4 && /All guilds/.test(items[0]) && /Guildmaster: Ann/.test(items[2]) && /Add guild/.test(items[3]), "the list has All guilds, own, joined with its Guildmaster, and Add guild");
   doc.querySelectorAll("#guildList button")[1].click();
   ok(switched[0] === "", "picking a guild switches to it");
   doc.getElementById("guildStrap").click();
@@ -177,6 +177,19 @@ async function main() {
   G.setGuildView("");
   A.go("quest:w1");
   ok(G.openGuild() === "work" && /Now in Work/.test(doc.body.textContent), "opening a quest from another guild switches to it with a toast");
+  // Options lists the guilds with their actions; Delete names the other members it affects.
+  const GU = await import("../app/guilds-ui.js?run=" + counter);
+  G.setAccount({ guilds: [{ id: "me1", name: "My guild", role: "guildmaster", personal: true }, { id: "work", name: "Work", role: "guildmaster", personal: false, color: "blue" }, { id: "club", name: "Club", role: "member", personal: false, guildmaster: "Bo" }],
+    guildMembers: () => Promise.resolve([{ userId: "u1", role: "guildmaster", displayName: "Me" }, { userId: "u2", role: "member", displayName: "Ann" }, { userId: "u3", role: "member", displayName: "Cy" }]) });
+  const box = doc.createElement("div");
+  GU.guildManager(box);
+  const rows = Array.from(box.querySelectorAll(".guildrows li")).map((li) => li.textContent);
+  ok(rows.length === 3 && /Personal Sidequest/.test(rows[0]) && /EditTransferDelete/.test(rows[1]) && /Guildmaster: Bo.*Leave/.test(rows[2]), "Options lists each guild with the actions its role allows");
+  ok(/Add guild/.test(box.textContent), "and offers Add guild");
+  Array.from(box.querySelectorAll("button")).find((b) => b.textContent === "Delete").click();
+  await new Promise((r) => setTimeout(r, 0));
+  ok(/Work has 2 other members/.test(doc.getElementById("modalBody").textContent) && /can.t be undone/.test(doc.getElementById("modalBody").textContent), "deleting warns how many other members lose the guild");
+  D.closeModal();
   G.setAccount({ guilds: [{ id: "me1", name: "My guild", role: "guildmaster", personal: true }] });
   A.renderChrome();
   ok(doc.getElementById("guildStrap").hidden, "one guild hides the strap");

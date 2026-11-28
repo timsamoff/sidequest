@@ -42,6 +42,8 @@ function startEngine(id, saved) {
     socket: function () { return new window.WebSocket(wsUrl(id)); },
     onPersist: function (parts) { return saveGuild(store, id, parts); },
     onChange: function (doc, why) { remoteChanged(id, why); },
+    // 4001: membership changed (removed, left, transferred, or the guild deleted), so the guild list is checked.
+    onClose: function (code) { if (code === 4001) refreshGuilds(); },
     onStatus: showStatus,
     onReject: function () { notify("A change couldn’t be saved to the server and was undone.", null, "problem"); },
     onPersistError: function () {
@@ -82,7 +84,8 @@ function publishGuilds() {
   var unseen = marker.unseen || {};
   setAccount({
     guilds: (marker.guilds || []).map(function (g) { return Object.assign({}, g, { unseen: !!unseen[g.id] }); }),
-    plan: marker.plan || "free", switchGuild: switchGuild, createGuild: createGuild
+    plan: marker.plan || "free", switchGuild: switchGuild, createGuild: createGuild,
+    editGuild: editGuild, deleteGuild: deleteGuild, leaveGuild: leaveGuild, transferGuild: transferGuild, guildMembers: guildMembers
   });
 }
 
@@ -96,6 +99,31 @@ function switchGuild(tag) {
   // A quest page from another guild would show a quest the new view hides.
   var q = ui.view.indexOf("quest:") === 0 ? findQuest(ui.view.slice(6)) : null;
   if (q && !showsQuest(q)) go("projects"); else renderAll();
+}
+
+function refreshGuilds() {
+  return api("/api/guilds").then(function (g) {
+    if (g.ok && g.body && g.body.guilds) { marker.plan = g.body.plan; matchGuilds(g.body.guilds); renderChrome(); }
+  }, function () { /* offline: checked again on the next connection */ });
+}
+
+// Each resolves null when done, or a message saying why not. The guild list is refreshed afterward.
+function guildCall(path, body, method) {
+  var opts = { method: method || "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" } };
+  if (body !== undefined) opts.body = JSON.stringify(body);
+  return window.fetch(path, opts).then(function (res) {
+    return res.json().catch(function () { return {}; }).then(function (data) {
+      if (!res.ok) return data.message || "That didn’t work. Try again.";
+      return refreshGuilds().then(function () { applyRemote(); return null; });
+    });
+  }, function () { return "Sidequest couldn’t reach the server. Try again when you’re online."; });
+}
+function editGuild(id, name, color) { return guildCall("/api/guilds/" + encodeURIComponent(id), { name: name, color: color }, "PATCH"); }
+function deleteGuild(id) { return guildCall("/api/guilds/" + encodeURIComponent(id), undefined, "DELETE"); }
+function leaveGuild(id) { return guildCall("/api/guilds/" + encodeURIComponent(id) + "/leave", {}); }
+function transferGuild(id, userId) { return guildCall("/api/guilds/" + encodeURIComponent(id) + "/transfer", { userId: userId }); }
+function guildMembers(id) {
+  return api("/api/guilds/" + encodeURIComponent(id) + "/members").then(function (r) { return r.ok && r.body ? r.body.members : null; }, function () { return null; });
 }
 
 // Resolves null once the guild is made and open, or a message saying why it wasn't.
