@@ -140,7 +140,7 @@ export async function updateGuild(db, user, guildId, input) {
 export async function createInvite(db, user, guildId, options, now) {
   const m = await requireGuildmaster(db, guildId, user.id);
   if (m.personal_for) fail(400, "personal_guild", "A personal guild has no invites.");
-  if ((await planFor(db, user.id, now)) !== "paid") fail(402, "paid_only", "Inviting Adventurers needs a paid plan.");
+  if ((await planFor(db, user.id, now)) !== "paid") fail(402, "paid_only", "Inviting adventurers needs a paid plan.");
   const days = options && options.days != null ? Number(options.days) : INVITE_DEFAULT_DAYS;
   if (!Number.isInteger(days) || days < 1 || days > INVITE_MAX_DAYS) fail(400, "bad_days", "An invite lasts 1 to " + INVITE_MAX_DAYS + " days.");
   const token = newToken();

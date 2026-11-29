@@ -1,5 +1,5 @@
 // Copied from offware/mail/offware-mail.js by offware's tools/mail-sync.js. Do not edit it here.
-// sha256 e151430df74ecccf3a9390af3ec0b7bb0e18127ba190089e16b4696cbf6adf7e
+// sha256 f8b88d953947451e84a2f060cf1bd78c5141eaad7e1b1e874fcc7cc21de02a0f
 // Shared email copy and sending for Sidequest and RYEWIRED. Edit it only here, then copy it into
 // both apps with node tools/mail-sync.js. The copy rules are in CLAUDE.md under "Email".
 
@@ -14,7 +14,7 @@ const PRODUCTS = {
     thanks: "Thank you for buying Sidequest… Welcome, adventurer!",
     purchase: "signup",
     purchaseSubject: "Your Sidequest purchase",
-    refundExtra: "Your quests are untouched, but inviting other Adventurers into guilds requires a paid plan.",
+    refundExtra: "Your quests are untouched, but inviting other adventurers into guilds requires a paid plan.",
     refundNoAccount: "Creating an account with this email address won’t add the paid plan."
   },
   ryewired: {

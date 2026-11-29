@@ -178,7 +178,7 @@ function guildForm(title, intro, initial, submitLabel, submit) {
 export function newGuildDialog() {
   if (account.plan !== "paid") {
     openModal("Add guild", function (body) {
-      body.appendChild(el("p", { "class": "first" }, "More guilds come with the paid plan, along with inviting other Adventurers into them. Your Personal Sidequest and one guild you’re invited to are free."));
+      body.appendChild(el("p", { "class": "first" }, "More guilds come with the paid plan, along with inviting other adventurers into them. Your Personal Sidequest and one guild you’re invited to are free."));
       var acts = el("div", { "class": "actions" });
       acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Close"), "click", closeModal));
       acts.appendChild(el("a", { "class": "btnlink small primary", href: "account.html" }, "See the paid plan"));
@@ -186,7 +186,7 @@ export function newGuildDialog() {
     });
     return;
   }
-  guildForm("Add guild", "A guild holds its own quests. You can invite other Adventurers into it once it’s made.", {}, "Add guild", account.createGuild);
+  guildForm("Add guild", "A guild holds its own quests. You can invite other adventurers into it once it’s made.", {}, "Add guild", account.createGuild);
 }
 
 var OFFLINE = "Sidequest couldn’t reach the server. Try again when you’re online.";
@@ -260,7 +260,7 @@ export function membersDialog(g) {
         });
       });
       if (!lead) return;
-      body.appendChild(el("h3", { "class": "guildshead" }, "Invite Adventurers"));
+      body.appendChild(el("h3", { "class": "guildshead" }, "Invite adventurers"));
       body.appendChild(el("p", { "class": "hint" }, "Anyone with this link can join " + g.name + " until it expires."));
       var row = el("div", { "class": "actions" });
       var days = el("select", { "class": "plain", "aria-label": "Link lasts", style: "width:auto" });

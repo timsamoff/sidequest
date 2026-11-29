@@ -135,7 +135,7 @@ function guildInvites(id) {
 // Resolves { invite } with its token, or { error }.
 function createInvite(id, days, singleUse) {
   return api("/api/guilds/" + encodeURIComponent(id) + "/invites", { days: days, singleUse: singleUse }).then(function (r) {
-    if (r.status === 402) return { error: "Inviting Adventurers comes with the paid plan.", paid: true };
+    if (r.status === 402) return { error: "Inviting adventurers comes with the paid plan.", paid: true };
     if (!r.ok || !r.body || !r.body.invite) return { error: (r.body && r.body.message) || "The invite couldn\u2019t be made. Try again." };
     return { invite: r.body.invite, link: window.location.origin + "/join/" + r.body.invite.token };
   }, function () { return { error: OFFLINE }; });

@@ -163,7 +163,7 @@ function accountSection(root) {
     guildManager(box);
     accountActions(box);
   } else {
-    box.appendChild(el("p", { "class": "first" }, "Sign in to sync your quests across your devices and share guilds with other Adventurers."));
+    box.appendChild(el("p", { "class": "first" }, "Sign in to sync your quests across your devices and share guilds with other adventurers."));
     var a2 = el("div", { "class": "actions" });
     a2.appendChild(el("a", { "class": "btnlink small primary", href: account.signInUrl || "signin.html" }, "Sign in"));
     box.appendChild(a2);
