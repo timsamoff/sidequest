@@ -45,6 +45,11 @@
     return (cents / 100).toLocaleString("en-US", { style: "currency", currency: (currency || "usd").toUpperCase() });
   }
 
+  // A paid purchase with some money returned; a full refund has its own status.
+  function partlyRefunded(p) { return p.status === "paid" && p.refunded_amount > 0; }
+
+  function refundedPart(p) { return partlyRefunded(p) ? money(p.refunded_amount, p.currency) + " refunded" : ""; }
+
   function say(id, text, bad) {
     var box = document.getElementById(id);
     if (!box) return;
@@ -196,7 +201,7 @@
       var list = document.getElementById("purchaseList");
       list.textContent = "";
       data.purchases.forEach(function (p) {
-        var line = day(p.created_at) + ", " + money(p.amount, p.currency) + (p.status === "refunded" ? ", refunded" : "");
+        var line = [day(p.created_at), money(p.amount, p.currency), p.status === "refunded" ? "refunded" : refundedPart(p)].filter(Boolean).join(", ");
         list.appendChild(el("li", null, line));
       });
       show("purchaseBlock", data.purchases.length > 0);
@@ -475,10 +480,11 @@
         var line = el("p", { class: "rowname" });
         line.appendChild(el("strong", null, label));
         line.appendChild(chip(p.status === "paid" ? "active" : "pending", p.status === "paid" ? "Paid" : "Refunded"));
+        if (partlyRefunded(p)) line.appendChild(chip("pending", "Partly refunded"));
         if (!owner) line.appendChild(chip("info", "Waiting for sign-up"));
         info.appendChild(line);
         if (p.email && p.email !== label) info.appendChild(el("p", { class: "sub" }, p.email));
-        info.appendChild(el("p", { class: "rowmeta" }, [money(p.amount, p.currency), day(p.created_at)].filter(Boolean).join(" · ")));
+        info.appendChild(el("p", { class: "rowmeta" }, [money(p.amount, p.currency), refundedPart(p), day(p.created_at)].filter(Boolean).join(" · ")));
         main.appendChild(info);
         row.appendChild(main);
         list.appendChild(row);

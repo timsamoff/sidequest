@@ -23,7 +23,7 @@ export async function reminderMail(db, userId, base) {
 export async function accountInfo(db, user, now) {
   const [plan, purchases, guilds] = await Promise.all([
     planFor(db, user.id, now),
-    db.prepare("SELECT order_id, status, amount, currency, created_at FROM purchase WHERE user_id = ? ORDER BY created_at DESC")
+    db.prepare("SELECT order_id, status, amount, refunded_amount, currency, created_at FROM purchase WHERE user_id = ? ORDER BY created_at DESC")
       .bind(user.id).all(),
     db.prepare("SELECT COUNT(*) AS n FROM guild_member WHERE user_id = ?").bind(user.id).first()
   ]);
@@ -56,7 +56,7 @@ export async function listUsers(db, now) {
 
 export async function listPurchases(db) {
   const rows = await db.prepare(
-    "SELECT order_id, source, email, status, amount, currency, user_id, created_at FROM purchase ORDER BY created_at DESC"
+    "SELECT order_id, source, email, status, amount, refunded_amount, currency, user_id, created_at FROM purchase ORDER BY created_at DESC"
   ).all();
   return rows.results;
 }

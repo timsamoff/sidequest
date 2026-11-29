@@ -69,7 +69,13 @@ export async function applyPolarEvent(db, event, productId, now) {
   if (!order || !order.id) return "ignored";
   if (event.type !== "order.paid" && event.type !== "order.refunded") return "ignored";
   if (!productId || order.product_id !== productId) return "other_product";
-  if (event.type === "order.refunded" && order.status !== "refunded") return "partial_refund";
+  // A partial refund only records its running total; an older delivery can't lower it.
+  if (event.type === "order.refunded" && order.status !== "refunded") {
+    const back = (order.refunded_amount || 0) + (order.refunded_tax_amount || 0);
+    await db.prepare("UPDATE purchase SET refunded_amount = ?, updated_at = ? WHERE order_id = ? AND refunded_amount < ?")
+      .bind(back, now, order.id, back).run();
+    return "partial_refund";
+  }
   const email = order.customer && order.customer.email ? String(order.customer.email).toLowerCase() : null;
   const status = event.type === "order.paid" ? "paid" : "refunded";
   const insert = db.prepare(

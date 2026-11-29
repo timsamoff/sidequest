@@ -173,6 +173,31 @@ test("other event types are ignored", async () => {
   assert.equal(purchase(db, "o1"), undefined);
 });
 
+test("a partial refund records the running total with tax and keeps the plan", async () => {
+  const db = makeDb(); addUser(db, "ann", "ann@example.com");
+  await P.applyPolarEvent(db, event("order.paid", "o1"), PRODUCT, NOW);
+  const part = (amount, tax) => {
+    const ev = event("order.refunded", "o1", { status: "partially_refunded" });
+    Object.assign(ev.data, { refunded_amount: amount, refunded_tax_amount: tax });
+    return P.applyPolarEvent(db, ev, PRODUCT, NOW);
+  };
+  assert.equal(await part(200, 15), "partial_refund");
+  assert.equal(purchase(db, "o1").refunded_amount, 215);
+  await part(300, 20);
+  await part(200, 15); // an older delivery arriving late
+  assert.equal(purchase(db, "o1").refunded_amount, 320);
+  assert.equal(purchase(db, "o1").status, "paid");
+  assert.equal(await plan(db, "ann"), "paid");
+});
+
+test("a partial refund for an unknown order records nothing", async () => {
+  const db = makeDb();
+  const ev = event("order.refunded", "o9", { status: "partially_refunded" });
+  ev.data.refunded_amount = 100;
+  assert.equal(await P.applyPolarEvent(db, ev, PRODUCT, NOW), "partial_refund");
+  assert.equal(purchase(db, "o9"), undefined);
+});
+
 // Applies an event the way polarWebhook does and returns the email it would send, or null.
 async function deliver(db, ev, now) {
   const before = db.raw.prepare("SELECT status FROM purchase WHERE order_id = ?").get(ev.data.id) || null;
