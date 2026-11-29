@@ -1,5 +1,5 @@
 // Copied from offware/mail/offware-mail.js by offware's tools/mail-sync.js. Do not edit it here.
-// sha256 bd7a674bae5d7c9248e85cf27a6f12e7921469ddadedd39d5498c4e2a4391ca9
+// sha256 e151430df74ecccf3a9390af3ec0b7bb0e18127ba190089e16b4696cbf6adf7e
 // Shared email copy and sending for Sidequest and RYEWIRED. Edit it only here, then copy it into
 // both apps with node tools/mail-sync.js. The copy rules are in CLAUDE.md under "Email".
 
@@ -10,16 +10,18 @@ const PRODUCTS = {
     name: "Sidequest",
     sender: "Sidequest Support",
     description: "a lightweight project planner for juggling several projects",
+    inviteExtra: "Bring your ideas, gather your quests, and see where they take you. Ready to join the adventure?",
     thanks: "Thank you for buying Sidequest… Welcome, adventurer!",
     purchase: "signup",
     purchaseSubject: "Your Sidequest purchase",
-    refundExtra: "Your quests are untouched.",
+    refundExtra: "Your quests are untouched, but inviting other Adventurers into guilds requires a paid plan.",
     refundNoAccount: "Creating an account with this email address won’t add the paid plan."
   },
   ryewired: {
     name: "RYEWIRED",
     sender: "RYEWIRED Support",
     description: "a virtual breadboard for guitar pedal circuits",
+    inviteExtra: "",
     thanks: "Thanks for buying RYEWIRED.",
     purchase: "setup",
     purchaseSubject: "Your RYEWIRED license",
@@ -109,7 +111,7 @@ export function offwareMail(key) {
 
     // Pass days only when the invite link expires.
     invite: ({ link, days: life }) => build("You’re invited to " + n, [
-      "You’ve been invited to try " + n + ", " + p.description + ".",
+      "You’ve been invited to try " + n + ", " + p.description + "." + (p.inviteExtra ? " " + p.inviteExtra : ""),
       [{ link, label: "Create your account" }],
       (life ? "The link works once and expires in " + days(life) + ". " : "") + "If you weren’t expecting this, you can ignore this email."
     ]),

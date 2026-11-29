@@ -243,6 +243,20 @@ test("preview: an invite shows its guild and Guildmaster, and says when it can't
   await rejects(G.previewInvite(db, "nonsense", NOW), "no_invite");
 });
 
+test("an invite is refused while the Guildmaster is free, and works again once they repay", async () => {
+  const db = makeDb(), ann = addUser(db, "ann", "Ann"), bob = addUser(db, "bob", "Bob"), cy = addUser(db, "cy", "Cy");
+  makePaid(db, "ann");
+  const guild = await G.createGuild(db, ann, { name: "Crew" }, NOW);
+  const inv = await G.createInvite(db, ann, guild.id, {}, NOW), once = await G.createInvite(db, ann, guild.id, { singleUse: true }, NOW);
+  await G.acceptInvite(db, bob, inv.token, NOW);
+  db.raw.prepare("UPDATE entitlement SET status = 'canceled' WHERE user_id = 'ann'").run();
+  await rejects(G.previewInvite(db, once.token, NOW), "guild_closed");
+  await rejects(G.acceptInvite(db, cy, once.token, NOW), "guild_closed");
+  assert.equal((await G.acceptInvite(db, bob, inv.token, NOW)).alreadyMember, true);
+  db.raw.prepare("UPDATE entitlement SET status = 'active' WHERE user_id = 'ann'").run();
+  assert.equal((await G.acceptInvite(db, cy, once.token, NOW)).alreadyMember, false);
+});
+
 test("overLimit: a key is allowed max times per window, then refused until the window passes", async () => {
   const db = makeDb();
   for (let i = 0; i < 3; i++) assert.equal(await G.overLimit(db, "k", 3, 1000, NOW), false);

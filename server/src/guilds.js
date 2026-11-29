@@ -168,6 +168,14 @@ export async function revokeInvite(db, user, guildId, inviteId, now) {
   if (!res.meta.changes) fail(404, "no_invite", "That invite was not found.");
 }
 
+// A guild takes new members only while its Guildmaster is paid; unexpired links work again if they repay.
+async function requireOpenGuild(db, guildId, now) {
+  const gm = await db.prepare("SELECT user_id FROM guild_member WHERE guild_id = ? AND role = 'guildmaster' LIMIT 1").bind(guildId).first();
+  if (!gm || (await planFor(db, gm.user_id, now)) !== "paid") {
+    fail(403, "guild_closed", "This guild isn’t taking new Adventurers right now. Ask the Guildmaster for help.");
+  }
+}
+
 // What an invite link leads to, shown before joining; needs no sign-in, since only the link's holder has the token.
 export async function previewInvite(db, token, now) {
   if (!token || typeof token !== "string") fail(400, "bad_token", "An invite token is needed.");
@@ -179,6 +187,7 @@ export async function previewInvite(db, token, now) {
   ).bind(await sha256(token)).first();
   if (!inv) fail(404, "no_invite", "That invite link is not valid.");
   const status = inv.revoked_at ? "revoked" : inv.expires_at <= now ? "expired" : inv.single_use && inv.used_at ? "used" : "ok";
+  if (status === "ok") await requireOpenGuild(db, inv.guild_id, now);
   return { guild: { id: inv.guild_id, name: inv.name, color: inv.color, guildmaster: inv.gm_name || "" }, status: status };
 }
 
@@ -206,6 +215,7 @@ export async function acceptInvite(db, user, token, now) {
   if (inv.single_use && inv.used_at) fail(410, "invite_used", "That invite was already used.");
   const guild = { id: inv.guild_id, name: inv.name, color: inv.color, personal: false };
   if (await membership(db, inv.guild_id, user.id)) return Object.assign({ alreadyMember: true }, guild);
+  await requireOpenGuild(db, inv.guild_id, now);
   const joined = await db.prepare(
     "SELECT COUNT(*) AS n FROM guild_member m JOIN guild g ON g.id = m.guild_id WHERE m.user_id = ? AND m.role = 'member' AND g.personal_for IS NULL"
   ).bind(user.id).first();
