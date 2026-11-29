@@ -17,7 +17,7 @@ export var APP_NAME = "Sidequest";
 export function S(v, max) { return typeof v === "string" ? v.slice(0, max || 500) : ""; }
 export function st(id, text, done) { return { id: id, text: text, done: done === true }; }
 export function task(id, block, questId, what, done, steps, extra) {
-  var t = { id: id, block: block, questId: questId, what: what, done: done, status: "Not started", notes: "", steps: steps || [], custom: false, start: "", due: "", est: 0, added: "", launch: false, milestone: false, issue: false };
+  var t = { id: id, block: block, questId: questId, what: what, done: done, status: "Not started", notes: "", steps: steps || [], custom: false, start: "", due: "", est: 0, added: "", launch: false, milestone: false, assignees: [], issue: false };
   if (extra) Object.keys(extra).forEach(function (k) { t[k] = extra[k]; });
   return t;
 }
@@ -157,6 +157,14 @@ export function defaults() {
   };
 }
 
+// Guild members assigned to a task or issue, kept with their names so the page reads offline.
+export function cleanAssignees(raw) {
+  var seen = {};
+  return (Array.isArray(raw) ? raw : []).filter(function (a) {
+    if (!a || typeof a.id !== "string" || !a.id || a.id.length > 64 || seen[a.id]) return false;
+    seen[a.id] = true; return true;
+  }).slice(0, 30).map(function (a) { return { id: a.id, name: S(a.name, 120) }; });
+}
 export function guildTag(v) { return typeof v === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(v) ? v : ""; }
 var BLOCK_WORDS = ["Block", "Sprint", "Iteration", "Phase", "Week"];
 function guildDefaults() { return { start: iso(TODAY), days: 7, hist: {}, blockWord: "Sprint", wipLimit: 0, binDays: 30 }; }
@@ -327,7 +335,7 @@ export function normalize(s) {
         custom: t.custom === true, launch: t.launch === true || wasStepLaunch, issue: t.issue === true,
         // A milestone needs a real due date to plot on the chart -- a Backlog
         // task (block 0) can never be one, even if saved data says otherwise.
-        milestone: t.milestone === true && b > 0 && t.issue !== true,
+        milestone: t.milestone === true && b > 0 && t.issue !== true, assignees: cleanAssignees(t.assignees),
         vault: validVault(t.vault || t.arch), doneAt: isISO(t.doneAt) ? t.doneAt : ""
       });
     });

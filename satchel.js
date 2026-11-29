@@ -356,3 +356,26 @@
   var dark = window.matchMedia("(prefers-color-scheme: dark)");
   if (dark.addEventListener) dark.addEventListener("change", drawAll);
 })();
+
+// Password fields get an eye button that shows or hides what was typed.
+(function () {
+  var EYE = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
+  var SHUT = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7c1.6 0 3-.4 4.3-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+  Array.prototype.forEach.call(document.querySelectorAll('input[type="password"]'), function (input) {
+    var wrap = document.createElement("span");
+    wrap.className = "pwfield";
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "pweye"; b.innerHTML = EYE;
+    b.setAttribute("aria-label", "Show password"); b.setAttribute("aria-pressed", "false");
+    b.addEventListener("click", function () {
+      var show = input.type === "password";
+      input.type = show ? "text" : "password";
+      b.innerHTML = show ? SHUT : EYE;
+      b.setAttribute("aria-label", show ? "Hide password" : "Show password");
+      b.setAttribute("aria-pressed", show ? "true" : "false");
+    });
+    wrap.appendChild(b);
+  });
+})();

@@ -492,3 +492,10 @@ main { overflow-x: clip; }
 .check input { width: 1.15rem; height: 1.15rem; accent-color: var(--planned); }
 .rowacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: var(--space-8); margin-top: var(--space-12); }
 .rowacts .btn { width: 100%; }
+
+/* Password fields: an eye button inside the right edge shows or hides the password. */
+.pwfield { position: relative; display: block; }
+.pwfield input { padding-right: calc(var(--target) + var(--space-4)); }
+.pweye { position: absolute; top: 0; right: 0; bottom: 0; width: var(--target); display: flex; align-items: center; justify-content: center; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.pweye:hover { color: var(--ink); }
+.pweye:focus-visible { outline: 2px solid var(--stamp); outline-offset: -4px; }

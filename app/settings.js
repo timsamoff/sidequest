@@ -283,7 +283,7 @@ export function renderSettings(page) {
   [["on", "On"], ["off", "Off"]].forEach(function (o) { var op = el("option", { value: o[0] }, o[1]); if ((o[0] === "on") === state.settings.animatedReroll) op.selected = true; ars.appendChild(op); });
   on(ars, "change", function () { state.settings.animatedReroll = ars.value === "on"; save(); });
   arw.appendChild(ars);
-  var fxw = el("div", { "class": "field" }); fxw.appendChild(el("label", { "for": "set-completion-fx" }, "Completion effects"));
+  var fxw = el("div", { "class": "field" }); fxw.appendChild(el("label", { "for": "set-completion-fx" }, "Quest completion effects"));
   var fxs = el("select", { id: "set-completion-fx", "class": "plain" });
   [["on", "On"], ["off", "Off"]].forEach(function (o) { var op = el("option", { value: o[0] }, o[1]); if ((o[0] === "on") === state.settings.completionFx) op.selected = true; fxs.appendChild(op); });
   on(fxs, "change", function () { state.settings.completionFx = fxs.value === "on"; save(); });
@@ -293,7 +293,7 @@ export function renderSettings(page) {
   [["on", "On"], ["off", "Off"]].forEach(function (o) { var op = el("option", { value: o[0] }, o[1]); if ((o[0] === "on") === state.settings.audio) op.selected = true; as.appendChild(op); });
   on(as, "change", function () { state.settings.audio = as.value === "on"; save(); });
   aw2.appendChild(as);
-  // Order on screen: Date format, Coin format, Splash screen on open, Theme, Animated burndown, Animated reroll, Completion effects, Sound effects.
+  // Order on screen: Date format, Coin format, Splash screen on open, Theme, Animated burndown, Animated reroll, Quest completion effects, Sound effects.
   [sw, tw, abw, arw, fxw, aw2].forEach(function (w) { ag2.appendChild(w); });
   appearanceBox.appendChild(ag2);
   root.appendChild(appearanceBox);

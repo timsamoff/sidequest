@@ -657,7 +657,7 @@ html { scrollbar-gutter: stable; }
 }
 select.status.questsel { width: auto; min-height: var(--control-select); padding: var(--space-2) var(--space-10); font-size: var(--text-sm); flex: none; }
 /* In the page title row the dropdown stays at the right edge of the row. */
-.titlerow select.questsel { margin-left: auto; }
+.titlerow select.questsel { margin-left: 0; }
 .dq { font-weight: 500; }
 .dstate { font-size: var(--text-sm); color: var(--muted); margin-left: var(--space-8); }
 .dstate.ok { color: var(--planned); }
@@ -856,8 +856,8 @@ li.tutorialtarget .qlink { text-decoration: underline; text-decoration-color: va
 
 /* Guild switcher: the open guild beside guild pages' titles, a strap like the website's clasp hanging from the
    leather, and the lining that drops down with the guild list. Both show only with more than one guild. */
-.viewguild { flex: none; align-self: center; margin-left: var(--space-8); font-size: var(--text-sm); color: var(--muted); white-space: nowrap; }
-.viewguild .gswatch, .gdotsmall { display: inline-block; width: .32em; height: .32em; margin: 0 .45em 0 .1em; border-radius: 50%; background: var(--gcolor, var(--guild-none)); vertical-align: middle; }
+.viewguild { flex: none; display: inline-flex; align-items: center; align-self: center; line-height: 1; font-size: var(--text-sm); color: var(--muted); white-space: nowrap; }
+.viewguild .gswatch, .gdotsmall, .pinswatch { display: inline-block; flex: none; width: 6px; height: 6px; margin: 0 var(--space-6) 0 0; border-radius: 50%; background: var(--gcolor, var(--guild-none)); vertical-align: middle; }
 .side .brandrow { z-index: 10; }
 .gstrap { position: absolute; z-index: 4; left: 50%; top: calc(100% - 32px); width: 44px; height: 72px; margin-left: -22px; padding: 4px 6px 8px; background: none; border: 0; min-height: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .gstrapart { position: absolute; inset: 4px 6px 8px; border-radius: var(--radius-track) var(--radius-track) 16px 16px; box-shadow: 0 3px 6px rgba(0, 0, 0, .35); transition: transform .2s linear; }
@@ -891,12 +891,14 @@ li.tutorialtarget .qlink { text-decoration: underline; text-decoration-color: va
   .app .topbar .gstrap:not([hidden]) { display: block; }
   .app:has(#mguildStrap:not([hidden])) .pagehead { padding-top: calc(var(--space-14) + 30px); }
 }
-.pinswatch { display: inline-block; flex: none; width: .55em; height: .55em; margin-left: var(--space-6); border-radius: 50%; background: var(--gcolor); box-shadow: 0 0 0 1px rgba(0, 0, 0, .35); }
+.tab .pinswatch { align-self: center; margin: 0 0 0 var(--space-6); }
 .actions .gswatch { display: inline-block; width: .6em; height: .6em; margin-right: var(--space-6); border-radius: 50%; background: var(--gcolor); box-shadow: 0 0 0 1px rgba(0, 0, 0, .35); }
 .guildshead { margin: var(--space-16) 0 var(--space-6); font-size: var(--text-100); }
 .guildrows { list-style: none; margin: 0; padding: 0; }
 .guildrows li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-8); padding: var(--space-8) 0; border-bottom: 1px solid var(--line); }
 .guildrows .actions { margin: 0; }
+.assignees { margin-top: var(--space-6); }
+.assignees li.hint { border-bottom: 0; }
 .guildinfo { display: flex; align-items: flex-start; min-width: 0; }
 .guildinfo .gdotsmall { margin-top: .62em; }
 .guildrole { display: block; margin-top: 0; }
@@ -1963,7 +1965,7 @@ var APP_NAME = "Sidequest";
 function S(v, max) { return typeof v === "string" ? v.slice(0, max || 500) : ""; }
 function st(id, text, done) { return { id: id, text: text, done: done === true }; }
 function task(id, block, questId, what, done, steps, extra) {
-  var t = { id: id, block: block, questId: questId, what: what, done: done, status: "Not started", notes: "", steps: steps || [], custom: false, start: "", due: "", est: 0, added: "", launch: false, milestone: false, issue: false };
+  var t = { id: id, block: block, questId: questId, what: what, done: done, status: "Not started", notes: "", steps: steps || [], custom: false, start: "", due: "", est: 0, added: "", launch: false, milestone: false, assignees: [], issue: false };
   if (extra) Object.keys(extra).forEach(function (k) { t[k] = extra[k]; });
   return t;
 }
@@ -2103,6 +2105,14 @@ function defaults() {
   };
 }
 
+// Guild members assigned to a task or issue, kept with their names so the page reads offline.
+function cleanAssignees(raw) {
+  var seen = {};
+  return (Array.isArray(raw) ? raw : []).filter(function (a) {
+    if (!a || typeof a.id !== "string" || !a.id || a.id.length > 64 || seen[a.id]) return false;
+    seen[a.id] = true; return true;
+  }).slice(0, 30).map(function (a) { return { id: a.id, name: S(a.name, 120) }; });
+}
 function guildTag(v) { return typeof v === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(v) ? v : ""; }
 var BLOCK_WORDS = ["Block", "Sprint", "Iteration", "Phase", "Week"];
 function guildDefaults() { return { start: iso(TODAY), days: 7, hist: {}, blockWord: "Sprint", wipLimit: 0, binDays: 30 }; }
@@ -2273,7 +2283,7 @@ function normalize(s) {
         custom: t.custom === true, launch: t.launch === true || wasStepLaunch, issue: t.issue === true,
         // A milestone needs a real due date to plot on the chart -- a Backlog
         // task (block 0) can never be one, even if saved data says otherwise.
-        milestone: t.milestone === true && b > 0 && t.issue !== true,
+        milestone: t.milestone === true && b > 0 && t.issue !== true, assignees: cleanAssignees(t.assignees),
         vault: validVault(t.vault || t.arch), doneAt: isISO(t.doneAt) ? t.doneAt : ""
       });
     });
@@ -4256,6 +4266,7 @@ function confirmDialog(title, text, label, onConfirm) {
 
 
 
+
 var GUILD_COLORS = [["brass", "Brass"], ["blue", "Blue"], ["red", "Red"], ["green", "Green"], ["plum", "Plum"], ["orange", "Orange"]];
 
 function guildColor(c) { return GUILD_COLORS.some(function (x) { return x[0] === c; }) ? "var(--guild-" + c + ")" : "var(--guild-none)"; }
@@ -4455,6 +4466,27 @@ function transferDialog(g) {
           confirmDialog("Make " + m.displayName + " Guildmaster?", m.displayName + " will lead " + g.name + ", and only they can give it back.", "Transfer guild", function () {
             account.transferGuild(g.id, m.userId).then(function (err) { report(err, m.displayName + " is now Guildmaster of " + g.name + "."); });
           });
+        }));
+      });
+      acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Cancel"), "click", closeModal));
+      body.appendChild(acts);
+    });
+  });
+}
+
+// Picks guild members to assign to a task or issue; those already assigned aren't offered.
+function assignDialog(t, tag) {
+  account.guildMembers(tag).then(function (members) {
+    if (!members) { notify(OFFLINE, null, "problem"); return; }
+    var open = members.filter(function (m) { return !t.assignees.some(function (a) { return a.id === m.userId; }); });
+    if (!open.length) { notify("Everyone in this guild is already assigned."); return; }
+    openModal("Assign", function (body) {
+      body.appendChild(el("p", { "class": "first" }, "Who should work on \u201c" + t.what + "\u201d?"));
+      var acts = el("div", { "class": "actions" });
+      open.forEach(function (m) {
+        acts.appendChild(on(el("button", { type: "button", "class": "small" }, m.displayName), "click", function () {
+          t.assignees.push({ id: m.userId, name: m.displayName.slice(0, 120) });
+          closeModal(); changed(); notify("Assigned " + m.displayName + ".");
         }));
       });
       acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Cancel"), "click", closeModal));
@@ -5005,6 +5037,7 @@ function dropEntry(e) {
 }
 
 function restoreEntry(e) {
+  if (e.kind === "quest" && !leadsGuild(guildOf(e.item))) { notify("Only the Guildmaster can restore a guild\u2019s vaulted quests.", null, "problem"); return; }
   if (e.kind === "quest" && questNameTaken(e.item.name, e.item.id)) { notify("A quest named “" + e.item.name + "” already exists. Rename that one first, then restore this one.", null, "problem"); return; }
   e.item.vault = null;
   // Reverses vaultQuest()'s task cascade, or the quest comes back empty.
@@ -6043,7 +6076,7 @@ function helpTopics() {
       ">You can also choose what to call a stretch of work: Block, Sprint, Iteration, Phase, or Week.",
       ">**Warn when quests in progress exceed:** Set the maximum number of quests you want to have in progress at a time. If you try to move another quest to **In progress** beyond that number, Sidequest warns you. You can still proceed.",
       ">**Quests begin gathering dust after:** Set how long a quest in progress can go without progress before it displays a **Gathering dust** badge.",
-      "**Appearance and formats:** These settings include **Date format**, **Coin format** (1,234.56 or 1.234,56), **Splash screen on open** (on/off), **Theme** (light and dark mode), **Animated burndown** (on/off), **Animated reroll** (on/off), **Completion effects** (on/off), and **Sound effects** (on/off).",
+      "**Appearance and formats:** These settings include **Date format**, **Coin format** (1,234.56 or 1.234,56), **Splash screen on open** (on/off), **Theme** (light and dark mode), **Animated burndown** (on/off), **Animated reroll** (on/off), **Quest completion effects** (on/off), and **Sound effects** (on/off).",
       "**Bin:** Set how long the **Bin** keeps quests and ideas before it permanently deletes them: 7, 30, 60, or 90 days.",
       "**Install Sidequest:** If you’re using Sidequest on the web, you can install it to your device. iPhones and iPads don’t show this button: in Safari, Chrome, or Firefox, tap **Share**, then **Add to Home Screen**. The installed version works offline and displays a **Refresh** button in the top bar.",
       ">On an iPhone or iPad, the installed app and browser store data separately and don’t sync. Choose one and stick with it. To switch between them, save a backup in one and restore it in the other.",
@@ -6868,11 +6901,27 @@ function buildDetail(t, inline, readOnly) {
     on(ta, "input", function () { t.notes = ta.value.slice(0, 10000); save(true); });
     box.appendChild(ta);
   }
+  // In a shared guild, a task or issue can be assigned to any of its members.
+  var taskGuild = guildOf(findQuest(t.questId)), assignable = !!taskGuild && !!account.user;
+  if (assignable) {
+    box.appendChild(el("h3", null, "Assignees"));
+    var al = el("ul", { "class": "guildrows assignees" });
+    if (!t.assignees.length) al.appendChild(el("li", { "class": "hint" }, "No assignees"));
+    t.assignees.forEach(function (a) {
+      var li = el("li"); li.appendChild(el("span", null, a.name));
+      if (!readOnly) li.appendChild(on(el("button", { type: "button", "class": "small", title: "Take " + a.name + " off this " + (t.issue ? "issue" : "task") }, "Unassign"), "click", function () {
+        t.assignees = t.assignees.filter(function (x) { return x.id !== a.id; }); changed(); notify("Unassigned " + a.name + ".");
+      }));
+      al.appendChild(li);
+    });
+    box.appendChild(al);
+  }
   if (inline || !readOnly) {
     var ar = el("div", { "class": "actions", style: "margin-top:14px" });
     if (readOnly) {
       // Nothing to offer here -- the quest page's Restore button is the one way back to editing.
     } else {
+      if (assignable) ar.appendChild(on(el("button", { type: "button", "class": "small", title: "Assign guild members to this " + (t.issue ? "issue" : "task") }, "Assign"), "click", function () { assignDialog(t, taskGuild); }));
       if (t.issue) {
         // An issue is never a milestone.
       } else if (t.block === 0) {
@@ -7200,7 +7249,7 @@ function renderQuestPage(root, id) {
 
   // The status dropdown is in the page title row (app.js); only a vaulted quest needs a button here.
   var ar = el("div", { "class": "actions questactions", style: "margin-top:14px" });
-  if (readOnly) ar.appendChild(on(el("button", { type: "button", "class": "small primary", title: "Bring back to Quests" }, "Restore"), "click", function () { restoreEntry({ kind: "quest", list: "quests", item: p }); }));
+  if (readOnly && leadsGuild(guildOf(p))) ar.appendChild(on(el("button", { type: "button", "class": "small primary", title: "Bring back to Quests" }, "Restore"), "click", function () { restoreEntry({ kind: "quest", list: "quests", item: p }); }));
   if (!readOnly && multiGuild()) {
     ar.appendChild(on(el("button", { type: "button", "class": "small", title: "Copy this quest and its tasks into another guild" }, "Copy to guild"), "click", function () {
       pickGuild("Copy to guild", "Copy “" + p.name + "” and its tasks into which guild? This quest stays where it is.", function (g) { copyQuestTo(p, g); }, guildOf(p));
@@ -7583,7 +7632,7 @@ function renderSettings(page) {
   [["on", "On"], ["off", "Off"]].forEach(function (o) { var op = el("option", { value: o[0] }, o[1]); if ((o[0] === "on") === state.settings.animatedReroll) op.selected = true; ars.appendChild(op); });
   on(ars, "change", function () { state.settings.animatedReroll = ars.value === "on"; save(); });
   arw.appendChild(ars);
-  var fxw = el("div", { "class": "field" }); fxw.appendChild(el("label", { "for": "set-completion-fx" }, "Completion effects"));
+  var fxw = el("div", { "class": "field" }); fxw.appendChild(el("label", { "for": "set-completion-fx" }, "Quest completion effects"));
   var fxs = el("select", { id: "set-completion-fx", "class": "plain" });
   [["on", "On"], ["off", "Off"]].forEach(function (o) { var op = el("option", { value: o[0] }, o[1]); if ((o[0] === "on") === state.settings.completionFx) op.selected = true; fxs.appendChild(op); });
   on(fxs, "change", function () { state.settings.completionFx = fxs.value === "on"; save(); });
@@ -7593,7 +7642,7 @@ function renderSettings(page) {
   [["on", "On"], ["off", "Off"]].forEach(function (o) { var op = el("option", { value: o[0] }, o[1]); if ((o[0] === "on") === state.settings.audio) op.selected = true; as.appendChild(op); });
   on(as, "change", function () { state.settings.audio = as.value === "on"; save(); });
   aw2.appendChild(as);
-  // Order on screen: Date format, Coin format, Splash screen on open, Theme, Animated burndown, Animated reroll, Completion effects, Sound effects.
+  // Order on screen: Date format, Coin format, Splash screen on open, Theme, Animated burndown, Animated reroll, Quest completion effects, Sound effects.
   [sw, tw, abw, arw, fxw, aw2].forEach(function (w) { ag2.appendChild(w); });
   appearanceBox.appendChild(ag2);
   root.appendChild(appearanceBox);
@@ -8331,7 +8380,8 @@ function renderVault(root) {
     info.appendChild(el("p", { "class": "hint", style: "margin-top:4px" }, (e.item.vault.why === "done" ? "Completed " : "Vaulted ") + fmtY(parseISO(e.item.vault.at))));
     row.appendChild(info);
     var acts = el("div", { "class": "li-actions" });
-    acts.appendChild(on(el("button", { type: "button", "class": "small primary", title: "Restore this " + e.kind }, "Restore"), "click", function () { restoreEntry(e); }));
+    // In a shared guild only the Guildmaster brings a vaulted quest back.
+    if (e.kind !== "quest" || leadsGuild(guildOf(e.item))) acts.appendChild(on(el("button", { type: "button", "class": "small primary", title: "Restore this " + e.kind }, "Restore"), "click", function () { restoreEntry(e); }));
     // In a shared guild only the Guildmaster deletes; a member hides the quest from their own Vault.
     if (e.hidden) acts.appendChild(on(el("button", { type: "button", "class": "small", title: "Show this quest in your Vault again" }, "Unhide"), "click", function () { unhideEntry(e); }));
     else if (e.kind === "quest" && !leadsGuild(guildOf(e.item))) acts.appendChild(on(el("button", { type: "button", "class": "small", title: "Hide this quest from your Vault; the guild keeps it" }, "Hide"), "click", function () { hideEntry(e); }));

@@ -64,6 +64,8 @@ export function authorize(c, ctx, store) {
   if (ctx.role === "guildmaster") return null;
   if (c.coll == null) return c.path && c.path[0] === "guild" && c.path[1] === "hist" ? null : "guildmaster_only";
   if (c.coll === "bin") return "guildmaster_only";
+  // Vaulting is open to members; bringing a quest back out of the Vault is the Guildmaster's.
+  if (c.coll === "quests" && c.path && c.path[0] === "vault" && (c.type === "unset" || c.value === null)) return "guildmaster_only";
   if (c.coll === "quests" && c.type === "remove") {
     const rec = store ? getRec(store, "quests", c.id) : null;
     if (rec && rec.data.status === "candidate" && rec.data.by && rec.data.by === ctx.userId) return null;

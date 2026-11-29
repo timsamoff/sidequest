@@ -212,3 +212,15 @@ test("guild rules: personal records are refused outside the personal guild", () 
   const s2 = makeStore();
   assert.ok(C.receive(s2, A, [{ n: 1, type: "create", coll: "errands", id: "e1", record: { id: "e1" } }], ME, NOW).results[0].ok);
 });
+
+test("guild rules: a member can vault a quest but only the Guildmaster can bring it back", () => {
+  const s = makeStore();
+  const GM = { userId: "gm", role: "guildmaster", personal: false }, MEM = { userId: "m1", role: "member", personal: false };
+  C.receive(s, A, [Object.assign({ n: 1 }, create("q1"))], GM, NOW);
+  const r = C.receive(s, B, [
+    { n: 1, type: "set", coll: "quests", id: "q1", path: ["vault"], value: { at: "2026-11-28", why: "removed" } },
+    { n: 2, type: "set", coll: "quests", id: "q1", path: ["vault"], value: null }
+  ], MEM, NOW);
+  assert.deepEqual(r.results.map((x) => x.ok ? "ok" : x.reason), ["ok", "guildmaster_only"]);
+  assert.ok(C.receive(s, A, [{ n: 2, type: "set", coll: "quests", id: "q1", path: ["vault"], value: null }], GM, NOW).results[0].ok);
+});

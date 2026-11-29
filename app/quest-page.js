@@ -1,6 +1,6 @@
 /* a quest's page and the task detail */
 import { go, renderView } from "./app.js";
-import { account, guildOf, multiGuild } from "./guild-view.js";
+import { account, guildOf, multiGuild, leadsGuild } from "./guild-view.js";
 import { questRangeBlock } from "./chart.js";
 import { TODAY, fmt, fmtY, iso, parseISO } from "./dates.js";
 import { decisionDialog, decisionEditDialog, formDialog, issueDialog, linkQuestDialog, openModal, slipDialog, taskDialog } from "./dialogs.js";
@@ -9,7 +9,7 @@ import { autosize, emailField, editInline, el, formatMoney, helpLink, moneyInput
 import { buildExportSnapshot, exportFileName, exportHasIssues, exportSides, renderExportDocument } from "./export.js";
 import { saveFile } from "./files.js";
 import { canMoveQuest, copyQuestTo, moveQuestTo, removeNow, restoreEntry } from "./lifecycle.js";
-import { pickGuild } from "./guilds-ui.js";
+import { pickGuild, assignDialog } from "./guilds-ui.js";
 import { blockForDate, dateProblems, decisionFor, dispQuest, estimateWarning, findQuest, fmtHoursLong, isClosed, isDusty, isLate, launchItems, linkedQuests, liveQuests, pset, questEstimate, questMeta, questTasks, setStatus, short, sortTasks, syncFromSteps, taskEnd, taskStart, unlinkQuests, wd, wl } from "./model.js";
 import { STATUSES, UNPURSUED, changed, isISO, save, state, ui } from "./state.js";
 import { addedChip, burnParts, stepsAndEst, wireMilestoneDiamonds, withHelp } from "./views.js";
@@ -345,11 +345,27 @@ export function buildDetail(t, inline, readOnly) {
     on(ta, "input", function () { t.notes = ta.value.slice(0, 10000); save(true); });
     box.appendChild(ta);
   }
+  // In a shared guild, a task or issue can be assigned to any of its members.
+  var taskGuild = guildOf(findQuest(t.questId)), assignable = !!taskGuild && !!account.user;
+  if (assignable) {
+    box.appendChild(el("h3", null, "Assignees"));
+    var al = el("ul", { "class": "guildrows assignees" });
+    if (!t.assignees.length) al.appendChild(el("li", { "class": "hint" }, "No assignees"));
+    t.assignees.forEach(function (a) {
+      var li = el("li"); li.appendChild(el("span", null, a.name));
+      if (!readOnly) li.appendChild(on(el("button", { type: "button", "class": "small", title: "Take " + a.name + " off this " + (t.issue ? "issue" : "task") }, "Unassign"), "click", function () {
+        t.assignees = t.assignees.filter(function (x) { return x.id !== a.id; }); changed(); notify("Unassigned " + a.name + ".");
+      }));
+      al.appendChild(li);
+    });
+    box.appendChild(al);
+  }
   if (inline || !readOnly) {
     var ar = el("div", { "class": "actions", style: "margin-top:14px" });
     if (readOnly) {
       // Nothing to offer here -- the quest page's Restore button is the one way back to editing.
     } else {
+      if (assignable) ar.appendChild(on(el("button", { type: "button", "class": "small", title: "Assign guild members to this " + (t.issue ? "issue" : "task") }, "Assign"), "click", function () { assignDialog(t, taskGuild); }));
       if (t.issue) {
         // An issue is never a milestone.
       } else if (t.block === 0) {
@@ -677,7 +693,7 @@ export function renderQuestPage(root, id) {
 
   // The status dropdown is in the page title row (app.js); only a vaulted quest needs a button here.
   var ar = el("div", { "class": "actions questactions", style: "margin-top:14px" });
-  if (readOnly) ar.appendChild(on(el("button", { type: "button", "class": "small primary", title: "Bring back to Quests" }, "Restore"), "click", function () { restoreEntry({ kind: "quest", list: "quests", item: p }); }));
+  if (readOnly && leadsGuild(guildOf(p))) ar.appendChild(on(el("button", { type: "button", "class": "small primary", title: "Bring back to Quests" }, "Restore"), "click", function () { restoreEntry({ kind: "quest", list: "quests", item: p }); }));
   if (!readOnly && multiGuild()) {
     ar.appendChild(on(el("button", { type: "button", "class": "small", title: "Copy this quest and its tasks into another guild" }, "Copy to guild"), "click", function () {
       pickGuild("Copy to guild", "Copy “" + p.name + "” and its tasks into which guild? This quest stays where it is.", function (g) { copyQuestTo(p, g); }, guildOf(p));

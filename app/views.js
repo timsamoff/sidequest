@@ -615,7 +615,8 @@ export function renderVault(root) {
     info.appendChild(el("p", { "class": "hint", style: "margin-top:4px" }, (e.item.vault.why === "done" ? "Completed " : "Vaulted ") + fmtY(parseISO(e.item.vault.at))));
     row.appendChild(info);
     var acts = el("div", { "class": "li-actions" });
-    acts.appendChild(on(el("button", { type: "button", "class": "small primary", title: "Restore this " + e.kind }, "Restore"), "click", function () { restoreEntry(e); }));
+    // In a shared guild only the Guildmaster brings a vaulted quest back.
+    if (e.kind !== "quest" || leadsGuild(guildOf(e.item))) acts.appendChild(on(el("button", { type: "button", "class": "small primary", title: "Restore this " + e.kind }, "Restore"), "click", function () { restoreEntry(e); }));
     // In a shared guild only the Guildmaster deletes; a member hides the quest from their own Vault.
     if (e.hidden) acts.appendChild(on(el("button", { type: "button", "class": "small", title: "Show this quest in your Vault again" }, "Unhide"), "click", function () { unhideEntry(e); }));
     else if (e.kind === "quest" && !leadsGuild(guildOf(e.item))) acts.appendChild(on(el("button", { type: "button", "class": "small", title: "Hide this quest from your Vault; the guild keeps it" }, "Hide"), "click", function () { hideEntry(e); }));

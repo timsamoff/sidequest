@@ -294,7 +294,7 @@ ok(!html.includes("project-schedule-v"), "uses its own storage keys");
   ok(!helpText.includes("Mark done") && !helpText.includes("archive completed tasks") && !helpText.includes("View beside its name") && !helpText.includes("with its circle"), "Help no longer describes buttons and settings that were removed");
   const staleHelp = ["default start date", "Show backup text", "Restore from text", "copy your data as text", "Sprint 1", "Where things stand", "Next slot", "what used to be called", "used to be called a project", "Completion FX"];
   ok(staleHelp.every(ph => !helpText.includes(ph)), "Help does not describe things that were removed (" + staleHelp.filter(ph => helpText.includes(ph)).join(", ") + ")");
-  const coveredHelp = ["Quest details", "Quest giver export", "Bounty", "Slip schedule", "Forecast", "Ideal", "Actual", "Gathering dust", "Make milestone", "Launch critical", "Coin format", "Completion effects", "Sound effects", "Refresh", "stretch of work", "Backup and restore", "Start fresh", "Link quest", "Make quest", "Splash screen on open", "Main menu"];
+  const coveredHelp = ["Quest details", "Quest giver export", "Bounty", "Slip schedule", "Forecast", "Ideal", "Actual", "Gathering dust", "Make milestone", "Launch critical", "Coin format", "Quest completion effects", "Sound effects", "Refresh", "stretch of work", "Backup and restore", "Start fresh", "Link quest", "Make quest", "Splash screen on open", "Main menu"];
   ok(coveredHelp.every(ph => helpText.includes(ph)), "the guide covers the features it should (missing: " + coveredHelp.filter(ph => !helpText.includes(ph)).join(", ") + ")");
   ok(!/—/.test(helpText) && !helpText.includes("--"), "Help has no em dashes, real or double-hyphen");
   ok(!/[A-Za-z]'[A-Za-z]/.test(helpText), "Help uses smart apostrophes, not straight ones, in contractions and possessives");
@@ -2759,7 +2759,7 @@ async function exportClick(k, projectName) {
   const sel = k.$("set-coin");
   ok(!!sel && sel.value === "us" && [...sel.options].map(o => o.textContent).join() === "1,234.56,1.234,56", "Options has a Coin format setting that defaults to US");
   const order = [...k.d.querySelectorAll("#view .setgrid label")].map(l => l.textContent);
-  ok(order.slice(order.indexOf("Date format"), order.indexOf("Date format") + 8).join() === "Date format,Coin format,Splash screen on open,Theme,Animated burndown,Animated reroll,Completion effects,Sound effects", "the Appearance settings read Date format, Coin, Splash screen on open, Theme, Animated burndown, Animated reroll, Completion effects, Sound effects");
+  ok(order.slice(order.indexOf("Date format"), order.indexOf("Date format") + 8).join() === "Date format,Coin format,Splash screen on open,Theme,Animated burndown,Animated reroll,Quest completion effects,Sound effects", "the Appearance settings read Date format, Coin, Splash screen on open, Theme, Animated burndown, Animated reroll, Quest completion effects, Sound effects");
   sel.value = "eu"; k.fire(sel);
   ok(k.saved().settings.coinFormat === "eu", "choosing European saves");
   k.tab("projects"); k.click(k.btn(k.$("view"), "Sample Website"));

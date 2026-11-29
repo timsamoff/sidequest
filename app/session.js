@@ -440,7 +440,7 @@ function inviteSignedOut() {
   var token = pendingInvite();
   if (!token) return;
   previewInvite(token).then(function (p) {
-    if (p.error || p.status !== "ok") { dropInvite(); inviteNote("Invite", p.error || GONE[p.status] + (p.guild && p.guild.guildmaster ? " Ask " + p.guild.guildmaster + " for a new link." : "")); return; }
+    if (p.error || p.status !== "ok") { dropInvite(); inviteNote("Invite", p.error || GONE[p.status] + " Ask the sender for a new link."); return; }
     openModal("Join " + p.guild.name + "?", function (body) {
       body.appendChild(el("p", { "class": "first" }, "You\u2019re invited to join " + p.guild.name + (p.guild.guildmaster ? ", led by " + p.guild.guildmaster : "") + ". Sign in or create an account to join. The invite waits here until you come back."));
       var acts = el("div", { "class": "actions" });
@@ -457,7 +457,7 @@ function inviteSignedIn() {
   var token = pendingInvite();
   if (!token) return;
   previewInvite(token).then(function (p) {
-    if (p.error || p.status !== "ok") { dropInvite(); inviteNote("Invite", p.error || GONE[p.status] + (p.guild && p.guild.guildmaster ? " Ask " + p.guild.guildmaster + " for a new link." : "")); return; }
+    if (p.error || p.status !== "ok") { dropInvite(); inviteNote("Invite", p.error || GONE[p.status] + " Ask the sender for a new link."); return; }
     if (engines[p.guild.id]) { dropInvite(); switchGuild(p.guild.id); notify("You\u2019re already in " + p.guild.name + "."); return; }
     openModal("Join " + p.guild.name + "?", function (body) {
       body.appendChild(el("p", { "class": "first" }, (p.guild.guildmaster ? p.guild.guildmaster + " invited you to " : "You\u2019re invited to ") + p.guild.name + ". Its quests will sync to your devices, and you can leave at any time from Options."));

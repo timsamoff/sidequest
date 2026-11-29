@@ -4,6 +4,7 @@ import { account, ALL_GUILDS, openGuild, guildChoices, multiGuild, PERSONAL_NAME
 import { $, el, on, setMsg, notify } from "./dom.js";
 import { openModal, closeModal, confirmDialog } from "./dialogs.js";
 import { fmtY } from "./dates.js";
+import { changed } from "./state.js";
 
 export var GUILD_COLORS = [["brass", "Brass"], ["blue", "Blue"], ["red", "Red"], ["green", "Green"], ["plum", "Plum"], ["orange", "Orange"]];
 
@@ -204,6 +205,27 @@ function transferDialog(g) {
           confirmDialog("Make " + m.displayName + " Guildmaster?", m.displayName + " will lead " + g.name + ", and only they can give it back.", "Transfer guild", function () {
             account.transferGuild(g.id, m.userId).then(function (err) { report(err, m.displayName + " is now Guildmaster of " + g.name + "."); });
           });
+        }));
+      });
+      acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Cancel"), "click", closeModal));
+      body.appendChild(acts);
+    });
+  });
+}
+
+// Picks guild members to assign to a task or issue; those already assigned aren't offered.
+export function assignDialog(t, tag) {
+  account.guildMembers(tag).then(function (members) {
+    if (!members) { notify(OFFLINE, null, "problem"); return; }
+    var open = members.filter(function (m) { return !t.assignees.some(function (a) { return a.id === m.userId; }); });
+    if (!open.length) { notify("Everyone in this guild is already assigned."); return; }
+    openModal("Assign", function (body) {
+      body.appendChild(el("p", { "class": "first" }, "Who should work on \u201c" + t.what + "\u201d?"));
+      var acts = el("div", { "class": "actions" });
+      open.forEach(function (m) {
+        acts.appendChild(on(el("button", { type: "button", "class": "small" }, m.displayName), "click", function () {
+          t.assignees.push({ id: m.userId, name: m.displayName.slice(0, 120) });
+          closeModal(); changed(); notify("Assigned " + m.displayName + ".");
         }));
       });
       acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Cancel"), "click", closeModal));

@@ -178,6 +178,7 @@ export function dropEntry(e) {
 }
 
 export function restoreEntry(e) {
+  if (e.kind === "quest" && !leadsGuild(guildOf(e.item))) { notify("Only the Guildmaster can restore a guild\u2019s vaulted quests.", null, "problem"); return; }
   if (e.kind === "quest" && questNameTaken(e.item.name, e.item.id)) { notify("A quest named “" + e.item.name + "” already exists. Rename that one first, then restore this one.", null, "problem"); return; }
   e.item.vault = null;
   // Reverses vaultQuest()'s task cascade, or the quest comes back empty.
