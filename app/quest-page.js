@@ -53,7 +53,7 @@ export function guestDialog(p) {
       var row = el("div", { "class": "actions" });
       var exp = el("select", { "class": "plain", "aria-label": "Link expires", style: "width:auto" });
       [[0, "Never expires"], [7, "Expires in 7 days"], [30, "Expires in 30 days"], [90, "Expires in 90 days"]].forEach(function (d) { exp.appendChild(el("option", { value: String(d[0]) }, d[1])); });
-      var make = el("button", { type: "button", "class": "small primary" }, "Create guest link");
+      var make = el("button", { type: "button", "class": "small primary", title: "Make a read-only link to this quest" }, "Create guest link");
       var msg = el("p", { "class": "msg", role: "alert" });
       on(make, "click", function () {
         var opts = { preparedBy: !sides.by || boxes.by.checked, preparedFor: !sides.forWhom || boxes.forWhom.checked, issues: !!(boxes.issues && boxes.issues.checked) };
@@ -79,10 +79,10 @@ export function guestDialog(p) {
           info.appendChild(el("span", { "class": "hint guildrole" }, l.expiresAt ? "Expires " + fmtY(l.expiresAt) : "No expiry"));
           li.appendChild(info);
           var acts = el("div", { "class": "actions" });
-          acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Copy"), "click", function () {
+          acts.appendChild(on(el("button", { type: "button", "class": "small", title: "Copy this link" }, "Copy"), "click", function () {
             if (window.navigator.clipboard) window.navigator.clipboard.writeText(l.url).then(function () { notify("Guest link copied."); });
           }));
-          if (l.canRevoke) acts.appendChild(on(el("button", { type: "button", "class": "small danger" }, "Revoke"), "click", function () {
+          if (l.canRevoke) acts.appendChild(on(el("button", { type: "button", "class": "small danger", title: "Stop this guest link from working" }, "Revoke"), "click", function () {
             account.revokeGuestLink(guildOf(p), l.token).then(function (err) { if (err) notify(err, null, "problem"); else { notify("Guest link revoked."); render(); } });
           }));
           li.appendChild(acts); list.appendChild(li);
@@ -100,11 +100,11 @@ function linkBox(url, label, copiedText, shareTitle) {
   var copied = el("p", { "class": "msg okmsg", role: "status" });
   wrap.appendChild(input); wrap.appendChild(copied);
   var acts = el("div", { "class": "actions" });
-  acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Copy link"), "click", function () {
+  acts.appendChild(on(el("button", { type: "button", "class": "small", title: "Copy this link" }, "Copy link"), "click", function () {
     if (window.navigator.clipboard) window.navigator.clipboard.writeText(url).then(function () { copied.textContent = copiedText; }, function () { input.select(); });
     else input.select();
   }));
-  if (window.navigator.share) acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Share"), "click", function () {
+  if (window.navigator.share) acts.appendChild(on(el("button", { type: "button", "class": "small", title: "Share this link" }, "Share"), "click", function () {
     window.navigator.share({ title: shareTitle, url: url }).catch(function () { /* closed */ });
   }));
   wrap.appendChild(acts);

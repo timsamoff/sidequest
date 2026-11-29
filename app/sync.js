@@ -124,6 +124,34 @@ export function mergeDevice(acct, dev) {
   return out;
 }
 
+// A short mark of a copy's records, to tell whether it changed while signed out.
+export function recordsMark(s) {
+  var text = JSON.stringify([s.quests, s.tasks, s.decisions, s.workshop, s.jobs], function (k, v) {
+    if (!plain(v)) return v;
+    var sorted = {};
+    Object.keys(v).sort().forEach(function (key) { sorted[key] = v[key]; });
+    return sorted;
+  });
+  var h = 0x811c9dc5;
+  for (var i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(36) + ":" + text.length;
+}
+
+// Which copy a sign-in uses, so one account's data never reaches another. `kept` is sign-out's
+// tag, `aside` this account's set-aside copy, and `blank` what a fresh browser holds.
+export function signInCopy(userId, local, kept, aside, blank, localIsBlank) {
+  var other = !!kept && kept.userId !== userId;
+  var changed = !!kept && recordsMark(local) !== kept.mark;
+  var device = !aside ? (other ? blank : local) : (other || localIsBlank || (kept && !changed)) ? aside : mergeDevice(aside, local);
+  return {
+    device: device,
+    // This account's own copy with nothing new in it, so the account loads without asking.
+    settled: !!kept && !other && !changed && !aside,
+    // The account whose changed copy must be stored apart before this sign-in replaces it.
+    setAside: other && changed ? kept.userId : null
+  };
+}
+
 // Longest increasing run of `seq`, returned as the set of its positions; those records keep their place.
 function lisPositions(seq) {
   var tails = [], prev = new Array(seq.length);

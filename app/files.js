@@ -3,7 +3,7 @@ import { applyTheme, renderAll, replaySplash } from "./app.js";
 import { DAY, TODAY, fmtY, iso, parseISO } from "./dates.js";
 import { closeModal, confirmDialog, openModal } from "./dialogs.js";
 import { el, inClaude, isHosted, notify, on, playSfx, setMsg } from "./dom.js";
-import { normalize, save, setState, state, ui, withSharedGuilds } from "./state.js";
+import { normalize, save, setState, state, ui, withSharedGuilds, forgetKeptCopy } from "./state.js";
 
 /* backup */
 // The Claude version saves through its own downloads capability. Elsewhere the
@@ -112,8 +112,9 @@ export function saveFile(name, text, mime, desc, ext, onSaved) {
 }
 
 // The file records today as its own backup date, so restoring from it starts the reminder fresh.
-export function backupJSON() {
-  return JSON.stringify(Object.assign({}, state, { settings: Object.assign({}, state.settings, { lastBackup: iso(TODAY) }) }), null, 2);
+export function backupJSON(from) {
+  var s = from || state;
+  return JSON.stringify(Object.assign({}, s, { settings: Object.assign({}, s.settings, { lastBackup: iso(TODAY) }) }), null, 2);
 }
 
 export var BACKUP_REMIND_DAYS = 14;
@@ -160,10 +161,10 @@ export function restoreBackupFile(file, msg) {
       "This backup holds " + np + (np === 1 ? " quest" : " quests") + " and " + nt + (nt === 1 ? " task" : " tasks") + ". Restoring replaces everything in Sidequest" + (isHosted() ? "" : " on this device") + ": all current quests, tasks, notes, history, and settings. You will have a few seconds to undo it.",
       "Restore backup", function () {
         if (state.settings.audio) playSfx("../assets/sfx/restoreBackup.mp3");
-        var before = JSON.stringify(state);
+        var before = JSON.stringify(state), retag = forgetKeptCopy();
         setState(withSharedGuilds(next)); ui.sel = null; ui.detail = false; applyTheme(); save(); renderAll();
         replaySplash();
-        notify("Backup restored.", function () { setState(normalize(JSON.parse(before))); ui.sel = null; ui.detail = false; applyTheme(); save(); renderAll(); });
+        notify("Backup restored.", function () { retag(); setState(normalize(JSON.parse(before))); ui.sel = null; ui.detail = false; applyTheme(); save(); renderAll(); });
       });
   };
   r.readAsText(file);

@@ -472,6 +472,13 @@ export var ACCOUNT_KEY = "sidequest-account";
 export function accountMarker() {
   try { var v = JSON.parse(window.localStorage.getItem(ACCOUNT_KEY) || "null"); return v && typeof v.userId === "string" ? v : null; } catch (e) { return null; }
 }
+// Whose copy sign-out left here. Replacing the data clears it, and the result puts it back.
+export var KEPT_KEY = "sidequest-kept-copy";
+export function forgetKeptCopy() {
+  var raw = null;
+  try { raw = window.localStorage.getItem(KEPT_KEY); window.localStorage.removeItem(KEPT_KEY); } catch (e) { /* ignore */ }
+  return function () { if (raw) { try { window.localStorage.setItem(KEPT_KEY, raw); } catch (e) { /* no room */ } } };
+}
 // Signed in, saves wait until the guild copies have loaded, so sample data at boot is never uploaded.
 var holdSaves = accountMarker() !== null, syncSave = null;
 export function savesHeld() { return holdSaves; }

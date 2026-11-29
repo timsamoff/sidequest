@@ -58,7 +58,7 @@ function closeLining() {
 }
 
 function item(list, label, sub, tag, color, current, unseen) {
-  var li = el("li"), b = el("button", { type: "button" });
+  var li = el("li"), b = el("button", { type: "button", title: tag === ALL_GUILDS ? "View quests from all guilds" : "View " + label });
   if (current) b.setAttribute("aria-current", "true");
   var sw = el("span", { "class": "gswatch", "aria-hidden": "true" }); sw.style.setProperty("--gcolor", color); b.appendChild(sw);
   var t = el("span", { "class": "gtext" }, label);
@@ -117,13 +117,13 @@ export function pickGuild(title, intro, onPick, except) {
     body.appendChild(el("p", { "class": "first" }, intro));
     var acts = el("div", { "class": "actions" });
     list.forEach(function (c) {
-      var g = guildByTag(c.tag), b = el("button", { type: "button", "class": "small" + (c.tag === open ? " primary" : "") });
+      var g = guildByTag(c.tag), b = el("button", { type: "button", "class": "small" + (c.tag === open ? " primary" : ""), title: "Choose " + c.name });
       var sw = el("span", { "class": "gswatch", "aria-hidden": "true" }); sw.style.setProperty("--gcolor", guildColor(g && g.color));
       b.appendChild(sw); b.appendChild(document.createTextNode(c.name));
       on(b, "click", function () { closeModal(); onPick(c.tag); });
       acts.appendChild(b);
     });
-    acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Cancel"), "click", closeModal));
+    acts.appendChild(on(el("button", { type: "button", "class": "small", title: "Cancel" }, "Cancel"), "click", closeModal));
     body.appendChild(acts);
   });
 }
@@ -154,7 +154,7 @@ function guildForm(title, intro, initial, submitLabel, submit) {
     body.appendChild(c);
     var msg = el("p", { "class": "msg", role: "alert" }); body.appendChild(msg);
     var acts = el("div", { "class": "actions", style: "margin-top:6px" });
-    var go = el("button", { type: "button", "class": "small primary" }, submitLabel);
+    var go = el("button", { type: "button", "class": "small primary", title: submitLabel }, submitLabel);
     on(go, "click", function () {
       var v = name.value.trim();
       if (!v) {
@@ -169,7 +169,7 @@ function guildForm(title, intro, initial, submitLabel, submit) {
       });
     });
     acts.appendChild(go);
-    acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Cancel"), "click", closeModal));
+    acts.appendChild(on(el("button", { type: "button", "class": "small", title: "Cancel" }, "Cancel"), "click", closeModal));
     body.appendChild(acts);
   });
 }
@@ -180,8 +180,8 @@ export function newGuildDialog() {
     openModal("Add guild", function (body) {
       body.appendChild(el("p", { "class": "first" }, "More guilds come with the paid plan, along with inviting other adventurers into them. Your Personal Sidequest and one guild you’re invited to are free."));
       var acts = el("div", { "class": "actions" });
-      acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Close"), "click", closeModal));
-      acts.appendChild(el("a", { "class": "btnlink small primary", href: "account.html" }, "See the paid plan"));
+      acts.appendChild(on(el("button", { type: "button", "class": "small", title: "Close" }, "Close"), "click", closeModal));
+      acts.appendChild(el("a", { "class": "btnlink small primary", href: "account.html", title: "See the paid plan on your account page" }, "See the paid plan"));
       body.appendChild(acts);
     });
     return;
@@ -199,16 +199,23 @@ function transferDialog(g) {
     if (!others.length) { notify("Invite someone into " + g.name + " first. A guild can only be transferred to one of its members.", null, "problem"); return; }
     openModal("Transfer " + g.name, function (body) {
       body.appendChild(el("p", { "class": "first" }, "Choose a member to become Guildmaster. You’ll remain in " + g.name + " as a member."));
+      var f = el("div", { "class": "field" }), sel = el("select", { id: "f-guildmaster", "class": "plain" }), msg = null;
+      sel.appendChild(el("option", { value: "" }, "Choose a member"));
+      others.forEach(function (m) { sel.appendChild(el("option", { value: m.userId }, m.displayName)); });
+      f.appendChild(el("label", { "for": "f-guildmaster" }, "New Guildmaster")); f.appendChild(sel); body.appendChild(f);
       var acts = el("div", { "class": "actions" });
-      others.forEach(function (m) {
-        acts.appendChild(on(el("button", { type: "button", "class": "small" }, m.displayName), "click", function () {
-          closeModal();
-          confirmDialog("Make " + m.displayName + " Guildmaster?", m.displayName + " will become Guildmaster of " + g.name + ". Only they can transfer the role back to you.", "Transfer guild", function () {
-            account.transferGuild(g.id, m.userId).then(function (err) { report(err, m.displayName + " is now Guildmaster of " + g.name + "."); });
-          });
-        }));
-      });
-      acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Cancel"), "click", closeModal));
+      acts.appendChild(on(el("button", { type: "button", "class": "small primary", title: "Make the chosen member the Guildmaster" }, "Transfer guild"), "click", function () {
+        var m = others.filter(function (x) { return x.userId === sel.value; })[0];
+        if (!m) {
+          if (!msg) { msg = el("p", { "class": "msg", role: "alert" }); f.appendChild(msg); }
+          setMsg(msg, "Choose a member.", "error"); sel.focus(); return;
+        }
+        closeModal();
+        confirmDialog("Make " + m.displayName + " Guildmaster?", m.displayName + " will become Guildmaster of " + g.name + ". Only they can transfer the role back to you.", "Transfer guild", function () {
+          account.transferGuild(g.id, m.userId).then(function (err) { report(err, m.displayName + " is now Guildmaster of " + g.name + "."); });
+        });
+      }));
+      acts.appendChild(on(el("button", { type: "button", "class": "small", title: "Cancel" }, "Cancel"), "click", closeModal));
       body.appendChild(acts);
     });
   });
@@ -224,12 +231,12 @@ export function assignDialog(t, tag) {
       body.appendChild(el("p", { "class": "first" }, "Who should work on \u201c" + t.what + "\u201d?"));
       var acts = el("div", { "class": "actions" });
       open.forEach(function (m) {
-        acts.appendChild(on(el("button", { type: "button", "class": "small" }, m.displayName), "click", function () {
+        acts.appendChild(on(el("button", { type: "button", "class": "small", title: "Assign " + m.displayName }, m.displayName), "click", function () {
           t.assignees.push({ id: m.userId, name: m.displayName.slice(0, 120) });
           closeModal(); changed(); notify("Assigned " + m.displayName + ".");
         }));
       });
-      acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Cancel"), "click", closeModal));
+      acts.appendChild(on(el("button", { type: "button", "class": "small", title: "Cancel" }, "Cancel"), "click", closeModal));
       body.appendChild(acts);
     });
   });
@@ -251,7 +258,7 @@ export function membersDialog(g) {
           var li = el("li"), info = el("span", null, m.displayName);
           info.appendChild(el("span", { "class": "hint guildrole" }, m.role === "guildmaster" ? "Guildmaster" : (m.email || "Member")));
           li.appendChild(info);
-          if (lead && m.role !== "guildmaster") li.appendChild(on(el("button", { type: "button", "class": "small danger" }, "Remove"), "click", function () {
+          if (lead && m.role !== "guildmaster") li.appendChild(on(el("button", { type: "button", "class": "small danger", title: "Remove " + m.displayName + " from this guild" }, "Remove"), "click", function () {
             confirmDialog("Remove " + m.displayName + "?", m.displayName + " loses " + g.name + " and its quests on all their devices. You can invite them again.", "Remove", function () {
               account.removeMember(g.id, m.userId).then(function (err) { report(err, m.displayName + " was removed from " + g.name + "."); if (!err) membersDialog(g); });
             });
@@ -267,7 +274,7 @@ export function membersDialog(g) {
       [[1, "1 day"], [7, "7 days"], [14, "14 days"], [30, "30 days"]].forEach(function (d) { var o = el("option", { value: String(d[0]) }, "Lasts " + d[1]); if (d[0] === 7) o.selected = true; days.appendChild(o); });
       var oneLab = el("label", { "class": "radiorow" }), one = el("input", { type: "checkbox" });
       oneLab.appendChild(one); oneLab.appendChild(el("span", null, "One use only"));
-      var make = el("button", { type: "button", "class": "small primary" }, "Make invite link");
+      var make = el("button", { type: "button", "class": "small primary", title: "Make a link that invites people to this guild" }, "Make invite link");
       var msg = el("p", { "class": "msg", role: "alert" });
       on(make, "click", function () {
         make.disabled = true;
@@ -286,12 +293,12 @@ export function membersDialog(g) {
         var copied = el("p", { "class": "msg okmsg", role: "status" });
         linkRow.appendChild(input); linkRow.appendChild(copied);
         var la = el("div", { "class": "actions" });
-        la.appendChild(on(el("button", { type: "button", "class": "small" }, "Copy link"), "click", function () {
+        la.appendChild(on(el("button", { type: "button", "class": "small", title: "Copy this link" }, "Copy link"), "click", function () {
           var done = function () { copied.textContent = "Copied. Send it to anyone that you\u2019d like to join."; };
           if (window.navigator.clipboard) window.navigator.clipboard.writeText(made).then(done, function () { input.select(); });
           else { input.select(); }
         }));
-        if (window.navigator.share) la.appendChild(on(el("button", { type: "button", "class": "small" }, "Share"), "click", function () {
+        if (window.navigator.share) la.appendChild(on(el("button", { type: "button", "class": "small", title: "Share this link" }, "Share"), "click", function () {
           window.navigator.share({ title: "Join " + g.name + " on Sidequest", url: made }).catch(function () { /* closed */ });
         }));
         linkRow.appendChild(la);
@@ -306,7 +313,7 @@ export function membersDialog(g) {
         list2.forEach(function (inv) {
           var li = el("li");
           li.appendChild(el("span", null, "Expires " + fmtY(inv.expiresAt) + (inv.singleUse ? " \u00b7 One use" : "")));
-          li.appendChild(on(el("button", { type: "button", "class": "small danger" }, "Revoke"), "click", function () {
+          li.appendChild(on(el("button", { type: "button", "class": "small danger", title: "Stop this invite link from working" }, "Revoke"), "click", function () {
             account.revokeInvite(g.id, inv.id).then(function (err) { report(err, "Invite revoked."); if (!err) render(); });
           }));
           invites.appendChild(li);
@@ -335,8 +342,8 @@ function deleteDialog(g) {
 export function accountActions(box, row) {
   if (!account.exportData) return;
   var acts = row || box.appendChild(el("div", { "class": "actions" }));
-  acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Export my data"), "click", function () { account.exportData().then(function (err) { if (err) notify(err, null, "problem"); }); }));
-  acts.appendChild(on(el("button", { type: "button", "class": "small danger" }, "Delete account"), "click", deleteAccountDialog));
+  acts.appendChild(on(el("button", { type: "button", "class": "small", title: "Save a copy of your data to a file" }, "Export my data"), "click", function () { account.exportData().then(function (err) { if (err) notify(err, null, "problem"); }); }));
+  acts.appendChild(on(el("button", { type: "button", "class": "small danger", title: "Delete your account permanently" }, "Delete account"), "click", deleteAccountDialog));
 }
 
 // Nothing is deleted until each guild this person leads with others has a decision and the username is typed.
@@ -367,8 +374,8 @@ function deleteAccountDialog() {
       cf.appendChild(el("label", { "for": "del-confirm" }, "Type your username (" + who + ") to confirm")); cf.appendChild(conf); body.appendChild(cf);
       var msg = el("p", { "class": "msg", role: "alert" }); body.appendChild(msg);
       var acts = el("div", { "class": "actions", style: "margin-top:6px" });
-      acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Cancel"), "click", closeModal));
-      var go = el("button", { type: "button", "class": "small dangerfill" }, "Delete account");
+      acts.appendChild(on(el("button", { type: "button", "class": "small", title: "Cancel" }, "Cancel"), "click", closeModal));
+      var go = el("button", { type: "button", "class": "small dangerfill", title: "Delete your account permanently" }, "Delete account");
       on(go, "click", function () {
         var decisions = {}, missing = null;
         shared.forEach(function (g) {
@@ -402,15 +409,15 @@ export function guildManager(box) {
       txt.appendChild(el("span", { "class": "hint guildrole" }, g.personal ? "Only you" : g.role === "guildmaster" ? "Guildmaster" : g.guildmaster ? "Guildmaster: " + g.guildmaster : "Member"));
       info.appendChild(txt); li.appendChild(info);
       var acts = el("div", { "class": "actions" });
-      if (!g.personal) acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Members"), "click", function () { membersDialog(g); }));
+      if (!g.personal) acts.appendChild(on(el("button", { type: "button", "class": "small", title: "View the members of this guild" }, "Members"), "click", function () { membersDialog(g); }));
       if (!g.personal && g.role === "guildmaster") {
-        acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Edit"), "click", function () {
+        acts.appendChild(on(el("button", { type: "button", "class": "small", title: "Change this guild’s name or color" }, "Edit"), "click", function () {
           guildForm("Edit " + g.name, null, g, "Save", function (name, color) { return account.editGuild(g.id, name, color); });
         }));
-        acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Transfer"), "click", function () { transferDialog(g); }));
-        acts.appendChild(on(el("button", { type: "button", "class": "small danger" }, "Delete"), "click", function () { deleteDialog(g); }));
+        acts.appendChild(on(el("button", { type: "button", "class": "small", title: "Make another member the Guildmaster" }, "Transfer"), "click", function () { transferDialog(g); }));
+        acts.appendChild(on(el("button", { type: "button", "class": "small danger", title: "Delete this guild for everyone" }, "Delete"), "click", function () { deleteDialog(g); }));
       } else if (!g.personal) {
-        acts.appendChild(on(el("button", { type: "button", "class": "small danger" }, "Leave"), "click", function () {
+        acts.appendChild(on(el("button", { type: "button", "class": "small danger", title: "Leave this guild" }, "Leave"), "click", function () {
           confirmDialog("Leave " + g.name + "?", "Its quests leave your devices. The Guildmaster can invite you back.", "Leave guild", function () {
             account.leaveGuild(g.id).then(function (err) { report(err, "You left " + g.name + "."); });
           });
@@ -421,7 +428,7 @@ export function guildManager(box) {
     box.appendChild(ul);
   }
   var add = el("div", { "class": "actions" });
-  add.appendChild(on(el("button", { type: "button", "class": "small" }, "+ Add guild"), "click", newGuildDialog));
+  add.appendChild(on(el("button", { type: "button", "class": "small", title: "Make a new guild" }, "+ Add guild"), "click", newGuildDialog));
   box.appendChild(add);
   return add;
 }

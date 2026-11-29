@@ -250,7 +250,7 @@ var SYNC_TEXT = { synced: "Synced", syncing: "Syncing…", connecting: "Connecti
 function syncLine() {
   var wrap = el("div", { "class": "syncline", role: "status" });
   if (account.status === "local") {
-    wrap.appendChild(el("a", { href: account.signInUrl || "signin.html" }, "Sign in to sync"));
+    wrap.appendChild(el("a", { href: account.signInUrl || "signin.html", title: "Sign in to sync your quests across devices" }, "Sign in to sync"));
     return wrap;
   }
   var b = el("button", { type: "button", title: "Account and sync in Options" }, SYNC_TEXT[account.status] || "");

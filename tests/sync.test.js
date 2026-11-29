@@ -287,6 +287,34 @@ async function main() {
     ok((await store.keys("")).length === 0, "clearing removes everything");
   }
 
+  // --- The copy sign-out leaves on a device ---
+  {
+    const q = (id, name) => ({ id: id, name: name, guild: "" });
+    const rec = (quests) => ({ quests: quests, tasks: [], decisions: [], workshop: [], jobs: [] });
+    const mine = rec([q("a", "Alpha")]), edited = rec([q("a", "Alpha"), q("b", "Beta")]), blank = rec([q("s", "Sample")]);
+    const kept = { userId: "u1", mark: S.recordsMark(mine) };
+    ok(S.recordsMark(rec([{ guild: "", name: "Alpha", id: "a" }])) === kept.mark, "a copy's mark ignores key order");
+    ok(S.recordsMark(edited) !== kept.mark, "a new quest changes the mark");
+    let c = S.signInCopy("u1", mine, kept, null, blank, false);
+    ok(c.settled && !c.setAside, "the same account's unchanged copy loads without asking");
+    c = S.signInCopy("u1", edited, kept, null, blank, false);
+    ok(!c.settled && c.device === edited, "the same account's changed copy is offered");
+    c = S.signInCopy("u1", mine, { userId: "u1", mark: "" }, null, blank, false);
+    ok(!c.settled && c.device === mine, "a copy with unsent changes is offered");
+    c = S.signInCopy("u2", mine, kept, null, blank, false);
+    ok(c.device === blank && !c.setAside, "another account never receives an unchanged copy");
+    c = S.signInCopy("u2", edited, kept, null, blank, false);
+    ok(c.device === blank && c.setAside === "u1", "another account's changed copy is set aside for it");
+    c = S.signInCopy("u1", blank, { userId: "u2", mark: S.recordsMark(blank) }, edited, blank, false);
+    ok(c.device === edited && !c.settled, "a returning account is offered its set-aside copy");
+    c = S.signInCopy("u1", rec([q("c", "Gamma")]), null, edited, blank, false);
+    ok(c.device.quests.map((x) => x.id).sort().join("") === "abc", "untagged quests join the set-aside copy");
+    c = S.signInCopy("u1", blank, null, edited, blank, true);
+    ok(c.device === edited, "sample quests are not added to a set-aside copy");
+    c = S.signInCopy("u1", edited, null, null, blank, false);
+    ok(c.device === edited && !c.settled, "a copy made signed out is treated as before");
+  }
+
   console.log(fails ? fails + " failed" : "all passed");
   process.exit(fails ? 1 : 0);
 }

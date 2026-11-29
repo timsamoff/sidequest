@@ -1,10 +1,10 @@
 // Signed-in use on the web app: who is signed in, loading and syncing each guild, first sign-in, and sign-out.
 // It loads from its own script tag, which the single-file build removes along with this file.
-import { state, ui, setState, normalize, save, autoVault, purgeBin, useSyncSave, stopSyncSave, accountMarker, ACCOUNT_KEY, KEY2, isSampleOrBlank } from "./state.js";
+import { state, ui, setState, normalize, save, defaults, autoVault, purgeBin, useSyncSave, stopSyncSave, accountMarker, forgetKeptCopy, ACCOUNT_KEY, KEPT_KEY, KEY2, isSampleOrBlank } from "./state.js";
 import { renderAll, renderChrome, go } from "./app.js";
 import { setGuildView, clearGuildView, setAccount, openGuild, showsQuest, leadsGuild, account, ALL_GUILDS } from "./guild-view.js";
 import { findQuest } from "./model.js";
-import { createGuildSync, docsFromState, stateFromDocs, diffDocs, mergeDevice, DEVICE_SETTINGS } from "./sync.js";
+import { createGuildSync, docsFromState, stateFromDocs, diffDocs, mergeDevice, recordsMark, signInCopy, DEVICE_SETTINGS } from "./sync.js";
 import { openStore, idbBackend, saveGuild, loadGuild, forgetGuild, savedGuildIds, clearAll } from "./storage.js";
 import { openModal, closeModal } from "./dialogs.js";
 import { saveFile, backupJSON } from "./files.js";
@@ -35,6 +35,11 @@ function deviceSettings(s) {
   return out;
 }
 function storedDevice() { try { return JSON.parse(window.localStorage.getItem(DEVICE_KEY) || "null") || {}; } catch (e) { return {}; } }
+
+// Another account's changed copy is stored apart until that account signs in again.
+function asideKey(userId) { return KEY2 + "-kept-" + userId; }
+function readJSON(key) { try { return JSON.parse(window.localStorage.getItem(key) || "null"); } catch (e) { return null; } }
+function blankDevice() { var d = defaults(); Object.assign(d.settings, deviceSettings(state)); return d; }
 
 function startEngine(id, saved) {
   engines[id] = createGuildSync({
@@ -164,7 +169,7 @@ function deletionPlan() {
 function deleteMyAccount(decisions, confirm, keep) {
   return api("/api/account/deletion", { decisions: decisions, confirm: confirm }).then(function (r) {
     if (!r.ok) return (r.body && r.body.message) || "Your account couldn\u2019t be deleted. Try again.";
-    leave(keep, false);
+    leave(keep, false, false);
     return null;
   }, function () { return OFFLINE; });
 }
@@ -280,6 +285,7 @@ function takeEngines(local) {
 
 function bootSignedIn() {
   store = openStore(idbBackend());
+  var someoneElse = false;
   setAccount({ status: "connecting", signOut: signOut });
   return savedGuildIds(store).then(function (ids) {
     return Promise.all(ids.map(function (id) { return loadGuild(store, id).then(function (saved) { return [id, saved]; }); }));
@@ -292,11 +298,12 @@ function bootSignedIn() {
   }).then(function (r) {
     var user = r.body && r.body.user;
     if (r.body && "user" in r.body && !user) { marker.signedOut = true; showStatus(); return null; }
-    if (user && user.id !== marker.userId) { otherAccount(); return null; }
+    if (user && user.id !== marker.userId) { someoneElse = true; otherAccount(); return null; }
     marker.signedOut = false;
     if (user) setAccount({ user: user });
     return api("/api/guilds").then(function (g) { if (g.ok && g.body && g.body.guilds) { marker.plan = g.body.plan; matchGuilds(g.body.guilds); } });
   }, function () { return null; }).then(function () {
+    if (someoneElse) return;
     if (!marker.signedOut) { connectAll(); inviteSignedIn(); }
     else inviteSignedOut();
     showStatus(); renderChrome();
@@ -319,20 +326,20 @@ function waitForFirst(id) {
 }
 
 // Both the account and this device have quests: use the account's (after a backup file) or add this device's.
-function askHowToJoin() {
+function askHowToJoin(device) {
   return new Promise(function (resolve) {
     openModal("Your account already has quests", function (body) {
       body.appendChild(el("p", { "class": "first" }, "This device has quests of its own, and so does your account. Choose what to keep."));
       var msg = el("p", { "class": "msg", role: "status" });
       var acts = el("div", { "class": "actions" });
-      var later = el("button", { type: "button", "class": "small" }, "Not now");
-      var add = el("button", { type: "button", "class": "small" }, "Add this device’s quests to my account");
-      var use = el("button", { type: "button", "class": "small" }, "Use my account’s quests");
+      var later = el("button", { type: "button", "class": "small", title: "Stay signed out for now" }, "Not now");
+      var add = el("button", { type: "button", "class": "small", title: "Keep both sets of quests" }, "Add this device’s quests to my account");
+      var use = el("button", { type: "button", "class": "small", title: "Save this device’s quests to a file, then use your account’s" }, "Use my account’s quests");
       on(later, "click", function () { closeModal(); resolve(null); });
       on(add, "click", function () { closeModal(); resolve("merge"); });
       on(use, "click", function () {
         var name = "sidequest-backup-" + iso(TODAY) + ".json";
-        saveFile(name, backupJSON(), "application/json", "Sidequest backup", ".json", function () { closeModal(); resolve("take"); }).then(function (r) {
+        saveFile(name, backupJSON(device), "application/json", "Sidequest backup", ".json", function () { closeModal(); resolve("take"); }).then(function (r) {
           if (r !== "manual") { closeModal(); resolve("take"); }
         }).catch(function () { msg.textContent = "The backup wasn’t saved, so nothing has changed yet."; });
       });
@@ -346,7 +353,9 @@ function askHowToJoin() {
 function firstSignIn(user) {
   joining = true;
   setAccount({ status: "connecting", user: user, signOut: signOut });
-  var device = JSON.parse(JSON.stringify(state)), personal = null;
+  var local = JSON.parse(JSON.stringify(state)), personal = null, aside = readJSON(asideKey(user.id));
+  var copy = signInCopy(user.id, local, readJSON(KEPT_KEY), aside && normalize(aside), blankDevice(), isSampleOrBlank(local));
+  var device = copy.device;
   return api("/api/guilds").then(function (g) {
     if (!g.ok || !g.body || !g.body.guilds) throw new Error("guilds");
     personal = g.body.guilds.filter(function (x) { return x.personal; })[0];
@@ -361,8 +370,8 @@ function firstSignIn(user) {
   }).then(function (list) {
     var acct = engines[personal.id].display();
     if (isEmptyDoc(acct)) return ["upload", list];
-    if (isSampleOrBlank(device)) return ["take", list];
-    return askHowToJoin().then(function (how) { return [how, list]; });
+    if (copy.settled || isSampleOrBlank(device)) return ["take", list];
+    return askHowToJoin(device).then(function (how) { return [how, list]; });
   }).then(function (pick) {
     var how = pick[0];
     if (!how) { Object.keys(engines).forEach(function (id) { engines[id].close(); }); engines = {}; joining = false; setAccount({ status: "local", user: null }); renderChrome(); return; }
@@ -372,8 +381,11 @@ function firstSignIn(user) {
     // The local-only save stays aside under another key, in case it is ever needed by hand.
     try {
       var raw = window.localStorage.getItem(KEY2);
+      if (raw && copy.setAside) window.localStorage.setItem(asideKey(copy.setAside), raw);
       if (raw) window.localStorage.setItem(KEY2 + "-before-sign-in", raw);
       window.localStorage.removeItem(KEY2);
+      window.localStorage.removeItem(asideKey(user.id));
+      forgetKeptCopy();
     } catch (err) { /* no room */ }
     writeMarker();
     matchGuilds(pick[1]);
@@ -394,15 +406,22 @@ function firstSignIn(user) {
 // The page's data reduced to the personal guild, for a copy kept after signing out.
 function personalOnly(s) { return normalize(stateFromDocs(docsFromState(s, [])[""], {}, s)); }
 
-function leave(keep, callServer) {
+// Removes the synced data; `tag` marks the Personal Sidequest left here with its account.
+// A blank mark means unsent changes, so the copy counts as changed.
+function leave(keep, callServer, tag) {
   flushLocal();
+  var userId = marker.userId;
   var signedOut = callServer ? api("/api/auth/sign-out", {}).catch(function () { return null; }) : Promise.resolve();
   return signedOut.then(function () {
+    var unsent = engines[marker.personal] ? engines[marker.personal].pendingCount() : 0;
     Object.keys(engines).forEach(function (id) { engines[id].close(); });
     var kept = keep ? personalOnly(state) : normalize({ quests: [], tasks: [], decisions: [], workshop: [], jobs: [], hist: {}, settings: deviceSettings(state) });
     stopSyncSave(); clearGuildView();
     try {
-      window.localStorage.setItem(KEY2, JSON.stringify(kept));
+      var json = JSON.stringify(kept);
+      window.localStorage.setItem(KEY2, json);
+      if (tag) window.localStorage.setItem(KEPT_KEY, JSON.stringify({ userId: userId, mark: unsent ? "" : recordsMark(normalize(JSON.parse(json))) }));
+      else { forgetKeptCopy(); window.localStorage.removeItem(asideKey(userId)); }
       window.localStorage.removeItem(ACCOUNT_KEY);
       window.localStorage.removeItem(DEVICE_KEY);
     } catch (e) { /* no room */ }
@@ -412,27 +431,25 @@ function leave(keep, callServer) {
 
 function unsentCount() { return Object.keys(engines).reduce(function (n, id) { return n + engines[id].pendingCount(); }, 0); }
 
-function leaveDialog(title, intro, callServer) {
-  var shared = (marker.guilds || []).filter(function (g) { return !g.personal; }).map(function (g) { return g.name; });
+// Leaves at once, unless changes haven't reached the server: then it asks first.
+function leaveUnlessUnsent(title, outcome, label, hint, callServer) {
+  flushLocal();
+  var n = unsentCount();
+  if (!n) { leave(true, callServer, true); return; }
   openModal(title, function (body) {
-    body.appendChild(el("p", { "class": "first" }, intro));
-    var back = callServer ? " aren’t kept on this device either way. They come back when you sign in again." : " won’t be kept on this device either way. They’ll return when you sign in to that account again.";
-    if (shared.length) body.appendChild(el("p", { "class": "msg notemsg" }, "Quests in " + shared.join(", ") + back));
-    var n = unsentCount();
-    if (n) body.appendChild(el("p", { "class": "msg notemsg" }, n + (n === 1 ? " change hasn’t" : " changes haven’t") + " reached the server yet. Changes in shared guilds are lost if you sign out now."));
+    body.appendChild(el("p", { "class": "first" }, n + (n === 1 ? " change hasn’t" : " changes haven’t") + " reached the server yet. " + outcome));
     var acts = el("div", { "class": "actions" });
-    acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Cancel"), "click", closeModal));
-    acts.appendChild(on(el("button", { type: "button", "class": "small dangerfill" }, "Remove from this device"), "click", function () { closeModal(); leave(false, callServer); }));
-    acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Keep my guild here"), "click", function () { closeModal(); leave(true, callServer); }));
+    acts.appendChild(on(el("button", { type: "button", "class": "small", title: "Cancel" }, "Cancel"), "click", closeModal));
+    acts.appendChild(on(el("button", { type: "button", "class": "small dangerfill", title: hint }, label), "click", function () { closeModal(); leave(true, callServer, true); }));
     body.appendChild(acts);
   });
 }
 
-function signOut() { leaveDialog("Sign out?", "Keep a copy of your own guild on this device, or remove everything Sidequest synced here.", true); }
+function signOut() { leaveUnlessUnsent("Sign out?", "Changes in shared guilds are lost if you sign out now.", "Sign out", "Sign out on this device", true); }
 
 // The browser is signed in as someone else: this device's synced data belongs to the earlier account.
 function otherAccount() {
-  leaveDialog("Signed in as a different account", "This device has quests synced with another account. Before using this account, you must either keep that account’s guild on this device as a local copy or remove it.", false);
+  leaveUnlessUnsent("Signed in as a different account", "They were made in another account, and its shared guild changes are lost if you continue. To send them, sign in to that account again.", "Continue", "Continue with this account", false);
 }
 
 // An invite link (/join/<token>) arrives as ?invite=; it is kept until it's handled, so signing in first doesn't lose it.
@@ -457,7 +474,7 @@ function inviteNote(title, text) {
   openModal(title, function (body) {
     body.appendChild(el("p", { "class": "first" }, text));
     var acts = el("div", { "class": "actions" });
-    acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Close"), "click", closeModal));
+    acts.appendChild(on(el("button", { type: "button", "class": "small", title: "Close" }, "Close"), "click", closeModal));
     body.appendChild(acts);
   });
 }
@@ -471,9 +488,9 @@ function inviteSignedOut() {
     openModal("Join " + p.guild.name + "?", function (body) {
       body.appendChild(el("p", { "class": "first" }, "You\u2019re invited to join " + p.guild.name + (p.guild.guildmaster ? ", led by " + p.guild.guildmaster : "") + ". Sign in or create an account to join. The invite waits here until you come back."));
       var acts = el("div", { "class": "actions" });
-      acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Not now"), "click", function () { dropInvite(); closeModal(); }));
-      acts.appendChild(el("a", { "class": "btnlink small", href: "join.html" }, "Create account"));
-      acts.appendChild(el("a", { "class": "btnlink small primary", href: "signin.html" }, "Sign in"));
+      acts.appendChild(on(el("button", { type: "button", "class": "small", title: "Close without joining" }, "Not now"), "click", function () { dropInvite(); closeModal(); }));
+      acts.appendChild(el("a", { "class": "btnlink small", href: "join.html", title: "Create a Sidequest account" }, "Create account"));
+      acts.appendChild(el("a", { "class": "btnlink small primary", href: "signin.html", title: "Sign in to join" }, "Sign in"));
       body.appendChild(acts);
     });
   });
@@ -490,8 +507,8 @@ function inviteSignedIn() {
       body.appendChild(el("p", { "class": "first" }, (p.guild.guildmaster ? p.guild.guildmaster + " invited you to " : "You\u2019re invited to ") + p.guild.name + ". Its quests will sync to your devices, and you can leave at any time from Options."));
       var msg = el("p", { "class": "msg", role: "alert" });
       var acts = el("div", { "class": "actions" });
-      acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Not now"), "click", function () { dropInvite(); closeModal(); }));
-      var join = el("button", { type: "button", "class": "small primary" }, "Join " + p.guild.name);
+      acts.appendChild(on(el("button", { type: "button", "class": "small", title: "Close without joining" }, "Not now"), "click", function () { dropInvite(); closeModal(); }));
+      var join = el("button", { type: "button", "class": "small primary", title: "Join " + p.guild.name }, "Join " + p.guild.name);
       on(join, "click", function () {
         join.disabled = true;
         api("/api/invites/accept", { token: token }).then(function (r) {

@@ -8,8 +8,8 @@ import { backupControls, backupPanel } from "./files.js";
 import { importPanel } from "./imports.js";
 import { WORDS, wd } from "./model.js";
 import { collapsibleSection } from "./quest-page.js";
-import { APP_NAME, APP_VERSION, BIN_DAYS, changed, defaults, guildValues, save, setState, state, ui, withSharedGuilds, callingCard } from "./state.js";
-import { account, allGuildsOpen, viewGuild, guildNameOf, leadsGuild, guildmasterOf } from "./guild-view.js";
+import { APP_NAME, APP_VERSION, BIN_DAYS, changed, defaults, guildValues, save, setState, state, ui, withSharedGuilds, callingCard, forgetKeptCopy } from "./state.js";
+import { account, allGuildsOpen, viewGuild, guildNameOf, leadsGuild, guildmasterOf, guildsOn } from "./guild-view.js";
 import { guildManager, accountActions } from "./guilds-ui.js";
 import { withHelp } from "./views.js";
 
@@ -23,7 +23,8 @@ export function blankState() {
 
 export function startFreshDialog() {
   openModal("Start fresh", function (body) {
-    body.appendChild(el("p", { "class": "first" }, "Start fresh erases everything stored in " + (isHosted() ? "your account" : "this browser") + ". This cannot be undone."));
+    var erases = guildsOn() ? "your Personal Sidequest on every device where you’re signed in. Shared guilds aren’t affected" : "everything stored in " + (isHosted() ? "your account" : "this browser");
+    body.appendChild(el("p", { "class": "first" }, "Start fresh erases " + erases + ". This cannot be undone."));
     body.appendChild(el("p", { "class": "hint" }, "Save a backup first if you think you’ll want anything back."));
     var msg = el("p", { "class": "msg", role: "status", "aria-live": "polite" });
     backupControls(body, msg); body.appendChild(msg);
@@ -41,6 +42,7 @@ export function startFreshDialog() {
     on(cb, "change", function () { go1.disabled = !cb.checked; });
     on(go1, "click", function () {
       var keep = state.settings; keep.hideWelcome = false;
+      forgetKeptCopy();
       keep.since = iso(TODAY); keep.lastBackup = ""; // new data, so the backup reminder clock starts over
       if (picked === "original") { var fresh = defaults(); fresh.settings = keep; setState(withSharedGuilds(fresh)); } else { setState(withSharedGuilds(blankState())); }
       ui.sel = null; ui.detail = false; ui.vaultFilter = "all"; applyTheme(); save(); closeModal(); go("today"); notify("Started fresh.");
@@ -157,14 +159,14 @@ function accountSection(root) {
   if (account.user) {
     box.appendChild(el("p", { "class": "first" }, "Signed in as " + (account.user.username || account.user.name || account.user.email) + ". Your quests sync to every device where you sign in."));
     var acts = el("div", { "class": "actions" });
-    acts.appendChild(el("a", { "class": "btnlink small primary", href: "account.html" }, "Account page"));
-    if (account.signOut) acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Sign out"), "click", function () { account.signOut(); }));
+    acts.appendChild(el("a", { "class": "btnlink small primary", href: "account.html", title: "Open your account page" }, "Account page"));
+    if (account.signOut) acts.appendChild(on(el("button", { type: "button", "class": "small", title: "Sign out on this device" }, "Sign out"), "click", function () { account.signOut(); }));
     box.appendChild(acts);
     accountActions(box, guildManager(box));
   } else {
     box.appendChild(el("p", { "class": "first" }, "Sign in to sync your quests across your devices and share guilds with other adventurers."));
     var a2 = el("div", { "class": "actions" });
-    a2.appendChild(el("a", { "class": "btnlink small primary", href: account.signInUrl || "signin.html" }, "Sign in"));
+    a2.appendChild(el("a", { "class": "btnlink small primary", href: account.signInUrl || "signin.html", title: "Sign in to sync your quests" }, "Sign in"));
     box.appendChild(a2);
   }
   root.appendChild(box);
