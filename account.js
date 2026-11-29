@@ -292,6 +292,23 @@
       });
     }
 
+    // One shared confirmation dialog. Cancel, Esc, or a click outside it does nothing.
+    var confirmBox = document.getElementById("confirmDialog"), confirmed = null;
+    function ask(title, text, action, then) {
+      document.getElementById("confirmTitle").textContent = title;
+      document.getElementById("confirmText").textContent = text;
+      document.getElementById("confirmYes").textContent = action;
+      confirmBox.returnValue = "";
+      confirmed = then;
+      confirmBox.showModal();
+    }
+    confirmBox.addEventListener("click", function (e) { if (e.target === confirmBox) confirmBox.close(""); });
+    confirmBox.addEventListener("close", function () {
+      var then = confirmed;
+      confirmed = null;
+      if (then && confirmBox.returnValue === "yes") then();
+    });
+
     // After a change reloads the list, the edited row opens again with its result message.
     var reopen = null;
     function again(id, msg) { return function () { reopen = { id: id, msg: msg }; return load(); }; }
@@ -405,20 +422,24 @@
             .catch(function () { say(msgId, "The reminder couldn’t be sent.", true); })
             .then(function () { remind.disabled = false; });
         });
-        paid.addEventListener("click", function () {
-          var giving = u.plan !== "paid";
-          if (!giving && !window.confirm("Remove the paid plan from " + label + "? This also cancels any purchase’s access.")) return;
+        function setPlan(giving) {
           paid.disabled = true;
           api("/api/admin/users/" + encodeURIComponent(u.id) + "/paid", { paid: giving })
             .then(again(u.id, giving ? "Paid plan given." : "Paid plan removed."))
             .catch(function () { paid.disabled = false; say(msgId, "The plan couldn’t be changed.", true); });
+        }
+        paid.addEventListener("click", function () {
+          if (u.plan !== "paid") { setPlan(true); return; }
+          ask("Remove the paid plan?", label + " goes back to the free plan, and any purchase stops granting access.",
+            "Remove paid", function () { setPlan(false); });
         });
         out.addEventListener("click", function () {
-          if (!window.confirm("Sign " + label + " out on every device?")) return;
-          out.disabled = true;
-          api("/api/auth/admin/revoke-user-sessions", { userId: u.id })
-            .then(again(u.id, label + " was signed out everywhere."))
-            .catch(function () { out.disabled = false; say(msgId, label + " couldn’t be signed out.", true); });
+          ask("Sign out everywhere?", label + " will be signed out on every device.", "Sign out", function () {
+            out.disabled = true;
+            api("/api/auth/admin/revoke-user-sessions", { userId: u.id })
+              .then(again(u.id, label + " was signed out everywhere."))
+              .catch(function () { out.disabled = false; say(msgId, label + " couldn’t be signed out.", true); });
+          });
         });
       });
       reopen = null;

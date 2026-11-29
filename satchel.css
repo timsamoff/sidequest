@@ -473,6 +473,13 @@ main { overflow-x: clip; }
 .tabs [role="tab"][aria-selected="true"] { color: var(--ink); font-weight: 700; border-bottom-color: var(--brass); }
 .tabs [role="tab"]:focus-visible { outline-offset: -3px; }
 .tabcount { margin: var(--space-14) 0 var(--space-10); }
+/* The form fills the dialog, so a click that lands on the dialog itself was outside it. */
+dialog.confirm { width: min(26rem, calc(100% - 2 * var(--space-16))); margin: auto; padding: 0; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-card); }
+dialog.confirm::backdrop { background: var(--scrim); }
+dialog.confirm form { padding: var(--space-18); }
+dialog.confirm h2 { font-size: var(--text-xl); }
+dialog.confirm p { margin: var(--space-10) 0 0; overflow-wrap: anywhere; }
+dialog.confirm .rowacts { margin-top: var(--space-18); }
 .grid.stack.wide { max-width: none; margin-bottom: var(--space-30); }
 .fieldrow { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 0 var(--space-16); }
 .findfield { margin: 0 0 var(--space-12); }

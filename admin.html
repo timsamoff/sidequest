@@ -142,6 +142,16 @@ gtag('js', new Date());
         <button class="btn ghost" id="signOutBtn" type="button">Sign out</button>
       </div>
     </div>
+    <dialog class="confirm" id="confirmDialog" aria-labelledby="confirmTitle" aria-describedby="confirmText">
+      <form method="dialog">
+        <h2 id="confirmTitle"></h2>
+        <p id="confirmText"></p>
+        <div class="rowacts">
+          <button type="submit" class="btn ghost small" value="" autofocus>Cancel</button>
+          <button type="submit" class="btn door small" id="confirmYes" value="yes"></button>
+        </div>
+      </form>
+    </dialog>
   </div>
 </section>
 </main>
