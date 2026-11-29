@@ -1,6 +1,23 @@
 // Data for the account and admin pages. Every database function takes a D1 database first, so the
 // node tests can run the same code. Role checks happen in index.js before any of these run.
 import { planFor } from "./guilds.js";
+import { mail } from "./email.js";
+
+// An admin invite. Sign-up is open, so the link is the join page and it doesn't expire.
+export async function inviteMail(db, email, base) {
+  const to = String(email || "").trim().toLowerCase();
+  if (!EMAIL_RE.test(to)) return { error: "Enter a valid email address." };
+  const taken = await db.prepare('SELECT 1 AS x FROM "user" WHERE lower(email) = ?').bind(to).first();
+  if (taken) return { error: "That email already has an account." };
+  return { to, message: mail.invite({ link: base + "/join.html" }) };
+}
+
+export async function reminderMail(db, userId, base) {
+  const u = await db.prepare('SELECT email, username, displayUsername, name FROM "user" WHERE id = ?').bind(userId).first();
+  if (!u) return null;
+  return { to: u.email, message: mail.reminder({ username: u.displayUsername || u.username || u.name,
+    link: base + "/signin.html", forgotLink: base + "/forgot.html" }) };
+}
 
 // What the account page shows: the plan, its purchases, and the guild count.
 export async function accountInfo(db, user, now) {

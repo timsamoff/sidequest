@@ -172,3 +172,54 @@ test("other event types are ignored", async () => {
   assert.equal(await P.applyPolarEvent(db, event("order.created", "o1"), PRODUCT, NOW), "ignored");
   assert.equal(purchase(db, "o1"), undefined);
 });
+
+// Applies an event the way polarWebhook does and returns the email it would send, or null.
+async function deliver(db, ev, now) {
+  const before = db.raw.prepare("SELECT status FROM purchase WHERE order_id = ?").get(ev.data.id) || null;
+  const result = await P.applyPolarEvent(db, ev, PRODUCT, now || NOW);
+  return P.polarEmail(db, result, ev.data.id, before, "https://sq.test", now || NOW);
+}
+
+test("email: a purchase on an existing account sends the upgrade email, once", async () => {
+  const db = makeDb(); addUser(db, "ann", "ann@example.com");
+  const out = await deliver(db, event("order.paid", "o1"));
+  assert.equal(out.to, "ann@example.com");
+  assert.equal(out.message.subject, "Your Sidequest upgrade");
+  assert.match(out.message.text, /Sign in to Sidequest:\nhttps:\/\/sq\.test\/signin\.html/);
+  assert.equal(await deliver(db, event("order.paid", "o1"), NOW + 1000), null);
+});
+
+test("email: a purchase with no account sends the sign-up email", async () => {
+  const db = makeDb();
+  const out = await deliver(db, event("order.paid", "o1"));
+  assert.equal(out.to, "ann@example.com");
+  assert.equal(out.message.subject, "Your Sidequest purchase");
+  assert.match(out.message.text, /https:\/\/sq\.test\/join\.html/);
+});
+
+test("email: a full refund sends one refund email with the amount; repeats send none", async () => {
+  const db = makeDb(); addUser(db, "ann", "ann@example.com");
+  await deliver(db, event("order.paid", "o1"));
+  assert.equal(await deliver(db, event("order.refunded", "o1", { status: "partially_refunded" })), null);
+  const out = await deliver(db, event("order.refunded", "o1"));
+  assert.equal(out.message.subject, "Your Sidequest refund");
+  assert.match(out.message.text, /of \$5\.00 has been refunded in full/);
+  assert.match(out.message.text, /back on the free plan/);
+  assert.equal(await deliver(db, event("order.refunded", "o1"), NOW + 1000), null);
+});
+
+test("email: a refund that leaves the account paid sends nothing", async () => {
+  const db = makeDb(); addUser(db, "ann", "ann@example.com");
+  await deliver(db, event("order.paid", "o1"));
+  await deliver(db, event("order.paid", "o2"));
+  assert.equal(await deliver(db, event("order.refunded", "o1")), null);
+  assert.equal(await plan(db, "ann"), "paid");
+});
+
+test("email: a refund before sign-up sends the no-account refund email", async () => {
+  const db = makeDb();
+  await deliver(db, event("order.paid", "o1"));
+  const out = await deliver(db, event("order.refunded", "o1"));
+  assert.equal(out.to, "ann@example.com");
+  assert.match(out.message.text, /won’t add the paid plan/);
+});

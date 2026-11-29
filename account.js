@@ -259,6 +259,17 @@
     var who = null;
     document.getElementById("signOutBtn").addEventListener("click", function () { signOut(); });
     document.getElementById("deniedSignOut").addEventListener("click", function () { signOut(); });
+    var inviteForm = document.getElementById("inviteForm");
+    inviteForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var addr = document.getElementById("inviteEmail").value.trim();
+      if (!addr) { say("inviteMsg", "Enter an email address.", true); return; }
+      busy(inviteForm, true);
+      api("/api/admin/invite", { email: addr })
+        .then(function (r) { inviteForm.reset(); say("inviteMsg", "An invite is on its way to " + r.email + "."); })
+        .catch(function (err) { say("inviteMsg", err.status === 400 ? err.message : "The invite couldn’t be sent.", true); })
+        .then(function () { busy(inviteForm, false); });
+    });
     load();
 
     function load() {
@@ -342,10 +353,11 @@
         var acts = el("div", { class: "rowacts" });
         var save = el("button", { type: "submit", class: "btn door small" }, "Save changes");
         var reset = el("button", { type: "button", class: "btn ghost small" }, "Send password reset");
+        var remind = el("button", { type: "button", class: "btn ghost small" }, "Send reminder");
         var paid = el("button", { type: "button", class: "btn ghost small" }, u.plan === "paid" ? "Remove paid" : "Give paid");
         var out = el("button", { type: "button", class: "btn ghost small" }, "Sign out");
         out.disabled = u.sessions === 0;
-        [save, reset, paid, out].forEach(function (b) { acts.appendChild(b); });
+        [save, reset, remind, paid, out].forEach(function (b) { acts.appendChild(b); });
         form.appendChild(acts);
         var msgId = "m-" + u.id;
         form.appendChild(el("p", { class: "formmsg", id: msgId, role: "status", "aria-live": "polite" }));
@@ -385,6 +397,13 @@
             .then(function (r) { say(msgId, "A password reset link is on its way to " + r.email + "."); })
             .catch(function () { say(msgId, "The reset email couldn’t be sent.", true); })
             .then(function () { reset.disabled = false; });
+        });
+        remind.addEventListener("click", function () {
+          remind.disabled = true;
+          api("/api/admin/users/" + encodeURIComponent(u.id) + "/reminder", {})
+            .then(function (r) { say(msgId, "A reminder is on its way to " + r.email + "."); })
+            .catch(function () { say(msgId, "The reminder couldn’t be sent.", true); })
+            .then(function () { remind.disabled = false; });
         });
         paid.addEventListener("click", function () {
           var giving = u.plan !== "paid";

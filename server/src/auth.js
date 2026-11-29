@@ -2,7 +2,7 @@ import { betterAuth } from "better-auth";
 import { admin, username } from "better-auth/plugins";
 import { ensurePersonalGuild } from "./guilds.js";
 import { claimPurchases } from "./payments.js";
-import { sendEmail, resetMail } from "./email.js";
+import { mail, RESET_LINK_SECONDS } from "./email.js";
 import { recordChanges, currentRow } from "./admin.js";
 
 // PBKDF2 through Web Crypto, as in Ryewired: Better Auth's default scrypt costs too much CPU for the
@@ -59,10 +59,10 @@ export function createAuth(env) {
       autoSignIn: true,
       minPasswordLength: 10,
       revokeSessionsOnPasswordReset: true,
-      resetPasswordTokenExpiresIn: 3600,
+      resetPasswordTokenExpiresIn: RESET_LINK_SECONDS,
       password: { hash: hashPassword, verify: verifyPassword },
       sendResetPassword: async ({ user, token }) => {
-        await sendEmail(env, user.email, "Reset your Sidequest password", resetMail(env.BASE_URL + "/reset.html?token=" + token));
+        await mail.send(env, user.email, mail.reset({ link: env.BASE_URL + "/reset.html?token=" + token }));
       }
     },
     user: { changeEmail: { enabled: true, updateEmailWithoutVerification: true } },

@@ -1,7 +1,8 @@
 // Polar purchases: webhook signature check, recording orders, claiming them by email, and
 // refunds. Every database function takes a D1 database first, so the node tests can run the same code.
 
-import { sendEmail, refundMail, formatAmount } from "./email.js";
+import { mail, formatAmount } from "./email.js";
+import { planFor } from "./guilds.js";
 
 const TOLERANCE_MS = 5 * 60 * 1000;
 const enc = new TextEncoder();
@@ -88,6 +89,26 @@ export async function applyPolarEvent(db, event, productId, now) {
   return status;
 }
 
+// Picks the email for an applied event, or null. before is the purchase row before the event, so
+// repeat deliveries send nothing. A refund that leaves the account paid sends nothing either.
+export async function polarEmail(db, result, orderId, before, base, now) {
+  if (before && (result === "paid" || before.status === "refunded")) return null;
+  if (result !== "paid" && result !== "refunded") return null;
+  const row = await db.prepare("SELECT email, amount, currency, user_id FROM purchase WHERE order_id = ?").bind(orderId).first();
+  if (!row) return null;
+  const user = row.user_id ? await db.prepare('SELECT email, username, displayUsername, name FROM "user" WHERE id = ?').bind(row.user_id).first() : null;
+  if (result === "paid") {
+    if (user) return { to: user.email, message: mail.upgrade({ username: user.displayUsername || user.username || user.name, link: base + "/signin.html" }) };
+    return row.email ? { to: row.email, message: mail.purchase({ link: base + "/join.html" }) } : null;
+  }
+  const amount = formatAmount(row.amount, row.currency);
+  if (user) {
+    if ((await planFor(db, row.user_id, now)) === "paid") return null;
+    return { to: user.email, message: mail.refund({ amount, hadAccount: true }) };
+  }
+  return row.email ? { to: row.email, message: mail.refund({ amount, hadAccount: false }) } : null;
+}
+
 export async function polarWebhook(request, env) {
   const body = new Uint8Array(await request.arrayBuffer());
   if (!(await verifyPolarSignature(request.headers, body, env.POLAR_WEBHOOK_SECRET, Date.now()))) {
@@ -99,16 +120,14 @@ export async function polarWebhook(request, env) {
   const before = orderId ? await env.DB.prepare("SELECT status FROM purchase WHERE order_id = ?").bind(orderId).first() : null;
   const result = await applyPolarEvent(env.DB, event, env.POLAR_PRODUCT_ID, Date.now());
   console.log("polar webhook", event.type, orderId, result);
-  // Polar's sandbox sent no refund email, so the first full refund of an order sends one; repeats don't.
-  if (result === "refunded" && !(before && before.status === "refunded")) {
-    const row = await env.DB.prepare("SELECT email, amount, currency FROM purchase WHERE order_id = ?").bind(orderId).first();
-    if (row && row.email) {
-      try {
-        await sendEmail(env, row.email, "Your Sidequest refund", refundMail(formatAmount(row.amount, row.currency)));
-        console.log("refund email sent", orderId);
-      } catch (e) {
-        console.log("refund email failed", orderId, e.message);
-      }
+  // The plan change is already applied, so a failed email is logged, not retried.
+  const out = orderId ? await polarEmail(env.DB, result, orderId, before, env.BASE_URL, Date.now()) : null;
+  if (out) {
+    try {
+      await mail.send(env, out.to, out.message);
+      console.log("polar email sent", orderId, out.message.subject);
+    } catch (e) {
+      console.log("polar email failed", orderId, e.message);
     }
   }
   return new Response("", { status: 202 });

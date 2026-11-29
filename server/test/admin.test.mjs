@@ -161,3 +161,23 @@ test("recordChanges skips fields that didn't change", async () => {
   const n = await A.recordChanges(db, "ann", { username: null, name: "", email: "ann@example.com" }, { name: "", email: "ANN@example.com" }, "ann", NOW);
   assert.equal(n, 0);
 });
+
+test("invite: sends the join link to a new address and refuses one with an account", async () => {
+  const db = makeDb(); addUser(db, "ann", "ann@example.com");
+  const out = await A.inviteMail(db, " New@Example.com ", "https://sq.test");
+  assert.equal(out.to, "new@example.com");
+  assert.equal(out.message.subject, "You’re invited to Sidequest");
+  assert.match(out.message.text, /https:\/\/sq\.test\/join\.html/);
+  assert.doesNotMatch(out.message.text, /expires/);
+  assert.equal((await A.inviteMail(db, "ANN@example.com", "https://sq.test")).error, "That email already has an account.");
+  assert.equal((await A.inviteMail(db, "not-an-email", "https://sq.test")).error, "Enter a valid email address.");
+});
+
+test("reminder: names the account and links sign-in and forgot-password", async () => {
+  const db = makeDb(); addUser(db, "ann", "ann@example.com");
+  const out = await A.reminderMail(db, "ann", "https://sq.test");
+  assert.equal(out.to, "ann@example.com");
+  assert.match(out.message.text, /signin\.html/);
+  assert.match(out.message.text, /forgot\.html/);
+  assert.equal(await A.reminderMail(db, "nobody", "https://sq.test"), null);
+});

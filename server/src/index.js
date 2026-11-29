@@ -6,7 +6,8 @@ import { guildApi, syncSocket, invitePreview, accountDeletion } from "./guild-ap
 import { guestPage } from "./guests.js";
 import { planFor } from "./guilds.js";
 import { polarWebhook, claimPurchases } from "./payments.js";
-import { accountInfo, listUsers, listPurchases, setPaid, updateUserInfo } from "./admin.js";
+import { accountInfo, listUsers, listPurchases, setPaid, updateUserInfo, inviteMail, reminderMail } from "./admin.js";
+import { mail } from "./email.js";
 
 export { Guild };
 
@@ -74,12 +75,29 @@ async function api(request, env, url) {
   return json({ error: "Not found" }, 404);
 }
 
+async function sendOrFail(env, out) {
+  try {
+    await mail.send(env, out.to, out.message);
+    return json({ ok: true, email: out.to });
+  } catch (e) {
+    return json({ error: e.message }, 502);
+  }
+}
+
 async function adminApi(request, env, url, actor) {
   if (request.method === "GET" && url.pathname === "/api/admin/users") {
     return json({ users: await listUsers(env.DB, Date.now()) });
   }
   if (request.method === "GET" && url.pathname === "/api/admin/purchases") return json({ purchases: await listPurchases(env.DB) });
-  const m = url.pathname.match(/^\/api\/admin\/users\/([^/]+)(?:\/(paid|reset))?$/);
+  if (request.method === "POST" && url.pathname === "/api/admin/invite") {
+    if (request.headers.get("origin") !== env.BASE_URL) return json({ error: "bad_origin" }, 403);
+    let body;
+    try { body = await request.json(); } catch (e) { return json({ error: "bad_json" }, 400); }
+    const out = await inviteMail(env.DB, body.email, env.BASE_URL);
+    if (out.error) return json({ error: out.error }, 400);
+    return sendOrFail(env, out);
+  }
+  const m = url.pathname.match(/^\/api\/admin\/users\/([^/]+)(?:\/(paid|reset|reminder))?$/);
   if (m && request.method === "POST") {
     if (request.headers.get("origin") !== env.BASE_URL) return json({ error: "bad_origin" }, 403);
     const id = decodeURIComponent(m[1]);
@@ -88,6 +106,10 @@ async function adminApi(request, env, url, actor) {
     if (m[2] === "paid") {
       const ok = await setPaid(env.DB, id, body.paid === true, Date.now());
       return ok ? json({ ok: true }) : json({ error: "no_user" }, 404);
+    }
+    if (m[2] === "reminder") {
+      const out = await reminderMail(env.DB, id, env.BASE_URL);
+      return out ? sendOrFail(env, out) : json({ error: "no_user" }, 404);
     }
     if (m[2] === "reset") {
       const row = await env.DB.prepare('SELECT email FROM "user" WHERE id = ?').bind(id).first();

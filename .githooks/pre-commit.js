@@ -6,6 +6,7 @@ const checks = require("./lib/check-pre-commit");
 const extCheck = require("./lib/check-new-extension");
 const helpDrift = require("./lib/check-help-drift");
 const commentLength = require("./lib/check-comment-length");
+const offwareMail = require("./lib/check-offware-mail");
 
 function main() {
   let violations = [];
@@ -24,6 +25,7 @@ function main() {
   violations = violations.concat(checks.checkSocialMetaDrift());
   violations = violations.concat(checks.checkArtifactBuildDrift());
   violations = violations.concat(checks.checkLandingParity());
+  violations = violations.concat(offwareMail.check({ copy: "server/src/offware-mail.js", scanDir: "server", staged: true }));
 
   if (violations.length) {
     common.printViolations(violations, "Sentinel: pre-commit check failed");
