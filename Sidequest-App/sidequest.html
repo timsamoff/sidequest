@@ -110,9 +110,6 @@
   --confetti-1: #2F5D8A; --confetti-2: #C62F2F; --confetti-3: #2E8B57;
   --confetti-4: #E8A33D; --confetti-5: #7B5EA7; --confetti-6: #D4587A;
   --scrim: rgba(15, 25, 35, .5);
-  /* Guild colors, picked by a Guildmaster; each follows an existing token, so dark mode comes with it. */
-  --guild-brass: var(--bar-active); --guild-blue: var(--planned); --guild-red: var(--burn);
-  --guild-green: var(--bar-done); --guild-plum: var(--milestone); --guild-orange: var(--actual); --guild-none: var(--pencil-leather);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -319,9 +316,6 @@ button[data-armed="1"] { border-color: var(--late); color: var(--late); }
    always keep their own full, fixed height (see renderChrome() in app.js). */
 .pinnedwrap { display: flex; flex-direction: column; gap: var(--space-2); overflow-y: auto; min-height: 0; }
 .navlabel { padding: var(--space-14) var(--space-12) var(--space-4); font-size: var(--text-80); color: var(--muted); }
-.syncline { padding: var(--space-8) var(--space-12) var(--space-4); font-size: var(--text-80); color: var(--muted); }
-.syncline button { background: none; border: 0; padding: 0; min-height: 0; color: inherit; font: inherit; cursor: pointer; text-align: left; }
-.syncline a { color: inherit; }
 .tab > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Shared card look; each selector still sets its own padding/margin/overflow. */
 .helpitem, .menu, .listbox, .panel, .box, .tlist, .detail, .list, .chartbox, .tablewrap, .range {
@@ -657,7 +651,7 @@ html { scrollbar-gutter: stable; }
 }
 select.status.questsel { width: auto; min-height: var(--control-select); padding: var(--space-2) var(--space-10); font-size: var(--text-sm); flex: none; }
 /* In the page title row the dropdown stays at the right edge of the row. */
-.titlerow select.questsel { margin-left: 0; }
+.titlerow select.questsel { margin-left: auto; }
 .dq { font-weight: 500; }
 .dstate { font-size: var(--text-sm); color: var(--muted); margin-left: var(--space-8); }
 .dstate.ok { color: var(--planned); }
@@ -720,7 +714,6 @@ tbody tr:last-child td { border-bottom: 0; }
 .schedmsg { min-height: 0; margin-top: 0; }
 .errmsg { color: var(--late); }
 .notemsg { color: var(--note); }
-.okmsg { color: var(--badge-done); }
 .setgrid > .schedmsg { grid-column: 1 / -1; margin-top: 0; }
 .setgrid > .schedmsg:empty { display: none; }
 .schedmsg:not(:empty) { margin-top: var(--space-10); }
@@ -854,55 +847,6 @@ li.tutorialtarget .qlink { text-decoration: underline; text-decoration-color: va
 .tutorialbtn { background: var(--tutorial); border-color: var(--tutorial-edge); color: var(--on-tutorial-btn); font-weight: 600; }
 .tutorialbtn:hover { background: var(--tutorial-hover); border-color: var(--tutorial-edge); }
 
-/* Guild switcher: the open guild beside guild pages' titles, a strap like the website's clasp hanging from the
-   leather, and the lining that drops down with the guild list. Both show only with more than one guild. */
-.viewguild { flex: none; display: inline-flex; align-items: center; align-self: center; line-height: 1; font-size: var(--text-sm); color: var(--muted); white-space: nowrap; }
-.viewguild .gswatch, .gdotsmall, .pinswatch { display: inline-block; flex: none; width: 6px; height: 6px; margin: 0 var(--space-6) 0 0; border-radius: 50%; background: var(--gcolor, var(--guild-none)); vertical-align: middle; }
-.side .brandrow { z-index: 10; }
-.gstrap { position: absolute; z-index: 4; left: 50%; top: calc(100% - 32px); width: 44px; height: 72px; margin-left: -22px; padding: 4px 6px 8px; background: none; border: 0; min-height: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.gstrapart { position: absolute; inset: 4px 6px 8px; border-radius: var(--radius-track) var(--radius-track) 16px 16px; box-shadow: 0 3px 6px rgba(0, 0, 0, .35); transition: transform .2s linear; }
-.gleather { position: absolute; inset: 0; border-radius: inherit; background: var(--strap) url("../assets/strap.jpg") 0 0 / 128px 128px; }
-/* The wide page header is not leather, so its strap only shows on narrow screens. */
-.topbar .gstrap { display: none; }
-.gstrapart svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.gstrap[aria-expanded="true"] .gstrapart { transform: translateY(-3px); }
-@media (hover: hover) { .gstrap:hover .gstrapart { transform: translateY(-3px); } }
-@media (prefers-reduced-motion: reduce) { .gstrapart { transition: none; } }
-.gstrap:focus-visible { outline: 2px solid var(--stamp); outline-offset: 2px; border-radius: var(--radius-track); }
-.gdot { position: absolute; top: 2px; right: 2px; width: 9px; height: 9px; border-radius: 50%; background: var(--burn); box-shadow: 0 0 0 2px var(--lining); }
-.side.hasstrap .searchwrap { margin-top: var(--space-30); }
-.glining { position: fixed; z-index: 9; background: var(--lining); color: var(--lining-ink); border-radius: 0 0 22px 22px; box-shadow: inset 0 -4px 6px -3px rgba(0, 0, 0, .3), var(--shadow-menu); padding: 64px var(--space-12) var(--space-14); clip-path: inset(0 0 100% 0); transition: clip-path .3s ease; overflow-y: auto; max-height: 70vh; }
-.glining.open { clip-path: inset(0 0 -40px 0); }
-@media (prefers-reduced-motion: reduce) { .glining { transition: none; } }
-.glist { list-style: none; margin: 0; padding: 0; }
-.glist .glabel { padding: var(--space-10) var(--space-8) var(--space-4); font-size: var(--text-80); opacity: .8; }
-.glist button { display: flex; align-items: center; gap: var(--space-8); width: 100%; min-height: var(--control-min); padding: var(--space-6) var(--space-8); background: none; border: 0; border-bottom: 1px dashed color-mix(in srgb, var(--lining-ink) 45%, transparent); color: var(--lining-ink); font: inherit; text-align: left; cursor: pointer; border-radius: 0; }
-.glist button:hover { background: color-mix(in srgb, var(--lining-ink) 9%, transparent); }
-.glist button[aria-current="true"] { color: var(--lining-current); font-weight: 600; }
-.glist .gswatch { flex: none; width: .7em; height: .7em; border-radius: 50%; background: var(--gcolor, var(--guild-none)); box-shadow: 0 0 0 1px rgba(0, 0, 0, .35); }
-.glist .gtext { flex: 1 1 auto; min-width: 0; }
-.glist .gsub { display: block; font-size: var(--text-80); font-weight: 400; opacity: .8; }
-.glist .gnew { margin-top: var(--space-6); border-bottom: 0; font-weight: 600; }
-.glist .gunseen { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--burn); }
-.colorpick { display: flex; flex-wrap: wrap; gap: var(--space-8); }
-.colorpick label { display: inline-flex; align-items: center; gap: var(--space-6); }
-.colorpick .gswatch { width: 1em; height: 1em; border-radius: 50%; background: var(--gcolor); box-shadow: 0 0 0 1px rgba(0, 0, 0, .35); }
-@media (max-width: 639px), (max-width: 899px) and (orientation: portrait), (max-width: 899px) and (not (pointer: coarse)) {
-  .app .topbar .gstrap:not([hidden]) { display: block; }
-  .app:has(#mguildStrap:not([hidden])) .pagehead { padding-top: calc(var(--space-14) + 30px); }
-}
-.tab .pinswatch { align-self: center; margin: 0 0 0 var(--space-6); }
-.actions .gswatch { display: inline-block; width: .6em; height: .6em; margin-right: var(--space-6); border-radius: 50%; background: var(--gcolor); box-shadow: 0 0 0 1px rgba(0, 0, 0, .35); }
-.guildshead { margin: var(--space-16) 0 var(--space-6); font-size: var(--text-100); }
-.guildrows { list-style: none; margin: 0; padding: 0; }
-.guildrows li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-8); padding: var(--space-8) 0; border-bottom: 1px solid var(--line); }
-.guildrows .actions { margin: 0; }
-.assignees { margin-top: var(--space-6); }
-.assignees li.hint { border-bottom: 0; }
-.guildinfo { display: flex; align-items: flex-start; min-width: 0; }
-.guildinfo .gdotsmall { margin-top: .62em; }
-.guildrole { display: block; margin-top: 0; }
-
 /* The launch splash: markup in index.html, behavior in app/splash.js. Also used inline by the landing site. */
 /* Viewport-relative sizing so the ~75% panel works in either orientation. */
 .splash { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; opacity: 1; transition: opacity .5s ease; }
@@ -974,10 +918,9 @@ html:has(.splash:not([hidden])) { overflow: hidden; }
     </g>
   </symbol>
 </svg>
-<div class="glining" id="guildLining" hidden><ul class="glist" id="guildList" aria-label="Guilds"></ul></div>
 <div class="app">
   <aside class="side">
-    <div class="brandrow leatherpanel"><span class="flapstitch" aria-hidden="true"><i class="stl"></i><i class="stm"></i><i class="str"></i></span><svg class="logo" aria-hidden="true" focusable="false"><use href="#sqLogo"></use></svg><span class="brand" id="brand">Sidequest</span><button class="gstrap" id="guildStrap" type="button" hidden aria-expanded="false" aria-controls="guildLining" aria-label="Switch guild"><span class="gstrapart"><span class="gleather"></span><svg viewBox="0 0 44 86" aria-hidden="true" focusable="false"><path d="M7 4H37A3 3 0 0 1 40 7V64.7A17 17 0 0 1 23 81.7H21A17 17 0 0 1 4 64.7V7A3 3 0 0 1 7 4Z" fill="none" stroke="var(--thread)" stroke-width="1.6" stroke-dasharray="3 2"/><g transform="translate(0 18)"><rect x="10" y="-3.9" width="24" height="8" rx="2" fill="var(--clasp-brass)" stroke="var(--clasp-brass-edge)" stroke-width="1"/><circle cx="22" cy="41.7" r="13" fill="var(--clasp-brass)" stroke="var(--clasp-brass-edge)" stroke-width="1"/><circle cx="22" cy="41.7" r="10" fill="none" stroke="var(--clasp-brass-ring)" stroke-width="1"/><path d="M16 38.2H28M16 41.7H28M16 45.2H28" stroke="var(--engrave)" stroke-width="1.8" stroke-linecap="round"/></g></svg></span><span class="gdot" hidden></span></button></div>
+    <div class="brandrow leatherpanel"><span class="flapstitch" aria-hidden="true"><i class="stl"></i><i class="stm"></i><i class="str"></i></span><svg class="logo" aria-hidden="true" focusable="false"><use href="#sqLogo"></use></svg><span class="brand" id="brand">Sidequest</span></div>
     <div class="searchwrap"><label for="searchBox" class="sr-only">Search</label><input type="search" id="searchBox" placeholder="Search  ( / )" autocomplete="off"></div>
     <div class="sidescroll">
       <nav class="nav" aria-label="Views" id="nav"></nav>
@@ -987,12 +930,11 @@ html:has(.splash:not([hidden])) { overflow: hidden; }
   <div class="column">
     <header class="topbar">
       <span class="flapstitch" aria-hidden="true"><i class="stl"></i><i class="stm"></i><i class="str"></i></span>
-      <button class="gstrap" id="mguildStrap" type="button" hidden aria-expanded="false" aria-controls="guildLining" aria-label="Switch guild"><span class="gstrapart"><span class="gleather"></span><svg viewBox="0 0 44 86" aria-hidden="true" focusable="false"><path d="M7 4H37A3 3 0 0 1 40 7V64.7A17 17 0 0 1 23 81.7H21A17 17 0 0 1 4 64.7V7A3 3 0 0 1 7 4Z" fill="none" stroke="var(--thread)" stroke-width="1.6" stroke-dasharray="3 2"/><g transform="translate(0 18)"><rect x="10" y="-3.9" width="24" height="8" rx="2" fill="var(--clasp-brass)" stroke="var(--clasp-brass-edge)" stroke-width="1"/><circle cx="22" cy="41.7" r="13" fill="var(--clasp-brass)" stroke="var(--clasp-brass-edge)" stroke-width="1"/><circle cx="22" cy="41.7" r="10" fill="none" stroke="var(--clasp-brass-ring)" stroke-width="1"/><path d="M16 38.2H28M16 41.7H28M16 45.2H28" stroke="var(--engrave)" stroke-width="1.8" stroke-linecap="round"/></g></svg></span><span class="gdot" hidden></span></button>
       <div class="tbleft">
         <svg class="logo mlogo" id="mlogo" aria-hidden="true" focusable="false"><use href="#sqLogo"></use></svg>
         <span class="brand mbrand" aria-hidden="true">Sidequest</span>
         <div class="titlerow" id="titleRow">
-          <h1 id="viewTitle">Today</h1><span class="viewguild" id="viewGuild" hidden></span>
+          <h1 id="viewTitle">Today</h1>
         <button id="renameBtn" type="button" class="pencil" hidden aria-label="Rename this quest" title="Rename this quest"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg></button>
         </div>
       </div>
@@ -1102,44 +1044,6 @@ function fmtY(ms) {
 }
 var now = new Date();
 var TODAY = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-
-
-// ---- guild-view.js ----
-// Which guild the views show when signed in; signed out, every check here passes. Personal records carry
-// no guild tag ("" below), so data made signed out needs no change at sign-in.
-
-var ALL_GUILDS = "*";
-var view = { on: false, open: ALL_GUILDS };
-
-function guildsOn() { return view.on; }
-// `open` is "" for the personal guild, a guild id, or ALL_GUILDS.
-function setGuildView(open) { view = { on: true, open: open == null ? "" : open }; }
-function clearGuildView() { view = { on: false, open: ALL_GUILDS }; }
-function openGuild() { return view.on ? view.open : ALL_GUILDS; }
-// The guild whose settings and history a view uses: All guilds uses the personal guild's.
-function viewGuild() { return view.on && view.open !== ALL_GUILDS ? view.open : ""; }
-function allGuildsOpen() { return view.on && view.open === ALL_GUILDS; }
-function guildOf(rec) { return rec && typeof rec.guild === "string" ? rec.guild : ""; }
-function showsGuild(g) { return !view.on || view.open === ALL_GUILDS || view.open === (g || ""); }
-function showsQuest(q) { return showsGuild(guildOf(q)); }
-// What session.js tells the bundled app about the account; it stays empty in the single-file build.
-// `status` is "", "local" (signed out on a server copy), or a sync state from createGuildSync().
-var account = { user: null, status: "", signInUrl: "", signOut: null };
-function setAccount(a) { Object.keys(a).forEach(function (k) { account[k] = a[k]; }); }
-// Whether this person leads guild `tag`: always signed out and in the personal guild; in a shared guild, its Guildmaster.
-function leadsGuild(tag) {
-  if (!view.on || !tag) return true;
-  var g = (account.guilds || []).filter(function (x) { return !x.personal && x.id === tag; })[0];
-  return !!g && g.role === "guildmaster";
-}
-function guildmasterOf(tag) { var g = (account.guilds || []).filter(function (x) { return !x.personal && x.id === tag; })[0]; return g ? g.guildmaster || "" : ""; }
-// The guilds a quest can go to, as { tag, name } with "" for the personal guild.
-var PERSONAL_NAME = "Personal Sidequest";
-function guildChoices() { return (account.guilds || []).map(function (g) { return { tag: g.personal ? "" : g.id, name: g.personal ? PERSONAL_NAME : g.name }; }); }
-function multiGuild() { return guildChoices().length > 1; }
-function guildNameOf(tag) { var c = guildChoices().filter(function (x) { return x.tag === tag; })[0]; return c ? c.name : ""; }
-// Where a new quest goes until the guild picker asks: the open guild, or the personal guild from All guilds.
-function newGuild() { return viewGuild(); }
 
 
 // ---- dom.js ----
@@ -1536,14 +1440,12 @@ function phoneField(id, value, onChange) {
 
 
 
-
 var CORE = [["today", "Today"], ["projects", "Quests"], ["schedule", "Tasks"], ["timeline", "Timeline"]];
 var BOTTOM = [["jobs", "Errands"], ["workshop", "Workshop"], ["vault", "Vault"], ["help", "Field guide"], ["settings", "Options"]];
 var WORDS = { Block: ["block", "blocks"], Sprint: ["sprint", "sprints"], Iteration: ["iteration", "iterations"], Phase: ["phase", "phases"], Week: ["week", "weeks"] };
-// The block word of guild `g`, or of the guild the view uses when left out.
-function wd(g) { var w = guildValues(g === undefined ? viewGuild() : g).blockWord; return w in WORDS ? w : "Block"; }
-function wl(g) { return WORDS[wd(g)][0]; }
-function wpC(g) { var w = WORDS[wd(g)][1]; return w.charAt(0).toUpperCase() + w.slice(1); }
+function wd() { return state.settings.blockWord in WORDS ? state.settings.blockWord : "Block"; }
+function wl() { return WORDS[wd()][0]; }
+function wpC() { var w = WORDS[wd()][1]; return w.charAt(0).toUpperCase() + w.slice(1); }
 // An active quest nobody has touched for settings.dustDays days (0 = off).
 function isDusty(q) {
   var n = state.settings.dustDays;
@@ -1587,15 +1489,7 @@ function rerollPick(open, handIds, rnd) {
   return ids;
 }
 function isJobLate(j) { return !j.done && !!j.due && parseISO(j.due) < TODAY; }
-function liveQuests() { return live(state.quests).filter(showsQuest); }
-// Every guild's live quests, for bookkeeping that must not depend on the open guild.
-function allLiveQuests() { return live(state.quests); }
-// Whether a task's quest is in guild `g`, or shown in the open guild when `g` is left out.
-function inGuild(t, g) {
-  if (g === undefined && !guildsOn()) return true;
-  var tg = guildOf(findQuest(t.questId));
-  return g === undefined ? showsGuild(tg) : tg === g;
-}
+function liveQuests() { return live(state.quests); }
 function activeQuests() { return liveQuests().filter(function (p) { return p.status === "active"; }); }
 // The name the status dropdown shows: Candidate, In progress, Complete, or Vaulted.
 function questState(p) { return p.vault ? "Vaulted" : p.status === "candidate" ? "Candidate" : p.status === "complete" ? "Complete" : "In progress"; }
@@ -1615,20 +1509,17 @@ function isClosed(t) { return t.status === "Completed" || t.status === UNPURSUED
 // must stay reachable, read-only, until restored.
 function findQuest(id) { for (var i = 0; i < state.quests.length; i++) if (state.quests[i].id === id) return state.quests[i]; return null; }
 // The live quest already using this name (ignoring case and spaces at the ends), other than `exceptId`, or null.
-function questNameTaken(name, exceptId, g) {
+function questNameTaken(name, exceptId) {
   var k = String(name || "").trim().toLowerCase();
   if (!k) return null;
-  // Names are unique within one guild: the renamed quest's guild, or `g`, or where a new quest would go.
-  var own = exceptId ? findQuest(exceptId) : null;
-  var guild = g !== undefined ? g : own ? guildOf(own) : viewGuild();
-  var all = live(state.quests).filter(function (p) { return guildOf(p) === guild; });
+  var all = liveQuests();
   for (var i = 0; i < all.length; i++) if (all[i].id !== exceptId && all[i].name.trim().toLowerCase() === k) return all[i];
   return null;
 }
 // An imported quest takes the name as is, or with (2), (3)... when a live quest already has it.
-function uniqueQuestName(base, g) {
+function uniqueQuestName(base) {
   var n = 1, name = base;
-  while (questNameTaken(name, null, g)) { n++; name = base + " (" + n + ")"; }
+  while (questNameTaken(name)) { n++; name = base + " (" + n + ")"; }
   return name;
 }
 // True only when the quest has at least one counted task and every one of
@@ -1666,8 +1557,7 @@ function dateProblems(questId, start, due) {
   if (!r.start && !r.due && hasS && hasD && start > due) r.start = "You can’t begin after you finish! Choose a start date on or before the due date.";
   return r;
 }
-// A quest's own schedule, else its guild's defaults (never the open guild's), so its dates don't shift with the view.
-function pset(questId) { var p = findQuest(questId), v = guildValues(p ? guildOf(p) : viewGuild()); return { start: (p && p.start) || v.start, days: (p && p.days) || v.days }; }
+function pset(questId) { var p = findQuest(questId); return { start: (p && p.start) || state.start, days: (p && p.days) || state.days }; }
 function offsetFor(questId, n) { return n * pset(questId).days; }
 function blockStartFor(questId, b) { return addDays(parseISO(pset(questId).start), offsetFor(questId, b - 1)); }
 function blockEndFor(questId, b) { return addDays(parseISO(pset(questId).start), offsetFor(questId, b) - 1); }
@@ -1713,8 +1603,8 @@ function questEstimate(p) {
 }
 function chartStart() {
   var min = null;
-  state.tasks.forEach(function (t) { if ((t.vault && t.vault.why !== "done") || t.block === 0 || isHiddenFromPlan(t) || !inGuild(t)) return; var v = parseISO(pset(t.questId).start); if (min === null || v < min) min = v; });
-  return min === null ? parseISO(guildValues(viewGuild()).start) : min;
+  state.tasks.forEach(function (t) { if ((t.vault && t.vault.why !== "done") || t.block === 0 || isHiddenFromPlan(t)) return; var v = parseISO(pset(t.questId).start); if (min === null || v < min) min = v; });
+  return min === null ? parseISO(state.start) : min;
 }
 // Days between points on the main burndown: daily or every few days when the
 // whole schedule is short, weekly once it is long enough to fill the window.
@@ -1743,31 +1633,12 @@ function histAt(hist, ms) {
   return best === null ? null : hist[best];
 }
 // Actual open tasks (and tasks in scope) at each point; the point covering today is live.
-// Every guild key in use: the personal guild, each shared guild with values, and any tag on a quest.
-function guildKeys() {
-  var keys = { "": true };
-  Object.keys(state.guildMeta || {}).forEach(function (g) { keys[g] = true; });
-  state.quests.forEach(function (p) { keys[guildOf(p)] = true; });
-  return Object.keys(keys);
-}
-// The all-quests history the view shows; All guilds adds every guild's counts day by day.
-function viewHist() {
-  if (!allGuildsOpen()) return guildValues(viewGuild()).hist;
-  var hists = guildKeys().map(function (g) { return guildValues(g).hist; }), days = {}, out = {};
-  hists.forEach(function (h) { Object.keys(h).forEach(function (d) { days[d] = true; }); });
-  Object.keys(days).forEach(function (d) {
-    var sum = [0, 0];
-    hists.forEach(function (h) { var r = histAt(h, parseISO(d)); if (r) { sum[0] += r[0]; sum[1] += r[1]; } });
-    out[d] = sum;
-  });
-  return out;
-}
 function globalActual(cps) {
-  var step = cps.length > 1 ? cps[1] - cps[0] : 7 * DAY, live = remainingUnits(), total = totalUnits(), actual = [], scope = [], vh = viewHist();
+  var step = cps.length > 1 ? cps[1] - cps[0] : 7 * DAY, live = remainingUnits(), total = totalUnits(), actual = [], scope = [];
   cps.forEach(function (ms) {
     if (ms <= TODAY && TODAY < ms + step) { actual.push(live); scope.push(total); return; }
     if (ms > TODAY) { actual.push(null); scope.push(null); return; }
-    var rec = histAt(vh, ms);
+    var rec = histAt(state.hist, ms);
     actual.push(rec ? rec[1] : null); scope.push(rec ? rec[0] : null);
   });
   return { actual: actual, scope: scope };
@@ -1783,8 +1654,8 @@ function chosen() { var a = activeQuests(); for (var i = 0; i < a.length; i++) i
 function dispQuest(t) { var p = findQuest(t.questId); return p ? p.name : ""; }
 // The burndown counts tasks, one each.
 function isOpen(t) { return !isClosed(t); }
-function totalUnits(g) { return burnTasks(g).length; }
-function remainingUnits(g) { return burnTasks(g).filter(isOpen).length; }
+function totalUnits() { return burnTasks().length; }
+function remainingUnits() { return burnTasks().filter(isOpen).length; }
 function planned(ms) { var d = 0; burnTasks().forEach(function (t) { if (taskEnd(t) <= ms) d++; }); return totalUnits() - d; }
 function rank(t) { return t.status === "Completed" ? 1 : t.status === UNPURSUED ? 2 : 0; }
 function sortTasks(list) {
@@ -1802,14 +1673,13 @@ function sortTasks(list) {
     return a.i - b.i;
   }).map(function (x) { return x.t; });
 }
-function ordered() { return sortTasks(live(state.tasks).filter(function (t) { return t.block > 0 && !isHiddenFromPlan(t) && inGuild(t); })); }
-function orderedAll() { return sortTasks(live(state.tasks).filter(function (t) { return inGuild(t); })); }
-function backlogTasks() { return sortTasks(live(state.tasks).filter(function (t) { return t.block === 0 && !t.issue && !isHiddenFromPlan(t) && inGuild(t); })); }
+function ordered() { return sortTasks(live(state.tasks).filter(function (t) { return t.block > 0 && !isHiddenFromPlan(t); })); }
+function orderedAll() { return sortTasks(live(state.tasks)); }
+function backlogTasks() { return sortTasks(live(state.tasks).filter(function (t) { return t.block === 0 && !t.issue && !isHiddenFromPlan(t); })); }
 // An Unpursued issue leaves the scope, so the Scope line calls it out and it is never shown as progress.
-// Guild `g`'s tasks, or the open guild's when left out.
-function burnTasks(g) { return counted().filter(function (t) { return t.block > 0 && !isHiddenFromPlan(t) && t.status !== UNPURSUED && inGuild(t, g); }); }
+function burnTasks() { return counted().filter(function (t) { return t.block > 0 && !isHiddenFromPlan(t) && t.status !== UNPURSUED; }); }
 // Tasks that count for the empty-state wording on Today and Tasks: everything but a Candidate quest's.
-function planCounted() { return counted().filter(function (t) { return !isCandidateTask(t) && !isLooseIssue(t) && inGuild(t); }); }
+function planCounted() { return counted().filter(function (t) { return !isCandidateTask(t) && !isLooseIssue(t); }); }
 // Projects a finish from the tasks completed in the last four blocks (four
 // block lengths of days), so it needs two blocks of history and one finished task first.
 function velocityForecast(tasks, blockDays, sinceMs) {
@@ -1918,14 +1788,14 @@ function milestoneTasks(questId) {
 // Every milestone task across every live quest, labeled by quest name since
 // the global Timeline shows every quest's milestones together.
 function allMilestoneTasks() {
-  return live(state.tasks).filter(function (t) { return t.milestone && inGuild(t); });
+  return live(state.tasks).filter(function (t) { return t.milestone; });
 }
 // A decision must link to a real step -- no "None" option. If questId is
 // given, only that quest's steps are offered.
 function stepOptions(questId) {
   var o = [];
   orderedCounted().forEach(function (t) {
-    if (questId ? t.questId !== questId : !inGuild(t)) return;
+    if (questId && t.questId !== questId) return;
     t.steps.forEach(function (s) { o.push({ value: s.id, label: dispQuest(t) + ": " + short(s.text, 60) }); });
   });
   return o;
@@ -1953,32 +1823,30 @@ function findAnyTask(id) { for (var i = 0; i < state.tasks.length; i++) if (stat
 
 
 
-
 var KEY2 = "sidequest-template-v1", UIKEY = "sidequest-template-ui";
 var STATUSES = ["Not started", "In progress", "Completed"];
 // An extra status only an issue can have: closed without being fixed.
 var UNPURSUED = "Unpursued";
 var CHECKPOINTS = 7;
-var APP_VERSION = "1.5.0";
+var APP_VERSION = "1.4.9";
 var APP_NAME = "Sidequest";
 
 function S(v, max) { return typeof v === "string" ? v.slice(0, max || 500) : ""; }
 function st(id, text, done) { return { id: id, text: text, done: done === true }; }
 function task(id, block, questId, what, done, steps, extra) {
-  var t = { id: id, block: block, questId: questId, what: what, done: done, status: "Not started", notes: "", steps: steps || [], custom: false, start: "", due: "", est: 0, added: "", launch: false, milestone: false, assignees: [], issue: false };
+  var t = { id: id, block: block, questId: questId, what: what, done: done, status: "Not started", notes: "", steps: steps || [], custom: false, start: "", due: "", est: 0, added: "", launch: false, milestone: false, issue: false };
   if (extra) Object.keys(extra).forEach(function (k) { t[k] = extra[k]; });
   return t;
 }
 // A quest's lifecycle: "candidate" or "active". Promoted in place -- the
 // same record and id carry through candidate -> active -> vaulted, never a second record.
 function quest(id, name, status, extra) {
-  var p = { id: id, name: name, status: status, guild: "", by: "", start: "", days: 7, due: "", notes: "", vault: null, linkedQuestIds: [], hist: {}, lastSlip: null, wasPinned: false, justReopened: false, hideDone: { tasks: false, issues: false }, touched: "", sig: "", client: { org: "", poc: "", phone: "", email: "", address: "", website: "", coin: "", per: "Hour" } };
+  var p = { id: id, name: name, status: status, start: "", days: 7, due: "", notes: "", vault: null, linkedQuestIds: [], hist: {}, lastSlip: null, wasPinned: false, justReopened: false, hideDone: { tasks: false, issues: false }, touched: "", sig: "", client: { org: "", poc: "", phone: "", email: "", address: "", website: "", coin: "", per: "Hour" } };
   if (extra) Object.keys(extra).forEach(function (k) { p[k] = extra[k]; });
   return p;
 }
 // The name other modules import. The single-file build cannot rename an import (`quest as makeQuest`), so this is a real export.
-// `by` records the signed-in maker, who alone may move a Candidate to another guild.
-function makeQuest(id, name, status, extra) { return quest(id, name, status, Object.assign({ guild: newGuild(), by: account.user ? account.user.id : "" }, extra)); }
+function makeQuest(id, name, status, extra) { return quest(id, name, status, extra); }
 function sampleData() {
   var n = new Date(), D = 86400000;
   var thisMon = Date.UTC(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7));
@@ -2097,57 +1965,12 @@ function sampleData() {
 function defaults() {
   var d = sampleData();
   return {
-    v: 5, start: d.start, days: 7, guildMeta: {},
+    v: 5, start: d.start, days: 7,
     tasks: d.tasks, hist: d.hist,
     decisions: d.decisions, quests: d.quests, workshop: d.workshop, jobs: d.jobs, hand: [], bin: [],
     pins: ["quest:pApp"],
-    settings: { theme: "auto", dateFormat: "us", coinFormat: "us", blockWord: "Sprint", hideWelcome: false, showSplash: true, animatedBurndown: true, animatedReroll: true, lastBackup: "", since: iso(TODAY), binDays: 30, dustDays: 30, wipLimit: 0, contact: { name: "", company: "", phone: "", email: "", address: "", website: "" }, brandmark: "", audio: true, completionFx: true, hideDoneErrands: false, hideDoneTasks: true, hideBacklog: false, dialCode: "1", affirmationBucket: [], dismissedUpdateVersion: "", seenVersion: "", guildOrgs: {}, hiddenQuests: [] }
+    settings: { theme: "auto", dateFormat: "us", coinFormat: "us", blockWord: "Sprint", hideWelcome: false, showSplash: true, animatedBurndown: true, animatedReroll: true, lastBackup: "", since: iso(TODAY), binDays: 30, dustDays: 30, wipLimit: 0, contact: { name: "", company: "", phone: "", email: "", address: "", website: "" }, brandmark: "", audio: true, completionFx: true, hideDoneErrands: false, hideDoneTasks: true, hideBacklog: false, dialCode: "1", affirmationBucket: [], dismissedUpdateVersion: "", seenVersion: "" }
   };
-}
-
-// Guild members assigned to a task or issue, kept with their names so the page reads offline.
-function cleanAssignees(raw) {
-  var seen = {};
-  return (Array.isArray(raw) ? raw : []).filter(function (a) {
-    if (!a || typeof a.id !== "string" || !a.id || a.id.length > 64 || seen[a.id]) return false;
-    seen[a.id] = true; return true;
-  }).slice(0, 30).map(function (a) { return { id: a.id, name: S(a.name, 120) }; });
-}
-function guildTag(v) { return typeof v === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(v) ? v : ""; }
-var BLOCK_WORDS = ["Block", "Sprint", "Iteration", "Phase", "Week"];
-function guildDefaults() { return { start: iso(TODAY), days: 7, hist: {}, blockWord: "Sprint", wipLimit: 0, binDays: 30 }; }
-// Each shared guild's schedule defaults, burndown history, and settings; the personal guild keeps the old fields.
-function cleanGuildMeta(raw) {
-  var out = {};
-  if (!raw || typeof raw !== "object") return out;
-  Object.keys(raw).slice(0, 400).forEach(function (g) {
-    var m = raw[g];
-    if (!guildTag(g) || !m || typeof m !== "object") return;
-    var d = guildDefaults();
-    if (isISO(m.start)) d.start = m.start;
-    if (typeof m.days === "number" && m.days >= 1 && m.days <= 30) d.days = Math.round(m.days);
-    d.hist = cleanHist(m.hist);
-    if (BLOCK_WORDS.indexOf(m.blockWord) >= 0) d.blockWord = m.blockWord;
-    if ([0, 2, 3, 4, 5].indexOf(m.wipLimit) >= 0) d.wipLimit = m.wipLimit;
-    if (BIN_DAYS.indexOf(m.binDays) >= 0) d.binDays = m.binDays;
-    out[g] = d;
-  });
-  return out;
-}
-// The personal guild's values, read and written through the fields it always used.
-var personalValues = {
-  get start() { return state.start; }, set start(v) { state.start = v; },
-  get days() { return state.days; }, set days(v) { state.days = v; },
-  get hist() { return state.hist; }, set hist(v) { state.hist = v; },
-  get blockWord() { return state.settings.blockWord; }, set blockWord(v) { state.settings.blockWord = v; },
-  get wipLimit() { return state.settings.wipLimit; }, set wipLimit(v) { state.settings.wipLimit = v; },
-  get binDays() { return state.settings.binDays; }, set binDays(v) { state.settings.binDays = v; }
-};
-// One guild's values to read or change; "" is the personal guild. A guild seen for the first time gets defaults.
-function guildValues(g) {
-  if (!g) return personalValues;
-  if (!state.guildMeta[g]) state.guildMeta[g] = guildDefaults();
-  return state.guildMeta[g];
 }
 
 var BIN_KINDS = ["quest", "idea"];
@@ -2162,7 +1985,7 @@ function cleanBin(raw) {
     var list = e.data[need[e.kind]];
     return Array.isArray(list) && list.length && list[0] && typeof list[0].id === "string";
   }).slice(0, 1000).map(function (e) {
-    return { id: S(e.id, 40), at: e.at, kind: e.kind, title: S(e.title, 300), data: e.data, guild: e.kind === "quest" ? guildTag(e.guild) : "" };
+    return { id: S(e.id, 40), at: e.at, kind: e.kind, title: S(e.title, 300), data: e.data };
   });
 }
 
@@ -2231,7 +2054,7 @@ function normalize(s) {
         wasPinned: x.wasPinned === true,
         // A view choice per list: hide the resolved rows on this quest's page.
         hideDone: { tasks: !!(x.hideDone && x.hideDone.tasks === true), issues: !!(x.hideDone && x.hideDone.issues === true) },
-        touched: isISO(x.touched) ? x.touched : "", sig: S(x.sig, 20), guild: guildTag(x.guild), by: S(x.by, 64),
+        touched: isISO(x.touched) ? x.touched : "", sig: S(x.sig, 20),
         // Validated below, once every quest's real id is known.
         linkedQuestIds: Array.isArray(linked) ? linked.filter(function (id) { return typeof id === "string"; }).slice(0, 60) : [],
         savedLinkIds: saved ? saved.filter(function (id) { return typeof id === "string"; }).slice(0, 60) : null,
@@ -2239,10 +2062,9 @@ function normalize(s) {
       };
     });
   }
-  // Links stay within one guild, since a guild's members can't see another guild's quests.
-  var questIds = {}, questGuild = {}; d.quests.forEach(function (p) { questIds[p.id] = true; questGuild[p.id] = p.guild; });
+  var questIds = {}; d.quests.forEach(function (p) { questIds[p.id] = true; });
   d.quests.forEach(function (p) {
-    p.linkedQuestIds = p.linkedQuestIds.filter(function (id) { return id !== p.id && questIds[id] && questGuild[id] === p.guild; });
+    p.linkedQuestIds = p.linkedQuestIds.filter(function (id) { return id !== p.id && questIds[id]; });
   });
   // A demoted quest used to keep its links in savedLinkIds; they are ordinary links now, on both sides.
   var byId = {}; d.quests.forEach(function (p) { byId[p.id] = p; });
@@ -2283,7 +2105,7 @@ function normalize(s) {
         custom: t.custom === true, launch: t.launch === true || wasStepLaunch, issue: t.issue === true,
         // A milestone needs a real due date to plot on the chart -- a Backlog
         // task (block 0) can never be one, even if saved data says otherwise.
-        milestone: t.milestone === true && b > 0 && t.issue !== true, assignees: cleanAssignees(t.assignees),
+        milestone: t.milestone === true && b > 0 && t.issue !== true,
         vault: validVault(t.vault || t.arch), doneAt: isISO(t.doneAt) ? t.doneAt : ""
       });
     });
@@ -2309,7 +2131,6 @@ function normalize(s) {
   // The errands hand: ids of open errands, no duplicates, at most three, in display order.
   d.hand = cleanHand(s.hand, d.jobs);
   d.bin = cleanBin(s.bin);
-  d.guildMeta = cleanGuildMeta(s.guildMeta);
   if (s.settings && typeof s.settings === "object") {
     if (["auto", "light", "dark"].indexOf(s.settings.theme) >= 0) d.settings.theme = s.settings.theme;
     if (["us", "intl", "mdy", "dmy", "iso"].indexOf(s.settings.dateFormat) >= 0) d.settings.dateFormat = s.settings.dateFormat;
@@ -2328,12 +2149,6 @@ function normalize(s) {
       if (rawPurge === 0) d.settings.binDays = 90;
       else if (BIN_DAYS.indexOf(rawPurge) >= 0) d.settings.binDays = rawPurge;
     }
-    // A person's Organization for each shared guild, set on the Calling card while that guild is open.
-    if (s.settings.guildOrgs && typeof s.settings.guildOrgs === "object") Object.keys(s.settings.guildOrgs).slice(0, 400).forEach(function (g) {
-      if (guildTag(g) && typeof s.settings.guildOrgs[g] === "string") d.settings.guildOrgs[g] = S(s.settings.guildOrgs[g], 200);
-    });
-    // Shared vaulted quests this person has hidden from their own Vault.
-    if (Array.isArray(s.settings.hiddenQuests)) d.settings.hiddenQuests = s.settings.hiddenQuests.filter(function (id) { return typeof id === "string" && id.length <= 40; }).slice(0, 2000);
     if (s.settings.contact && typeof s.settings.contact === "object") {
       var c = s.settings.contact;
       d.settings.contact = { name: S(c.name, 200), company: S(c.company, 200), phone: S(c.phone, 200), email: S(c.email, 200), address: S(c.address, 500), website: S(c.website, 200) };
@@ -2415,17 +2230,6 @@ function dbSave(rawState) {
   });
 }
 
-// Set while this device is signed in (by session.js, which the single-file build leaves out).
-var ACCOUNT_KEY = "sidequest-account";
-function accountMarker() {
-  try { var v = JSON.parse(window.localStorage.getItem(ACCOUNT_KEY) || "null"); return v && typeof v.userId === "string" ? v : null; } catch (e) { return null; }
-}
-// Signed in, saves wait until the guild copies have loaded, so sample data at boot is never uploaded.
-var holdSaves = accountMarker() !== null, syncSave = null;
-function savesHeld() { return holdSaves; }
-function useSyncSave(fn) { syncSave = fn; holdSaves = false; }
-function stopSyncSave() { syncSave = null; holdSaves = false; }
-
 function load() {
   var raw = null;
   try {
@@ -2447,38 +2251,6 @@ function writeLocal(json, stamp) {
   try { window.localStorage.setItem(KEY2, json); window.localStorage.setItem(SAVED_AT_KEY, stamp); return true; } catch (e) { return false; }
 }
 function setState(newState) { state = newState; }
-// The Calling card for guild `g`: in a shared guild, Organization starts as the guild's name until changed.
-function callingCard(g) {
-  var c = Object.assign({}, state.settings.contact);
-  if (g) { var o = state.settings.guildOrgs[g]; c.company = typeof o === "string" ? o : guildNameOf(g); }
-  return c;
-}
-// Signed in, a restored backup or a fresh start replaces only the personal guild; shared guilds carry over,
-// since dropping them here would delete their quests for every member.
-function withSharedGuilds(next) {
-  if (!guildsOn()) return next;
-  var keepQ = {}, mine = {}, steps = {};
-  state.quests.forEach(function (p) { if (p.guild) keepQ[p.id] = true; });
-  next.quests = next.quests.filter(function (p) { return !p.guild; });
-  next.quests.forEach(function (p) { mine[p.id] = true; });
-  next.tasks = next.tasks.filter(function (t) { return mine[t.questId] || !keepQ[t.questId]; });
-  var sharedTasks = state.tasks.filter(function (t) { return keepQ[t.questId]; });
-  sharedTasks.forEach(function (t) { t.steps.forEach(function (x) { steps[x.id] = true; }); });
-  next.quests = next.quests.concat(state.quests.filter(function (p) { return keepQ[p.id]; }));
-  next.tasks = next.tasks.concat(sharedTasks);
-  next.decisions = next.decisions.filter(function (d) { return !steps[d.step]; }).concat(state.decisions.filter(function (d) { return steps[d.step]; }));
-  next.bin = next.bin.filter(function (e) { return !e.guild; }).concat(state.bin.filter(function (e) { return e.guild; }));
-  next.guildMeta = state.guildMeta;
-  return next;
-}
-// True when nothing here is the person's own: no records, or only the sample records (edited or not).
-function isSampleOrBlank(s) {
-  var d = sampleData(), known = {};
-  ["quests", "tasks", "workshop", "jobs", "decisions"].forEach(function (k) { (d[k] || []).forEach(function (x) { known[k + ":" + x.id] = true; }); });
-  return ["quests", "tasks", "workshop", "jobs", "decisions"].every(function (k) {
-    return (s[k] || []).every(function (x) { return known[k + ":" + x.id]; });
-  });
-}
 // A new phone field starts on the country code last chosen in any phone field.
 setPhoneMemory(function () { return state.settings.dialCode; }, function (c) { state.settings.dialCode = c; save(); });
 // Sends a held-back db write now (the page is being hidden or closed).
@@ -2489,8 +2261,6 @@ if (typeof window !== "undefined" && window.addEventListener) {
 }
 // `typing` marks a save made on every keystroke: the db write waits for a pause, since it sends the whole document.
 function save(typing) {
-  if (holdSaves) return;
-  if (syncSave) { syncSave(state, typing === true); return; }
   var json = JSON.stringify(state), prev = null;
   try { prev = window.localStorage.getItem(KEY2); } catch (e) { prev = null; }
   var changed = json !== prev;
@@ -2604,10 +2374,10 @@ function removeQuestTasks(ids) {
   state.tasks = state.tasks.filter(function (t) { return ids.indexOf(t.questId) < 0; });
   state.decisions = state.decisions.filter(function (d) { return !steps[d.step]; });
 }
-// Removes Bin entries past their guild's Bin duration at boot; the Vault never purges. A shared guild's Bin
-// is its Guildmaster's, so only their devices clear it.
+// Removes Bin entries older than settings.binDays, checked at boot. The Vault itself never purges.
 function purgeBin() {
-  state.bin = state.bin.filter(function (e) { return !leadsGuild(e.guild) || parseISO(e.at) >= TODAY - guildValues(e.guild).binDays * DAY; });
+  var cutoff = TODAY - state.settings.binDays * DAY;
+  state.bin = state.bin.filter(function (e) { return parseISO(e.at) >= cutoff; });
 }
 // Shuffled-bucket picker: no quote repeats until every one has shown. `count` is the live AFFIRMATIONS.length.
 function nextAffirmationIndex(count) {
@@ -2681,7 +2451,6 @@ function changed() {
 
 
 // ---- chart.js ----
-
 
 
 
@@ -2910,10 +2679,10 @@ function scopeSteps(cps, hist, liveCount) {
 
 function drawChart(host, wide) {
   var total = totalUnits(), cps = checkpoints(), n = cps.length, ga = globalActual(cps);
-  var pl = cps.map(planned), tasks = burnTasks(), span = checkpointStep() * 86400000, sc = scopeSteps(cps, viewHist(), total);
+  var pl = cps.map(planned), tasks = burnTasks(), span = checkpointStep() * 86400000, sc = scopeSteps(cps, state.hist, total);
   renderBurn(host, wide, {
     key: "global",
-    forecast: velocityForecast(tasks, guildValues(viewGuild()).days, cps[0]),
+    forecast: velocityForecast(tasks, state.days, cps[0]),
     cps: cps, planned: pl, actual: ga.actual, total: total, scopeSteps: sc.steps, scopeEnd: sc.end,
     label: "Burndown chart. Planned tasks remaining fall from " + pl[0] + " to " + pl[n - 1] + " between " + fmt(cps[0]) + " and " + fmt(cps[n - 1]) + ". An orange line shows the tasks in scope.",
     tip: function (i) { return weekTip(cps, i, pl, ga.actual, ga.scope, tasks, span, true); }
@@ -3017,7 +2786,7 @@ function rangeBlock() {
   var rs = Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), 1);
   var lanes = [], groups = {}, order = [];
   counted().forEach(function (t) {
-    if (t.block === 0 || isHiddenFromPlan(t) || !inGuild(t)) return;
+    if (t.block === 0 || isHiddenFromPlan(t)) return;
     var g = groups[t.questId], a = taskStart(t), b = taskEnd(t);
     if (!g) { g = groups[t.questId] = { questId: t.questId, name: dispQuest(t), a: a, b: b }; order.push(t.questId); }
     if (a < g.a) g.a = a;
@@ -3069,7 +2838,6 @@ function questRangeBlock(p) {
 
 
 // ---- export.js ----
-
 
 
 
@@ -3204,7 +2972,7 @@ function questMetaLine(p) {
   var eff = pset(p.id);
   var parts = ["Started " + (eff.start || "unset")];
   if (p.due) parts.push("due " + fmt(parseISO(p.due)));
-  parts.push(wl(guildOf(p)) + " length " + eff.days + " days");
+  parts.push(wl() + " length " + eff.days + " days");
   return parts.join(", ") + ".";
 }
 function estimateLine(p) {
@@ -3231,7 +2999,7 @@ function filledOrNull(fields) {
 function exportSides(p) {
   var cl = p.client;
   return {
-    by: !!(filledOrNull(callingCard(guildOf(p))) || state.settings.brandmark),
+    by: !!(filledOrNull(state.settings.contact) || state.settings.brandmark),
     forWhom: !!filledOrNull({ org: cl.org, poc: cl.poc, phone: cl.phone, email: cl.email, address: cl.address, website: cl.website })
   };
 }
@@ -3242,7 +3010,7 @@ function buildExportSnapshot(p, opts) {
   var includeBy = !opts || opts.preparedBy !== false, includeFor = !opts || opts.preparedFor !== false;
   var tree = buildExportTree(p, null, !!opts && opts.issues === true);
   var sections = flattenSections(tree);
-  var contact = includeBy ? filledOrNull(callingCard(guildOf(p))) : null;
+  var contact = includeBy ? filledOrNull(state.settings.contact) : null;
   // coin/per (the pay rate) never print on the export -- excluded here so they
   // can't make filledOrNull treat an otherwise-empty Quest giver as filled in.
   var client = !includeFor ? null : filledOrNull({ org: p.client.org, poc: p.client.poc, phone: p.client.phone, email: p.client.email, address: p.client.address, website: p.client.website });
@@ -3607,9 +3375,9 @@ function renderExportDocument(snapshot) {
   var html = "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>" + title + "</title>\n<style>" + EXPORT_CSS + "</style>\n</head>\n<body>\n<div class=\"ewrap\">\n";
   html += EXPORT_BRAND;
   html += renderLetterhead(snapshot.contact, snapshot.client, snapshot.brandmark);
-  html += "<h1>" + escHtml(p.name) + " <span class=\"chip ereadonly\">Read only</span></h1>\n<p class=\"ehint\">" + (snapshot.shared ? "Shared" : "Exported") + " from Sidequest on " + escHtml(snapshot.exportedAt) + ".</p>\n";
+  html += "<h1>" + escHtml(p.name) + " <span class=\"chip ereadonly\">Read only</span></h1>\n<p class=\"ehint\">Exported from Sidequest on " + escHtml(snapshot.exportedAt) + ".</p>\n";
   html += toc + sections;
-  html += "<p class=\"efoot\">" + (snapshot.shared ? "Shared" : "Exported") + " from Sidequest on " + escHtml(snapshot.exportedAt) + ".</p>\n";
+  html += "<p class=\"efoot\">Exported from Sidequest on " + escHtml(snapshot.exportedAt) + ".</p>\n";
   // Escaping "</" stops a task name or note containing a literal "<\/script>"
   // from closing the tag early and corrupting the rest of the file.
   var chartsJson = JSON.stringify({ charts: chartsById }).replace(/<\//g, "<\\/");
@@ -3626,7 +3394,6 @@ function exportFileName(p) {
 
 
 // ---- search.js ----
-
 
 
 
@@ -3672,7 +3439,6 @@ function searchAll(q, includeVault) {
     return rec;
   }
   state.tasks.forEach(function (t) {
-    if (!inGuild(t)) return;
     var dates = t.block === 0 ? "" : fmt(taskStart(t)) + " to " + fmt(taskEnd(t));
     var when = t.issue ? "Issue" + (dates ? " · " + dates : "") : (dates || "Backlog");
     consider("task", t.what, [t.notes, t.done, dispQuest(t)], dispQuest(t) + " · " + when + " · " + t.status, function () { if (t.vault) go("vault"); else openTask(t.id); }, !!t.vault, ["Notes", "Done when", ""]);
@@ -3683,7 +3449,7 @@ function searchAll(q, includeVault) {
   liveQuests().forEach(function (p) {
     consider("quest", p.name, [p.notes], questMeta(p), function () { go(validPage("quest:" + p.id) ? "quest:" + p.id : "projects"); }, false, ["Notes"]);
   });
-  state.quests.forEach(function (p) { if (p.vault && showsQuest(p)) consider("quest", p.name, [p.notes], "Vaulted quest", function () { go("vault"); }, true, ["Notes"]); });
+  state.quests.forEach(function (p) { if (p.vault) consider("quest", p.name, [p.notes], "Vaulted quest", function () { go("vault"); }, true, ["Notes"]); });
   state.workshop.forEach(function (p) { consider("idea", p.text, [p.note], "Workshop", function () { go(p.vault ? "vault" : "workshop"); }, !!p.vault, ["Note"]); });
   state.jobs.forEach(function (j) {
     var rec = consider("job", j.text, [], j.done ? "Errands · completed" : "Errands" + (j.due ? " · due " + fmt(parseISO(j.due)) : ""), function () { showJob(j.id); go("jobs"); }, false);
@@ -3692,7 +3458,6 @@ function searchAll(q, includeVault) {
   // Quest comes from following Decision -> Step -> Task -> Quest.
   state.decisions.forEach(function (d) {
     var ls = findStep(d.step);
-    if (ls && !inGuild(ls.t)) return;
     consider("decision", d.q, [d.a], d.a ? "Decided" : "Open", function () { if (d.vault) go("vault"); else if (ls) openTask(ls.t.id); else go("projects"); }, !!d.vault, ["Answer"]);
   });
   SEARCH_ORDER.forEach(function (k) { groups[k].sort(function (a, b) { return b.score - a.score || a.idx - b.idx; }); });
@@ -3780,7 +3545,6 @@ function renderSearch(root) {
 
 
 // ---- dialogs.js ----
-
 
 
 
@@ -4028,17 +3792,9 @@ function issueDialog(prefillQuestId) {
     return { msg: "“" + t.what + "” added as an issue to " + dispQuest(t) + "." };
   }, (fixedQuest ? "Log an issue on this quest." : "Log an issue on any open quest.") + " No due date is required, and the issue stays out of the Backlog. Find it in the Issues section of the quest’s details.");
 }
-// With more than one guild the dialog names the guild; from All guilds there's no default, so a guild must be picked.
-function guildField() {
-  if (!multiGuild()) return [];
-  var opts = guildChoices().map(function (c) { return { value: c.tag || "personal", label: c.name }; });
-  if (allGuildsOpen()) opts.unshift({ value: "", label: "Choose a guild" });
-  return [{ key: "guild", label: "Guild", type: "select", options: opts, value: allGuildsOpen() ? "" : (newGuild() || "personal") }];
-}
-
 function questDialog() {
   formDialog("New quest", [
-    { key: "name", label: "Quest name" }].concat(guildField(), [
+    { key: "name", label: "Quest name" },
     { key: "notes", label: "Notes", type: "textarea", rows: 5 },
     { key: "giverHeading", label: "Quest giver", type: "heading", collapsible: true, help: "quest-giver", emptyText: "Add Quest giver details", summaryKeys: ["giverOrg", "giverPoc"] },
     { key: "giverOrg", label: "Organization" },
@@ -4049,23 +3805,20 @@ function questDialog() {
     { key: "giverAddress", label: "Address", type: "textarea", rows: 3 },
     { key: "giverCoin", label: "Bounty", type: "money" },
     { key: "giverPer", label: "Per", type: "select", options: [{ value: "Hour", label: "Hour" }, { value: "Quest", label: "Quest" }] }
-  ]), "Add quest", function (v) {
+  ], "Add quest", function (v) {
     if (!v.name) return { field: "name", error: "Enter a title for the quest." };
-    if (multiGuild() && !v.guild) return { field: "guild", error: "Choose the guild this quest belongs to." };
-    var g = multiGuild() ? (v.guild === "personal" ? "" : v.guild) : newGuild();
-    if (questNameTaken(v.name, null, g)) return { field: "name", error: "A quest named “" + questNameTaken(v.name, null, g).name + "” already exists. Choose another name." };
+    if (questNameTaken(v.name)) return { field: "name", error: "A quest named “" + questNameTaken(v.name).name + "” already exists. Choose another name." };
     if (v.giverEmail && !isEmail(v.giverEmail)) return { field: "giverEmail", error: "The Quest giver email isn’t an address. Enter one like name@example.com, or leave it empty." };
     var coin = parseMoney(v.giverCoin, state.settings.coinFormat);
     var client = { org: v.giverOrg.slice(0, 200), poc: v.giverPoc.slice(0, 200), phone: v.giverPhone.slice(0, 200), email: v.giverEmail.slice(0, 200), address: v.giverAddress.slice(0, 500), website: v.giverWebsite.slice(0, 200), coin: coin, per: v.giverPer === "Quest" ? "Quest" : "Hour" };
-    state.quests.push(makeQuest(uid(), v.name.slice(0, 120), "candidate", { notes: v.notes.slice(0, 10000), client: client, start: iso(TODAY), guild: g })); changed();
-    if (g) return { msg: "“" + v.name + "” has been added to " + guildNameOf(g) + " as a candidate quest." };
+    state.quests.push(makeQuest(uid(), v.name.slice(0, 120), "candidate", { notes: v.notes.slice(0, 10000), client: client, start: iso(TODAY) })); changed();
     return { msg: "“" + v.name + "” has been added as a candidate quest to Quests." };
   }, "New quests appear in the Candidate quests section on the Quests page. The quest name is the only required field.");
 }
 // Links are bidirectional, so the chosen quest shows this one too. Only
 // quests not already linked are offered.
 function linkQuestDialog(p) {
-  var opts = liveQuests().filter(function (x) { return x.id !== p.id && x.status !== "candidate" && p.linkedQuestIds.indexOf(x.id) < 0 && guildOf(x) === guildOf(p); }).map(function (x) { return { value: x.id, label: x.name }; });
+  var opts = liveQuests().filter(function (x) { return x.id !== p.id && x.status !== "candidate" && p.linkedQuestIds.indexOf(x.id) < 0; }).map(function (x) { return { value: x.id, label: x.name }; });
   if (!opts.length) { notify("Every other quest is already linked.", null, "problem"); return; }
   formDialog("Link quest", [{ key: "quest", label: "Quest to link", type: "select", options: opts, value: opts[0].value }], "Link quest", function (v) {
     var other = findQuest(v.quest);
@@ -4256,435 +4009,6 @@ function confirmDialog(title, text, label, onConfirm) {
     on(no, "click", closeModal); on(yes, "click", function () { closeModal(); onConfirm(); });
     acts.appendChild(no); acts.appendChild(yes); body.appendChild(acts);
   });
-}
-
-
-// ---- guilds-ui.js ----
-// The guild switcher: the open guild's name, the strap that opens the guild list, and managing guilds.
-// It draws from `account` (filled by session.js), so it shows nothing signed out or in the single-file build.
-
-
-
-
-
-var GUILD_COLORS = [["brass", "Brass"], ["blue", "Blue"], ["red", "Red"], ["green", "Green"], ["plum", "Plum"], ["orange", "Orange"]];
-
-function guildColor(c) { return GUILD_COLORS.some(function (x) { return x[0] === c; }) ? "var(--guild-" + c + ")" : "var(--guild-none)"; }
-function tagOf(g) { return g.personal ? "" : g.id; }
-function guildByTag(tag) { return (account.guilds || []).filter(function (g) { return tagOf(g) === tag; })[0] || null; }
-function guildLabel(tag) {
-  if (tag === ALL_GUILDS) return "All guilds";
-  var g = guildByTag(tag);
-  return !g ? "" : g.personal ? PERSONAL_NAME : g.name;
-}
-// Pages that belong to the person, not a guild, so their titles carry no guild name.
-var PERSONAL_VIEWS = ["jobs", "workshop", "help", "settings"];
-
-// Updates the guild beside the page title and the straps; `tag` is the guild the page shows.
-function renderGuildChrome(view, tag) {
-  var many = multiGuild(), name = many ? guildLabel(tag) : "", g = guildByTag(tag);
-  var label = $("viewGuild");
-  if (label) {
-    label.hidden = !many || PERSONAL_VIEWS.indexOf(view) >= 0 || !name;
-    label.textContent = "";
-    if (!label.hidden) {
-      var sw = el("span", { "class": "gswatch", "aria-hidden": "true" });
-      sw.style.setProperty("--gcolor", tag === ALL_GUILDS ? "var(--muted)" : guildColor(g && g.color));
-      label.appendChild(sw); label.appendChild(document.createTextNode(name));
-      var sel = $("questStatusSel");
-      if (sel && sel.parentNode === $("titleRow")) $("titleRow").insertBefore(label, sel); else $("titleRow").appendChild(label);
-    }
-  }
-  var unseen = many && account.guilds.some(function (x) { return x.unseen; });
-  ["guildStrap", "mguildStrap"].forEach(function (id) {
-    var b = $(id); if (!b) return;
-    b.hidden = !many;
-    b.setAttribute("aria-label", "Switch guild. Now in " + name + (unseen ? ". A guild has new changes." : "."));
-    b.querySelector(".gdot").hidden = !unseen;
-  });
-  var side = document.querySelector(".side");
-  if (side) side.classList.toggle("hasstrap", many);
-  if (!many) closeLining();
-}
-
-var openedFrom = null;
-function closeLining() {
-  var l = $("guildLining");
-  if (!l || l.hidden) return;
-  l.classList.remove("open");
-  if (openedFrom) { openedFrom.setAttribute("aria-expanded", "false"); }
-  var from = openedFrom; openedFrom = null;
-  window.setTimeout(function () { if (!l.classList.contains("open")) l.hidden = true; }, 300);
-  return from;
-}
-
-function item(list, label, sub, tag, color, current, unseen) {
-  var li = el("li"), b = el("button", { type: "button" });
-  if (current) b.setAttribute("aria-current", "true");
-  var sw = el("span", { "class": "gswatch", "aria-hidden": "true" }); sw.style.setProperty("--gcolor", color); b.appendChild(sw);
-  var t = el("span", { "class": "gtext" }, label);
-  if (sub) t.appendChild(el("span", { "class": "gsub" }, sub));
-  b.appendChild(t);
-  if (unseen) b.appendChild(el("span", { "class": "gunseen", title: "New changes" }));
-  if (unseen) b.setAttribute("aria-label", label + (sub ? ", " + sub : "") + ", new changes");
-  on(b, "click", function () { var from = closeLining(); account.switchGuild(tag); if (from) from.focus(); });
-  li.appendChild(b); list.appendChild(li);
-}
-
-function fillList() {
-  var list = $("guildList"); list.innerHTML = "";
-  var open = openGuild(), guilds = account.guilds || [];
-  item(list, "All guilds", "View quests from all guilds", ALL_GUILDS, "var(--lining-ink)", open === ALL_GUILDS, false);
-  var own = guilds.filter(function (g) { return g.role === "guildmaster"; }), joined = guilds.filter(function (g) { return g.role !== "guildmaster"; });
-  own.forEach(function (g) { item(list, g.personal ? PERSONAL_NAME : g.name, g.personal ? "Only you" : "Guildmaster", tagOf(g), guildColor(g.color), open === tagOf(g), g.unseen); });
-  if (joined.length) {
-    list.appendChild(el("li", { "class": "glabel" }, "Joined"));
-    joined.forEach(function (g) { item(list, g.name, g.guildmaster ? "Guildmaster: " + g.guildmaster : "Member", tagOf(g), guildColor(g.color), open === tagOf(g), g.unseen); });
-  }
-}
-
-// The lining drops from under the leather the strap hangs from: the sidebar's brand row or the phone top bar.
-function openLining(strap) {
-  var l = $("guildLining"), host = strap.parentElement, r = host.getBoundingClientRect();
-  // The sidebar is its own layer, so on wide screens the lining joins it to slide out from under the brand row.
-  var layer = strap.closest(".side") || document.body;
-  if (l.parentNode !== layer) layer.appendChild(l);
-  fillList();
-  l.style.top = (r.bottom - 22) + "px"; l.style.left = r.left + "px"; l.style.width = r.width + "px";
-  l.hidden = false;
-  strap.setAttribute("aria-expanded", "true"); openedFrom = strap;
-  window.requestAnimationFrame(function () { l.classList.add("open"); var first = l.querySelector("button[aria-current]") || l.querySelector("button"); if (first) first.focus(); });
-}
-
-function wireGuildSwitcher() {
-  ["guildStrap", "mguildStrap"].forEach(function (id) {
-    var b = $(id); if (!b) return;
-    on(b, "click", function () { if (openedFrom === b) closeLining(); else { closeLining(); openLining(b); } });
-  });
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && openedFrom) { var from = closeLining(); if (from) from.focus(); } });
-  document.addEventListener("pointerdown", function (e) {
-    if (!openedFrom || !e.target.closest) return;
-    if (!e.target.closest("#guildLining") && !e.target.closest(".gstrap")) closeLining();
-  });
-  window.addEventListener("resize", function () { closeLining(); });
-}
-
-// One button per guild; `except` leaves out the quest's own guild for Copy and Move. The open guild comes first.
-function pickGuild(title, intro, onPick, except) {
-  var open = openGuild();
-  var list = guildChoices().filter(function (c) { return c.tag !== except; });
-  list.sort(function (a, b) { return (b.tag === open) - (a.tag === open); });
-  openModal(title, function (body) {
-    body.appendChild(el("p", { "class": "first" }, intro));
-    var acts = el("div", { "class": "actions" });
-    list.forEach(function (c) {
-      var g = guildByTag(c.tag), b = el("button", { type: "button", "class": "small" + (c.tag === open ? " primary" : "") });
-      var sw = el("span", { "class": "gswatch", "aria-hidden": "true" }); sw.style.setProperty("--gcolor", guildColor(g && g.color));
-      b.appendChild(sw); b.appendChild(document.createTextNode(c.name));
-      on(b, "click", function () { closeModal(); onPick(c.tag); });
-      acts.appendChild(b);
-    });
-    acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Cancel"), "click", closeModal));
-    body.appendChild(acts);
-  });
-}
-
-function colorField(value) {
-  var wrap = el("div", { "class": "colorpick", role: "radiogroup", "aria-label": "Guild color" });
-  GUILD_COLORS.forEach(function (c) {
-    var lab = el("label"), r = el("input", { type: "radio", name: "guildcolor", value: c[0] });
-    if (c[0] === value) r.checked = true;
-    var sw = el("span", { "class": "gswatch", "aria-hidden": "true" }); sw.style.setProperty("--gcolor", guildColor(c[0]));
-    lab.appendChild(r); lab.appendChild(sw); lab.appendChild(el("span", null, c[1]));
-    wrap.appendChild(lab);
-  });
-  return wrap;
-}
-
-// The name and color form, shared by Add guild and Edit. `submit` resolves null when done or an error message.
-function guildForm(title, intro, initial, submitLabel, submit) {
-  openModal(title, function (body) {
-    if (intro) body.appendChild(el("p", { "class": "hint first" }, intro));
-    var f = el("div", { "class": "field" }), name = el("input", { type: "text", id: "f-guildname", autocomplete: "off", maxlength: "60" });
-    name.value = initial.name || "";
-    f.appendChild(el("label", { "for": "f-guildname" }, "Guild name")); f.appendChild(name); body.appendChild(f);
-    // Like formDialog: a name error appears under the name only when there is one, then one message line.
-    var nameMsg = null;
-    var c = el("div", { "class": "field" });
-    c.appendChild(el("span", { "class": "label" }, "Color")); c.appendChild(colorField(initial.color || GUILD_COLORS[0][0]));
-    body.appendChild(c);
-    var msg = el("p", { "class": "msg", role: "alert" }); body.appendChild(msg);
-    var acts = el("div", { "class": "actions", style: "margin-top:6px" });
-    var go = el("button", { type: "button", "class": "small primary" }, submitLabel);
-    on(go, "click", function () {
-      var v = name.value.trim();
-      if (!v) {
-        if (!nameMsg) { nameMsg = el("p", { "class": "msg", role: "alert" }); f.parentNode.insertBefore(nameMsg, f.nextSibling); }
-        setMsg(nameMsg, "Enter a name for the guild.", "error"); name.focus(); return;
-      }
-      var checked = body.querySelector("input[name=guildcolor]:checked");
-      go.disabled = true; setMsg(msg, "", "");
-      submit(v, checked ? checked.value : GUILD_COLORS[0][0]).then(function (err) {
-        if (!err) { closeModal(); return; }
-        go.disabled = false; setMsg(msg, err, "error");
-      });
-    });
-    acts.appendChild(go);
-    acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Cancel"), "click", closeModal));
-    body.appendChild(acts);
-  });
-}
-
-// More guilds come with the paid plan; a free account is pointed to it instead of the form.
-function newGuildDialog() {
-  if (account.plan !== "paid") {
-    openModal("Add guild", function (body) {
-      body.appendChild(el("p", { "class": "first" }, "More guilds come with the paid plan, along with inviting other Adventurers into them. Your Personal Sidequest and one guild you’re invited to are free."));
-      var acts = el("div", { "class": "actions" });
-      acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Close"), "click", closeModal));
-      acts.appendChild(el("a", { "class": "btnlink small primary", href: "account.html" }, "See the paid plan"));
-      body.appendChild(acts);
-    });
-    return;
-  }
-  guildForm("Add guild", "A guild holds its own quests. You can invite other Adventurers into it once it’s made.", {}, "Add guild", account.createGuild);
-}
-
-var OFFLINE = "Sidequest couldn’t reach the server. Try again when you’re online.";
-function report(err, done) { if (err) notify(err, null, "problem"); else if (done) notify(done); }
-
-function transferDialog(g) {
-  account.guildMembers(g.id).then(function (members) {
-    if (!members) { notify(OFFLINE, null, "problem"); return; }
-    var others = members.filter(function (m) { return m.role !== "guildmaster"; });
-    if (!others.length) { notify("Invite someone into " + g.name + " first. A guild can only be transferred to one of its members.", null, "problem"); return; }
-    openModal("Transfer " + g.name, function (body) {
-      body.appendChild(el("p", { "class": "first" }, "Choose the member who becomes Guildmaster. You stay in " + g.name + " as a member."));
-      var acts = el("div", { "class": "actions" });
-      others.forEach(function (m) {
-        acts.appendChild(on(el("button", { type: "button", "class": "small" }, m.displayName), "click", function () {
-          closeModal();
-          confirmDialog("Make " + m.displayName + " Guildmaster?", m.displayName + " will lead " + g.name + ", and only they can give it back.", "Transfer guild", function () {
-            account.transferGuild(g.id, m.userId).then(function (err) { report(err, m.displayName + " is now Guildmaster of " + g.name + "."); });
-          });
-        }));
-      });
-      acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Cancel"), "click", closeModal));
-      body.appendChild(acts);
-    });
-  });
-}
-
-// Picks guild members to assign to a task or issue; those already assigned aren't offered.
-function assignDialog(t, tag) {
-  account.guildMembers(tag).then(function (members) {
-    if (!members) { notify(OFFLINE, null, "problem"); return; }
-    var open = members.filter(function (m) { return !t.assignees.some(function (a) { return a.id === m.userId; }); });
-    if (!open.length) { notify("Everyone in this guild is already assigned."); return; }
-    openModal("Assign", function (body) {
-      body.appendChild(el("p", { "class": "first" }, "Who should work on \u201c" + t.what + "\u201d?"));
-      var acts = el("div", { "class": "actions" });
-      open.forEach(function (m) {
-        acts.appendChild(on(el("button", { type: "button", "class": "small" }, m.displayName), "click", function () {
-          t.assignees.push({ id: m.userId, name: m.displayName.slice(0, 120) });
-          closeModal(); changed(); notify("Assigned " + m.displayName + ".");
-        }));
-      });
-      acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Cancel"), "click", closeModal));
-      body.appendChild(acts);
-    });
-  });
-}
-
-// Members of a guild; its Guildmaster can also remove members and make, copy, and revoke invite links.
-function membersDialog(g) {
-  var lead = g.role === "guildmaster", made = null;
-  openModal(g.name + " members", function (body) {
-    function render() {
-      body.innerHTML = "";
-      var list = el("ul", { "class": "guildrows" }), invites = el("ul", { "class": "guildrows" });
-      body.appendChild(list);
-      list.appendChild(el("li", { "class": "hint" }, "Loading\u2026"));
-      account.guildMembers(g.id).then(function (members) {
-        list.innerHTML = "";
-        if (!members) { list.appendChild(el("li", { "class": "hint" }, OFFLINE)); return; }
-        members.forEach(function (m) {
-          var li = el("li"), info = el("span", null, m.displayName);
-          info.appendChild(el("span", { "class": "hint guildrole" }, m.role === "guildmaster" ? "Guildmaster" : (m.email || "Member")));
-          li.appendChild(info);
-          if (lead && m.role !== "guildmaster") li.appendChild(on(el("button", { type: "button", "class": "small danger" }, "Remove"), "click", function () {
-            confirmDialog("Remove " + m.displayName + "?", m.displayName + " loses " + g.name + " and its quests on all their devices. You can invite them again.", "Remove", function () {
-              account.removeMember(g.id, m.userId).then(function (err) { report(err, m.displayName + " was removed from " + g.name + "."); if (!err) membersDialog(g); });
-            });
-          }));
-          list.appendChild(li);
-        });
-      });
-      if (!lead) return;
-      body.appendChild(el("h3", { "class": "guildshead" }, "Invite Adventurers"));
-      body.appendChild(el("p", { "class": "hint" }, "Anyone with this link can join " + g.name + " until it expires."));
-      var row = el("div", { "class": "actions" });
-      var days = el("select", { "class": "plain", "aria-label": "Link lasts", style: "width:auto" });
-      [[1, "1 day"], [7, "7 days"], [14, "14 days"], [30, "30 days"]].forEach(function (d) { var o = el("option", { value: String(d[0]) }, "Lasts " + d[1]); if (d[0] === 7) o.selected = true; days.appendChild(o); });
-      var oneLab = el("label", { "class": "radiorow" }), one = el("input", { type: "checkbox" });
-      oneLab.appendChild(one); oneLab.appendChild(el("span", null, "One use only"));
-      var make = el("button", { type: "button", "class": "small primary" }, "Make invite link");
-      var msg = el("p", { "class": "msg", role: "alert" });
-      on(make, "click", function () {
-        make.disabled = true;
-        account.createInvite(g.id, Number(days.value), one.checked).then(function (r) {
-          make.disabled = false;
-          if (r.error) { setMsg(msg, r.error, "error"); return; }
-          made = r.link; render();
-        });
-      });
-      row.appendChild(days); row.appendChild(oneLab); row.appendChild(make);
-      body.appendChild(row); body.appendChild(msg);
-      if (made) {
-        var linkRow = el("div", { "class": "field" }), input = el("input", { type: "text", readonly: "readonly", value: made, "aria-label": "Invite link" });
-        input.value = made;
-        // The copy confirmation sits right under the link, in the success color.
-        var copied = el("p", { "class": "msg okmsg", role: "status" });
-        linkRow.appendChild(input); linkRow.appendChild(copied);
-        var la = el("div", { "class": "actions" });
-        la.appendChild(on(el("button", { type: "button", "class": "small" }, "Copy link"), "click", function () {
-          var done = function () { copied.textContent = "Copied. Send it to anyone that you\u2019d like to join."; };
-          if (window.navigator.clipboard) window.navigator.clipboard.writeText(made).then(done, function () { input.select(); });
-          else { input.select(); }
-        }));
-        if (window.navigator.share) la.appendChild(on(el("button", { type: "button", "class": "small" }, "Share"), "click", function () {
-          window.navigator.share({ title: "Join " + g.name + " on Sidequest", url: made }).catch(function () { /* closed */ });
-        }));
-        linkRow.appendChild(la);
-        body.appendChild(linkRow);
-        body.appendChild(el("p", { "class": "hint" }, "This link is only shown once. Create a new one if you lose it."));
-      }
-      body.appendChild(el("h3", { "class": "guildshead" }, "Open invites"));
-      body.appendChild(invites);
-      account.guildInvites(g.id).then(function (list2) {
-        if (!list2) { invites.appendChild(el("li", { "class": "hint" }, OFFLINE)); return; }
-        if (!list2.length) { invites.appendChild(el("li", { "class": "hint" }, "No open invites.")); return; }
-        list2.forEach(function (inv) {
-          var li = el("li");
-          li.appendChild(el("span", null, "Expires " + fmtY(inv.expiresAt) + (inv.singleUse ? " \u00b7 One use" : "")));
-          li.appendChild(on(el("button", { type: "button", "class": "small danger" }, "Revoke"), "click", function () {
-            account.revokeInvite(g.id, inv.id).then(function (err) { report(err, "Invite revoked."); if (!err) render(); });
-          }));
-          invites.appendChild(li);
-        });
-      });
-    }
-    render();
-  });
-}
-
-// The warning names how many other members lose the guild along with you.
-function deleteDialog(g) {
-  account.guildMembers(g.id).then(function (members) {
-    if (!members) { notify(OFFLINE, null, "problem"); return; }
-    var n = members.filter(function (m) { return m.role !== "guildmaster"; }).length;
-    var text = n
-      ? g.name + " has " + n + (n === 1 ? " other member" : " other members") + ". " + g.name + " and all its quests will be deleted permanently for everyone. This can’t be undone."
-      : g.name + " and all its quests will be deleted permanently. This can’t be undone.";
-    confirmDialog("Delete " + g.name + "?", text, "Delete guild", function () {
-      account.deleteGuild(g.id).then(function (err) { report(err, g.name + " was deleted."); });
-    });
-  });
-}
-
-// Export my data and Delete account, at the end of Options' Account box.
-function accountActions(box) {
-  if (!account.exportData) return;
-  var acts = el("div", { "class": "actions" });
-  acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Export my data"), "click", function () { account.exportData().then(function (err) { if (err) notify(err, null, "problem"); }); }));
-  acts.appendChild(on(el("button", { type: "button", "class": "small danger" }, "Delete account"), "click", deleteAccountDialog));
-  box.appendChild(acts);
-}
-
-// Nothing is deleted until each guild this person leads with others has a decision and the username is typed.
-function deleteAccountDialog() {
-  account.deletionPlan().then(function (plan) {
-    if (!plan) { notify(OFFLINE, null, "problem"); return; }
-    var shared = plan.led.filter(function (g) { return g.members.length; }), solo = plan.led.filter(function (g) { return !g.members.length; });
-    var joined = plan.guilds.filter(function (g) { return !g.personal && g.role !== "guildmaster"; });
-    openModal("Delete your account?", function (body) {
-      body.appendChild(el("p", { "class": "first" }, "Deleting your account removes your Personal Sidequest from the server, your sign-in, and your place in every guild. This can\u2019t be undone. Export your data first if you want a copy."));
-      var picks = {};
-      shared.forEach(function (g) {
-        var f = el("div", { "class": "field" }), id = "del-" + g.id;
-        f.appendChild(el("label", { "for": id }, g.name + " (" + g.members.length + (g.members.length === 1 ? " other member)" : " other members)")));
-        var sel = el("select", { id: id, "class": "plain" });
-        sel.appendChild(el("option", { value: "" }, "Choose what happens to " + g.name));
-        g.members.forEach(function (m) { sel.appendChild(el("option", { value: "t:" + m.userId }, "Transfer it to " + m.displayName)); });
-        sel.appendChild(el("option", { value: "delete" }, "Delete it for everyone"));
-        f.appendChild(sel); body.appendChild(f); picks[g.id] = sel;
-      });
-      if (solo.length) body.appendChild(el("p", null, "These guilds have no other members and will be deleted: " + solo.map(function (g) { return g.name; }).join(", ") + "."));
-      if (joined.length) body.appendChild(el("p", null, "You\u2019ll leave: " + joined.map(function (g) { return g.name; }).join(", ") + "."));
-      var keepRow = el("label", { "class": "radiorow" }), keep = el("input", { type: "checkbox" }); keep.checked = true;
-      keepRow.appendChild(keep); keepRow.appendChild(el("span", null, "Keep a copy of my Personal Sidequest on this device"));
-      body.appendChild(el("div", { "class": "field" })).appendChild(keepRow);
-      var who = (account.user && (account.user.username || account.user.email)) || "";
-      var cf = el("div", { "class": "field" }), conf = el("input", { type: "text", id: "del-confirm", autocomplete: "off" });
-      cf.appendChild(el("label", { "for": "del-confirm" }, "Type your username (" + who + ") to confirm")); cf.appendChild(conf); body.appendChild(cf);
-      var msg = el("p", { "class": "msg", role: "alert" }); body.appendChild(msg);
-      var acts = el("div", { "class": "actions", style: "margin-top:6px" });
-      acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Cancel"), "click", closeModal));
-      var go = el("button", { type: "button", "class": "small dangerfill" }, "Delete account");
-      on(go, "click", function () {
-        var decisions = {}, missing = null;
-        shared.forEach(function (g) {
-          var v = picks[g.id].value;
-          if (!v) { if (!missing) missing = g; return; }
-          decisions[g.id] = v === "delete" ? "delete" : { transfer: v.slice(2) };
-        });
-        if (missing) { setMsg(msg, "Choose what happens to " + missing.name + ".", "error"); picks[missing.id].focus(); return; }
-        if (conf.value.trim().toLowerCase() !== who.toLowerCase()) { setMsg(msg, "Type your username to confirm.", "error"); conf.focus(); return; }
-        go.disabled = true; setMsg(msg, "", "");
-        account.deleteAccount(decisions, conf.value.trim(), keep.checked).then(function (err) {
-          if (err) { go.disabled = false; setMsg(msg, err, "error"); }
-        });
-      });
-      acts.appendChild(go); body.appendChild(acts);
-    });
-  });
-}
-
-// The Guilds list in Options' Account box, shown with more than one guild, and the Add guild button.
-function guildManager(box) {
-  if (!account.guilds) return;
-  if (multiGuild()) {
-    box.appendChild(el("h3", { "class": "guildshead" }, "Guilds"));
-    var ul = el("ul", { "class": "guildrows" });
-    account.guilds.forEach(function (g) {
-      var li = el("li"), info = el("div", { "class": "guildinfo" });
-      var sw = el("span", { "class": "gdotsmall", "aria-hidden": "true" }); sw.style.setProperty("--gcolor", guildColor(g.color));
-      info.appendChild(sw);
-      var txt = el("span", null, g.personal ? PERSONAL_NAME : g.name);
-      txt.appendChild(el("span", { "class": "hint guildrole" }, g.personal ? "Only you" : g.role === "guildmaster" ? "Guildmaster" : g.guildmaster ? "Guildmaster: " + g.guildmaster : "Member"));
-      info.appendChild(txt); li.appendChild(info);
-      var acts = el("div", { "class": "actions" });
-      if (!g.personal) acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Members"), "click", function () { membersDialog(g); }));
-      if (!g.personal && g.role === "guildmaster") {
-        acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Edit"), "click", function () {
-          guildForm("Edit " + g.name, null, g, "Save", function (name, color) { return account.editGuild(g.id, name, color); });
-        }));
-        acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Transfer"), "click", function () { transferDialog(g); }));
-        acts.appendChild(on(el("button", { type: "button", "class": "small danger" }, "Delete"), "click", function () { deleteDialog(g); }));
-      } else if (!g.personal) {
-        acts.appendChild(on(el("button", { type: "button", "class": "small danger" }, "Leave"), "click", function () {
-          confirmDialog("Leave " + g.name + "?", "Its quests leave your devices. The Guildmaster can invite you back.", "Leave guild", function () {
-            account.leaveGuild(g.id).then(function (err) { report(err, "You left " + g.name + "."); });
-          });
-        }));
-      }
-      li.appendChild(acts); ul.appendChild(li);
-    });
-    box.appendChild(ul);
-  }
-  var add = el("div", { "class": "actions" });
-  add.appendChild(on(el("button", { type: "button", "class": "small" }, "+ Add guild"), "click", newGuildDialog));
-  box.appendChild(add);
 }
 
 
@@ -4926,19 +4250,14 @@ function startTutorial() {
 
 
 
-
-
 // Records the main burndown's and each quest's task counts on every change
 // (see recordHist() in model.js for how that history is kept and read back).
 function recordHistory() {
-  guildKeys().forEach(function (g) {
-    var hist = guildValues(g).hist, total = totalUnits(g);
-    if (total > 0 || Object.keys(hist).length) recordHist(hist, total, remainingUnits(g));
-  });
+  if (totalUnits() > 0 || Object.keys(state.hist).length) recordHist(state.hist, totalUnits(), remainingUnits());
 }
 
 function recordQuestHistory() {
-  allLiveQuests().forEach(function (p) {
+  liveQuests().forEach(function (p) {
     if (p.status !== "active" && p.status !== "complete") return;
     var total = questTotalUnits(p);
     if (total > 0 || Object.keys(p.hist).length) recordHist(p.hist, total, questRemainingUnits(p));
@@ -4984,14 +4303,13 @@ function completionDialog(p) {
 }
 
 // Promotes in place: the same record and id. Its links were kept while it was a Candidate.
-function overWip(g) { var n = guildValues(g || "").wipLimit; return !!n && guildActive(g || "").length >= n; }
-function guildActive(g) { return allLiveQuests().filter(function (p) { return p.status === "active" && guildOf(p) === g; }); }
+function overWip() { var n = state.settings.wipLimit; return !!n && activeQuests().length >= n; }
 
 function promoteToActive(id) {
   var p = findQuest(id);
   if (!p) return;
-  var g = guildOf(p), n = guildActive(g).length;
-  if (overWip(g) && p.status !== "active") {
+  var n = activeQuests().length;
+  if (overWip() && p.status !== "active") {
     confirmDialog("Quest limit reached", "You already have " + n + (n === 1 ? " quest" : " quests") + " in progress. Do you want to move this quest to In progress anyway?", "Continue anyway", function () { doPromote(p); });
     return;
   }
@@ -5084,9 +4402,8 @@ function removeNow(item, list, label) {
 
 function vaultEntries() {
   var out = [];
-  state.quests.forEach(function (p) { if (p.vault && showsQuest(p)) out.push({ kind: "quest", list: "quests", item: p, title: p.name, hidden: isHidden(p) }); });
-  // Ideas are personal, so they show with the personal guild and All guilds.
-  if (showsGuild("")) state.workshop.forEach(function (p) { if (p.vault) out.push({ kind: "idea", list: "workshop", item: p, title: p.text }); });
+  state.quests.forEach(function (p) { if (p.vault) out.push({ kind: "quest", list: "quests", item: p, title: p.name }); });
+  state.workshop.forEach(function (p) { if (p.vault) out.push({ kind: "idea", list: "workshop", item: p, title: p.text }); });
   return out.sort(function (a, b) { return a.item.vault.at < b.item.vault.at ? 1 : (a.item.vault.at > b.item.vault.at ? -1 : 0); });
 }
 
@@ -5096,7 +4413,6 @@ function dropEntry(e) {
 }
 
 function restoreEntry(e) {
-  if (e.kind === "quest" && !leadsGuild(guildOf(e.item))) { notify("Only the Guildmaster can restore a guild\u2019s vaulted quests.", null, "problem"); return; }
   if (e.kind === "quest" && questNameTaken(e.item.name, e.item.id)) { notify("A quest named “" + e.item.name + "” already exists. Rename that one first, then restore this one.", null, "problem"); return; }
   e.item.vault = null;
   // Reverses vaultQuest()'s task cascade, or the quest comes back empty.
@@ -5107,55 +4423,13 @@ function restoreEntry(e) {
   changed(); notify(KIND_LABEL[e.kind] + " restored to " + where + ".");
 }
 
-// Copies a quest with its tasks and decisions into another guild under new ids; links, pins, and history stay behind.
-function copyQuestTo(p, g) {
-  var id = uid(), steps = {};
-  var q = JSON.parse(JSON.stringify(p));
-  Object.assign(q, { id: id, guild: g, name: uniqueQuestName(p.name, g), linkedQuestIds: [], hist: {}, wasPinned: false, touched: "", by: account.user ? account.user.id : "" });
-  var tasks = state.tasks.filter(function (t) { return t.questId === p.id; }).map(function (t) {
-    var c = JSON.parse(JSON.stringify(t));
-    c.id = uid(); c.questId = id;
-    c.steps = c.steps.map(function (s) { var n = Object.assign({}, s, { id: uid() }); steps[s.id] = n.id; return n; });
-    return c;
-  });
-  var decs = state.decisions.filter(function (d) { return steps[d.step]; }).map(function (d) { return Object.assign(JSON.parse(JSON.stringify(d)), { id: uid(), step: steps[d.step] }); });
-  state.quests.push(q); state.tasks = state.tasks.concat(tasks); state.decisions = state.decisions.concat(decs);
-  changed(); notify("Copied to " + guildNameOf(g) + " as “" + q.name + "”.");
-}
-
-// Only the Candidate's maker may move it, to fix a quest added to the wrong guild before anyone builds on it.
-function canMoveQuest(p) { return p.status === "candidate" && !p.vault && multiGuild() && !!account.user && p.by === account.user.id; }
-function moveQuestTo(p, g) {
-  var clash = questNameTaken(p.name, null, g);
-  if (clash) { notify("A quest named “" + clash.name + "” already exists in " + guildNameOf(g) + ". Rename this one first.", null, "problem"); return; }
-  p.guild = g; p.linkedQuestIds = []; removeLinksTo([p.id]);
-  changed(); notify("Moved to " + guildNameOf(g) + ".");
-  if (!showsQuest(p) && account.switchGuild) account.switchGuild(g);
-}
-
-// The open guild's Bin entries; ideas are personal, so theirs belong to the personal guild.
-function binEntries() { return state.bin.filter(function (e) { return showsGuild(e.guild) && leadsGuild(e.guild); }); }
-
-// Hiding takes a shared vaulted quest out of this person's Vault only; the list follows them on every device.
-function isHidden(p) { return state.settings.hiddenQuests.indexOf(p.id) >= 0; }
-function hideEntry(e) {
-  if (!isHidden(e.item)) state.settings.hiddenQuests.push(e.item.id);
-  changed(); notify("“" + e.title + "” is hidden from your Vault. Find it under Hidden.");
-}
-function unhideEntry(e) {
-  state.settings.hiddenQuests = state.settings.hiddenQuests.filter(function (id) { return id !== e.item.id; });
-  changed(); notify("“" + e.title + "” is back in your Vault.");
-}
-
 // The Bin holds only quests and ideas deleted from the Vault. An entry keeps a copy of the removed
 // records: for a quest, its tasks, their decisions, and which quests linked to it.
 function addToBin(kind, title, data) {
-  var g = kind === "quest" ? guildOf(data.quests[0]) : "";
-  state.bin.unshift({ id: uid(), at: iso(TODAY), kind: kind, title: String(title || "").slice(0, 300), data: JSON.parse(JSON.stringify(data)), guild: g });
+  state.bin.unshift({ id: uid(), at: iso(TODAY), kind: kind, title: String(title || "").slice(0, 300), data: JSON.parse(JSON.stringify(data)) });
 }
 
 function binVaultEntry(e) {
-  if (e.kind === "quest" && !leadsGuild(guildOf(e.item))) { notify("Only the Guildmaster can delete a guild’s quests. You can hide it from your Vault instead.", null, "problem"); return; }
   var data = {};
   if (e.kind === "quest") {
     var id = e.item.id, tasks = state.tasks.filter(function (t) { return t.questId === id; }), steps = {};
@@ -5175,7 +4449,7 @@ function restoreFromBin(b) {
   var d = b.data;
   if (b.kind === "quest") {
     var q = d.quests[0];
-    if (questNameTaken(q.name, q.id, guildOf(q))) { notify("A quest named “" + q.name + "” already exists. Rename that one first, then restore this one.", null, "problem"); return; }
+    if (questNameTaken(q.name, q.id)) { notify("A quest named “" + q.name + "” already exists. Rename that one first, then restore this one.", null, "problem"); return; }
     state.quests.push(q);
     state.tasks = state.tasks.concat(d.tasks || []);
     state.decisions = state.decisions.concat(d.decisions || []);
@@ -5194,10 +4468,9 @@ function deleteFromBin(b) {
 }
 
 function emptyBin() {
-  var n = binEntries().length;
+  var n = state.bin.length;
   confirmDialog("Empty the Bin?", n + (n === 1 ? " item" : " items") + " will be permanently deleted. This cannot be undone.", "Delete everything in the Bin", function () {
-    var gone = binEntries();
-    state.bin = state.bin.filter(function (x) { return gone.indexOf(x) < 0; }); save(); renderAll(); notify("Bin emptied.");
+    state.bin = []; save(); renderAll(); notify("Bin emptied.");
   });
 }
 
@@ -5365,7 +4638,7 @@ function restoreBackupFile(file, msg) {
       "Restore backup", function () {
         if (state.settings.audio) playSfx(SFX_RESTORE_BACKUP);
         var before = JSON.stringify(state);
-        setState(withSharedGuilds(next)); ui.sel = null; ui.detail = false; applyTheme(); save(); renderAll();
+        setState(next); ui.sel = null; ui.detail = false; applyTheme(); save(); renderAll();
         replaySplash();
         notify("Backup restored.", function () { setState(normalize(JSON.parse(before))); ui.sel = null; ui.detail = false; applyTheme(); save(); renderAll(); });
       });
@@ -5684,12 +4957,12 @@ var PROMPT_TEMPLATE = [
   "FIELD RULES",
   "sidequest: always 1.",
   "quest.name: required, up to 120 characters.",
-  "quest.notes: optional, a short summary of the job, up to 5000 characters.",
+  "quest.notes: optional, a short summary of the job, up to 10,000 characters.",
   "quest.start and quest.due: optional dates written YYYY-MM-DD.",
   "quest.client.org: optional, the name of the company or organization the job is for, up to 200 characters, written as { \"client\": { \"org\": \"Name\" } }. Leave client out when the job is for me or for a person.",
   "tasks[].what: required, the task’s title, up to 400 characters.",
   "tasks[].done: optional, up to 200 characters. The “Done when” line: how I will know the task is finished.",
-  "tasks[].notes: optional, up to 5000 characters.",
+  "tasks[].notes: optional, up to 10,000 characters.",
   "tasks[].est: optional, estimated hours as a positive number, up to 9999.",
   "tasks[].due: optional date YYYY-MM-DD. A task with no due date goes to the quest’s Backlog. A due date must not be before quest.start or after quest.due.",
   "tasks[].start: optional date YYYY-MM-DD, only together with a due date and not after it.",
@@ -5999,11 +5272,11 @@ function helpTopics() {
     ["Terms", [
       "{#actual}**Actual:** The burndown line showing the tasks you have left. See “Timeline page”.",
       "{#badge-added}**Added badge:** Marks a task added after the quest started. See “Inside a quest”.",
+      "{#adventurer}**Adventurer:** Your contact information and brandmark, used on exports. See “Options page”.",
       "{#backlog}**Backlog:** Open tasks without a due date. See “Tasks page”.",
       "{#before-you-launch}**Before you launch:** The section that lists a quest’s **Launch critical** tasks. These tasks must be completed before launch. See “Inside a quest”.",
       "{#bin}**Bin:** Holds quests and ideas deleted from the **Vault** for a set number of days before they’re deleted for good. See “Vault page”.",
       "{#bounty}**Bounty:** The amount a quest pays. This does not appear on exports. See “Quest giver and Quest links”.",
-      "{#calling-card}**Calling card:** Your contact information and brandmark, used on exports. In a guild, the Organization starts as the guild’s name. See “Options page”.",
       "{#candidate-quest}**Candidate quest:** A quest you’re considering but haven’t started. See “Quests page”.",
       "{#complete}**Complete:** A quest you’ve finished. See “The quest lifecycle”.",
       "{#copy-ai-prompt}**Copy AI prompt:** Copies a prompt to paste into any AI chat. Describe your job, answer its questions, and the AI will generate a quest in JSON format. Results may vary depending on the AI tool you use. See “Quests page”.",
@@ -6130,12 +5403,12 @@ function helpTopics() {
       "**Bin:** Select **Bin** beside the filters in the **Vault** to see quests and ideas you’ve sent there. **Send to Vault** returns an item to the **Vault**. **Delete forever** removes one item right away, and **Empty the Bin** removes everything in it. Items are permanently deleted after the duration set in **Options**."
     ]],
     ["Options page", [
-      "**Calling card:** This is where you can add your contact information and brandmark or logo. You can choose whether or not to include it when creating a **Quest giver export**. In a guild, the Organization starts as the guild’s name, and you can change it for that guild.",
+      "**Adventurer:** This is where you can add your contact information and brandmark or logo. You can choose whether or not to include it when creating a **Quest giver export**.",
       "**Schedule defaults:** Set the default length of a **stretch of work**. You can adjust the stretch duration for individual quests.",
       ">You can also choose what to call a stretch of work: Block, Sprint, Iteration, Phase, or Week.",
       ">**Warn when quests in progress exceed:** Set the maximum number of quests you want to have in progress at a time. If you try to move another quest to **In progress** beyond that number, Sidequest warns you. You can still proceed.",
       ">**Quests begin gathering dust after:** Set how long a quest in progress can go without progress before it displays a **Gathering dust** badge.",
-      "**Appearance and formats:** These settings include **Date format**, **Coin format** (1,234.56 or 1.234,56), **Splash screen on open** (on/off), **Theme** (light and dark mode), **Animated burndown** (on/off), **Animated reroll** (on/off), **Quest completion effects** (on/off), and **Sound effects** (on/off).",
+      "**Appearance and formats:** These settings include **Date format**, **Coin format** (1,234.56 or 1.234,56), **Splash screen on open** (on/off), **Theme** (light and dark mode), **Animated burndown** (on/off), **Animated reroll** (on/off), **Completion effects** (on/off), and **Sound effects** (on/off).",
       "**Bin:** Set how long the **Bin** keeps quests and ideas before it permanently deletes them: 7, 30, 60, or 90 days.",
       "**Install Sidequest:** If you’re using Sidequest on the web, you can install it to your device. iPhones and iPads don’t show this button: in Safari, Chrome, or Firefox, tap **Share**, then **Add to Home Screen**. The installed version works offline and displays a **Refresh** button in the top bar.",
       ">On an iPhone or iPad, the installed app and browser store data separately and don’t sync. Choose one and stick with it. To switch between them, save a backup in one and restore it in the other.",
@@ -6627,8 +5900,6 @@ function openHandEditor() {
 
 
 
-
-
 // A vaulted quest’s tasks carry the vault mark, which the export’s task queries skip, so it is lifted while one runs.
 function whileUnvaulted(p, fn) {
   var marked = state.tasks.filter(function (t) { return t.questId === p.id && t.vault; }), saved = marked.map(function (t) { return t.vault; });
@@ -6647,83 +5918,6 @@ function askExportSides(p) {
   formDialog("Quest giver export", fields, "Export", function (v) {
     exportQuestForClient(p, { preparedBy: !sides.by || v.by === "1", preparedFor: !sides.forWhom || v.forWhom === "1", issues: v.issues === "1" });
   }, sides.by || sides.forWhom ? "Choose what appears on the export." : "Choose whether the export lists this quest’s issues.");
-}
-
-// Signed in, a guest link replaces the export file: a read-only copy of the quest as it is now, for anyone with the
-// link. Only the chosen sections leave the device, and the Bounty never does.
-function guestDialog(p) {
-  var sides = exportSides(p), hasIssues = whileUnvaulted(p, function () { return exportHasIssues(p); }), made = null;
-  openModal("Share with a guest", function (body) {
-    function render() {
-      body.innerHTML = "";
-      body.appendChild(el("p", { "class": "hint first" }, "Anyone with the link can see a read-only copy of this quest as it is now. It doesn\u2019t change when the quest does; share again for an updated copy."));
-      var boxes = {};
-      function box(key, label, value) {
-        var row = el("label", { "class": "radiorow" }), cb = el("input", { type: "checkbox" }); cb.checked = value;
-        row.appendChild(cb); row.appendChild(el("span", null, label)); body.appendChild(el("div", { "class": "field" }, null)).appendChild(row); boxes[key] = cb;
-      }
-      if (sides.by) box("by", "Include \u201cPrepared by\u201d (your Calling card)", true);
-      if (sides.forWhom) box("forWhom", "Include \u201cPrepared for\u201d (this quest\u2019s Quest giver)", true);
-      if (hasIssues) box("issues", "Include issues (title, status, and notes)", false);
-      var row = el("div", { "class": "actions" });
-      var exp = el("select", { "class": "plain", "aria-label": "Link expires", style: "width:auto" });
-      [[0, "Never expires"], [7, "Expires in 7 days"], [30, "Expires in 30 days"], [90, "Expires in 90 days"]].forEach(function (d) { exp.appendChild(el("option", { value: String(d[0]) }, d[1])); });
-      var make = el("button", { type: "button", "class": "small primary" }, "Create guest link");
-      var msg = el("p", { "class": "msg", role: "alert" });
-      on(make, "click", function () {
-        var opts = { preparedBy: !sides.by || boxes.by.checked, preparedFor: !sides.forWhom || boxes.forWhom.checked, issues: !!(boxes.issues && boxes.issues.checked) };
-        var html = whileUnvaulted(p, function () { return renderExportDocument(Object.assign(buildExportSnapshot(p, opts), { shared: true })); });
-        var days = Number(exp.value), expiresAt = days ? Date.now() + days * 86400000 : null;
-        make.disabled = true; setMsg(msg, "", "");
-        account.createGuestLink(guildOf(p), p.id, p.name, html, expiresAt).then(function (r) {
-          make.disabled = false;
-          if (r.error) { setMsg(msg, r.error, "error"); return; }
-          made = r.url; render();
-        });
-      });
-      row.appendChild(exp); row.appendChild(make);
-      body.appendChild(row); body.appendChild(msg);
-      if (made) body.appendChild(linkBox(made, "Guest link", "Copied. Send it to anyone you\u2019d like to show this quest to.", "See \u201c" + p.name + "\u201d on Sidequest"));
-      body.appendChild(el("h3", { "class": "guildshead" }, "Shared links"));
-      var list = el("ul", { "class": "guildrows" }); body.appendChild(list);
-      account.guestLinks(guildOf(p), p.id).then(function (links) {
-        if (!links) { list.appendChild(el("li", { "class": "hint" }, "Sidequest couldn\u2019t reach the server. Try again when you\u2019re online.")); return; }
-        if (!links.length) { list.appendChild(el("li", { "class": "hint" }, "No shared links for this quest.")); return; }
-        links.forEach(function (l) {
-          var li = el("li"), info = el("span", null, "Made " + fmtY(l.createdAt) + (l.by ? " by " + l.by : ""));
-          info.appendChild(el("span", { "class": "hint guildrole" }, l.expiresAt ? "Expires " + fmtY(l.expiresAt) : "No expiry"));
-          li.appendChild(info);
-          var acts = el("div", { "class": "actions" });
-          acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Copy"), "click", function () {
-            if (window.navigator.clipboard) window.navigator.clipboard.writeText(l.url).then(function () { notify("Guest link copied."); });
-          }));
-          if (l.canRevoke) acts.appendChild(on(el("button", { type: "button", "class": "small danger" }, "Revoke"), "click", function () {
-            account.revokeGuestLink(guildOf(p), l.token).then(function (err) { if (err) notify(err, null, "problem"); else { notify("Guest link revoked."); render(); } });
-          }));
-          li.appendChild(acts); list.appendChild(li);
-        });
-      });
-    }
-    render();
-  });
-}
-
-// A read-only link field with Copy and, where the device offers it, Share; "Copied" shows under the link.
-function linkBox(url, label, copiedText, shareTitle) {
-  var wrap = el("div", { "class": "field" }), input = el("input", { type: "text", readonly: "readonly", "aria-label": label });
-  input.value = url;
-  var copied = el("p", { "class": "msg okmsg", role: "status" });
-  wrap.appendChild(input); wrap.appendChild(copied);
-  var acts = el("div", { "class": "actions" });
-  acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Copy link"), "click", function () {
-    if (window.navigator.clipboard) window.navigator.clipboard.writeText(url).then(function () { copied.textContent = copiedText; }, function () { input.select(); });
-    else input.select();
-  }));
-  if (window.navigator.share) acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Share"), "click", function () {
-    window.navigator.share({ title: shareTitle, url: url }).catch(function () { /* closed */ });
-  }));
-  wrap.appendChild(acts);
-  return wrap;
 }
 
 // Builds the standalone read-only export and offers it for saving, same
@@ -6843,12 +6037,12 @@ function buildDetail(t, inline, readOnly) {
       var startedToday = !t.start && iso(TODAY) >= pset(t.questId).start && iso(TODAY) <= bd.value;
       if (startedToday) t.start = iso(TODAY);
       t.due = bd.value; t.block = blk; changed();
-      notify("Due " + fmt(taskEnd(t)) + ", in " + wd(guildOf(findQuest(t.questId))) + " " + blk + "." + (startedToday ? " Starts today." : ""));
+      notify("Due " + fmt(taskEnd(t)) + ", in " + wd() + " " + blk + "." + (startedToday ? " Starts today." : ""));
     }
     function saveStart() {
       if (sd.value === shownStart()) return;
       var m = liveCheck();
-      if (sd.value === "") { setMsg(smsg, "", ""); t.start = ""; changed(); notify(t.block === 0 ? "Start date cleared." : "Start date cleared. The task starts when its " + wl(guildOf(findQuest(t.questId))) + " does."); return; }
+      if (sd.value === "") { setMsg(smsg, "", ""); t.start = ""; changed(); notify(t.block === 0 ? "Start date cleared." : "Start date cleared. The task starts when its " + wl() + " does."); return; }
       if (!isISO(sd.value)) { setMsg(smsg, "Enter a valid start date, or leave it empty.", "error"); return; }
       if (m.start) return;
       if (t.block > 0 && sd.value > iso(taskEnd(t))) { setMsg(smsg, "You can’t begin after you finish! Choose a start date on or before the due date.", "error"); return; }
@@ -6960,27 +6154,11 @@ function buildDetail(t, inline, readOnly) {
     on(ta, "input", function () { t.notes = ta.value.slice(0, 10000); save(true); });
     box.appendChild(ta);
   }
-  // In a shared guild, a task or issue can be assigned to any of its members.
-  var taskGuild = guildOf(findQuest(t.questId)), assignable = !!taskGuild && !!account.user;
-  if (assignable) {
-    box.appendChild(el("h3", null, "Assignees"));
-    var al = el("ul", { "class": "guildrows assignees" });
-    if (!t.assignees.length) al.appendChild(el("li", { "class": "hint" }, "No assignees"));
-    t.assignees.forEach(function (a) {
-      var li = el("li"); li.appendChild(el("span", null, a.name));
-      if (!readOnly) li.appendChild(on(el("button", { type: "button", "class": "small", title: "Take " + a.name + " off this " + (t.issue ? "issue" : "task") }, "Unassign"), "click", function () {
-        t.assignees = t.assignees.filter(function (x) { return x.id !== a.id; }); changed(); notify("Unassigned " + a.name + ".");
-      }));
-      al.appendChild(li);
-    });
-    box.appendChild(al);
-  }
   if (inline || !readOnly) {
     var ar = el("div", { "class": "actions", style: "margin-top:14px" });
     if (readOnly) {
       // Nothing to offer here -- the quest page's Restore button is the one way back to editing.
     } else {
-      if (assignable) ar.appendChild(on(el("button", { type: "button", "class": "small", title: "Assign guild members to this " + (t.issue ? "issue" : "task") }, "Assign"), "click", function () { assignDialog(t, taskGuild); }));
       if (t.issue) {
         // An issue is never a milestone.
       } else if (t.block === 0) {
@@ -7039,7 +6217,7 @@ function linksSection(root, p) {
   root.appendChild(ul);
   if (p.vault) return;
   // A Candidate is not a link target, and neither is a vaulted quest.
-  var candidates = liveQuests().filter(function (x) { return x.id !== p.id && x.status !== "candidate" && p.linkedQuestIds.indexOf(x.id) < 0 && guildOf(x) === guildOf(p); });
+  var candidates = liveQuests().filter(function (x) { return x.id !== p.id && x.status !== "candidate" && p.linkedQuestIds.indexOf(x.id) < 0; });
   if (candidates.length) {
     var addRow = el("div", { "class": "actions", style: "margin-top:10px" });
     addRow.appendChild(on(el("button", { type: "button", "class": "small", title: "Create a link to another quest" }, "Link quest"), "click", function () { linkQuestDialog(p); }));
@@ -7301,22 +6479,13 @@ function renderQuestPage(root, id) {
   // The export button sits under the Quest giver section; a Candidate has no export.
   if (p.status !== "candidate") {
     var xa = el("div", { "class": "actions" });
-    if (account.user) xa.appendChild(on(el("button", { type: "button", "class": "small", title: "Share a read-only copy of this quest by link" }, "Share with a guest"), "click", function () { guestDialog(p); }));
-    else xa.appendChild(on(el("button", { type: "button", "class": "small", title: "Export web page for client review" }, "Quest giver export"), "click", function () { askExportSides(p); }));
+    xa.appendChild(on(el("button", { type: "button", "class": "small", title: "Export web page for client review" }, "Quest giver export"), "click", function () { askExportSides(p); }));
     root.appendChild(xa);
   }
 
   // The status dropdown is in the page title row (app.js); only a vaulted quest needs a button here.
   var ar = el("div", { "class": "actions questactions", style: "margin-top:14px" });
-  if (readOnly && leadsGuild(guildOf(p))) ar.appendChild(on(el("button", { type: "button", "class": "small primary", title: "Bring back to Quests" }, "Restore"), "click", function () { restoreEntry({ kind: "quest", list: "quests", item: p }); }));
-  if (!readOnly && multiGuild()) {
-    ar.appendChild(on(el("button", { type: "button", "class": "small", title: "Copy this quest and its tasks into another guild" }, "Copy to guild"), "click", function () {
-      pickGuild("Copy to guild", "Copy “" + p.name + "” and its tasks into which guild? This quest stays where it is.", function (g) { copyQuestTo(p, g); }, guildOf(p));
-    }));
-    if (canMoveQuest(p)) ar.appendChild(on(el("button", { type: "button", "class": "small", title: "Move this Candidate to another guild" }, "Move to guild"), "click", function () {
-      pickGuild("Move to guild", "Move “" + p.name + "” and its tasks to which guild? A Candidate you made can move until it’s promoted.", function (g) { moveQuestTo(p, g); }, guildOf(p));
-    }));
-  }
+  if (readOnly) ar.appendChild(on(el("button", { type: "button", "class": "small primary", title: "Bring back to Quests" }, "Restore"), "click", function () { restoreEntry({ kind: "quest", list: "quests", item: p }); }));
   // Sits outside .questmain so it renders last when stacked; CSS puts it back under the left column on wide screens.
   if (split) { split.appendChild(questChartsPanel(p)); if (ar.firstChild) split.appendChild(ar); } else { root.appendChild(ar); }
 }
@@ -7333,7 +6502,7 @@ function scheduleSection(host, p, readOnly, first, extraBtn) {
   host.appendChild(hd);
   var eff = pset(p.id);
   if (readOnly) {
-    host.appendChild(el("p", { "class": "hint" }, "Started " + (eff.start ? fmtY(parseISO(eff.start)) : "unset") + (p.due ? ", due " + fmtY(parseISO(p.due)) : "") + ", " + wl(guildOf(p)) + " length " + eff.days + " days" + "."));
+    host.appendChild(el("p", { "class": "hint" }, "Started " + (eff.start ? fmtY(parseISO(eff.start)) : "unset") + (p.due ? ", due " + fmtY(parseISO(p.due)) : "") + ", " + wl() + " length " + eff.days + " days" + "."));
   } else {
     var sg = el("div", { "class": "setgrid" }), smsg = el("p", { "class": "msg schedmsg", role: "status", "aria-live": "polite" });
     function sfield(id2, label, input) { var w = el("div", { "class": "field" }); w.appendChild(el("label", { "for": id2 }, label)); w.appendChild(input); sg.appendChild(w); }
@@ -7350,7 +6519,7 @@ function scheduleSection(host, p, readOnly, first, extraBtn) {
       var sv = ps.value, lv = parseInt(pl.value, 10);
       if (sv === eff.start && lv === eff.days) { setMsg(smsg, "", ""); return; }
       if (!isISO(sv)) { setMsg(smsg, "Enter a valid start date.", "error"); return; }
-      if (isNaN(lv) || lv < 1 || lv > 90) { setMsg(smsg, wd(guildOf(p)) + " length must be from 1 to 90 days.", "error"); return; }
+      if (isNaN(lv) || lv < 1 || lv > 90) { setMsg(smsg, wd() + " length must be from 1 to 90 days.", "error"); return; }
       if (p.due && sv > p.due) { setMsg(smsg, "This quest is due " + fmtY(parseISO(p.due)) + ". Choose a start date on or before then.", "error"); return; }
       if (firstTask && sv > firstTask) { setMsg(smsg, "A task in this quest is dated " + fmtY(parseISO(firstTask)) + ". Choose a start date on or before that.", "error"); return; }
       p.start = sv; p.days = lv; changed(); notify(p.name + " schedule saved.");
@@ -7365,7 +6534,7 @@ function scheduleSection(host, p, readOnly, first, extraBtn) {
       if (dv && lastTask && dv < lastTask) { setMsg(smsg, "A task in this quest is due " + fmtY(parseISO(lastTask)) + ". Choose a due date on or after that.", "error"); return; }
       p.due = dv; changed(); notify(p.due ? "Due date saved." : "Due date cleared.");
     });
-    sfield("proj-start", "Start date", ps); sfield("proj-due", "Due date", pd); sfield("proj-days", "Days per " + wd(guildOf(p)).toLowerCase(), pl);
+    sfield("proj-start", "Start date", ps); sfield("proj-due", "Due date", pd); sfield("proj-days", "Days per " + wd().toLowerCase(), pl);
     host.appendChild(sg); host.appendChild(smsg);
   }
 }
@@ -7419,8 +6588,6 @@ function questCharts(p, wide, expandBtn, first) {
 
 
 
-
-
 /* settings */
 function blankState() {
   var d = defaults();
@@ -7450,7 +6617,7 @@ function startFreshDialog() {
     on(go1, "click", function () {
       var keep = state.settings; keep.hideWelcome = false;
       keep.since = iso(TODAY); keep.lastBackup = ""; // new data, so the backup reminder clock starts over
-      if (picked === "original") { var fresh = defaults(); fresh.settings = keep; setState(withSharedGuilds(fresh)); } else { setState(withSharedGuilds(blankState())); }
+      if (picked === "original") { setState(defaults()); state.settings = keep; } else { setState(blankState()); }
       ui.sel = null; ui.detail = false; ui.vaultFilter = "all"; applyTheme(); save(); closeModal(); go("today"); notify("Started fresh.");
       if (state.settings.audio) playSfx(SFX_START_FRESH);
     });
@@ -7557,29 +6724,6 @@ function triggerInstall() {
   renderChrome();
 }
 
-// The Account box, shown only on a copy served with the sync server. Returns whether it was drawn.
-function accountSection(root) {
-  if (!account.status) return false;
-  root.appendChild(el("h2", { "class": "setmain-head" }, "Account"));
-  var box = el("div", { "class": "box", style: "margin-top:10px" });
-  if (account.user) {
-    box.appendChild(el("p", { "class": "first" }, "Signed in as " + (account.user.username || account.user.name || account.user.email) + ". Your quests sync to every device where you sign in."));
-    var acts = el("div", { "class": "actions" });
-    acts.appendChild(el("a", { "class": "btnlink small primary", href: "account.html" }, "Account page"));
-    if (account.signOut) acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Sign out"), "click", function () { account.signOut(); }));
-    box.appendChild(acts);
-    guildManager(box);
-    accountActions(box);
-  } else {
-    box.appendChild(el("p", { "class": "first" }, "Sign in to sync your quests across your devices and share guilds with other Adventurers."));
-    var a2 = el("div", { "class": "actions" });
-    a2.appendChild(el("a", { "class": "btnlink small primary", href: account.signInUrl || "signin.html" }, "Sign in"));
-    box.appendChild(a2);
-  }
-  root.appendChild(box);
-  return true;
-}
-
 function renderSettings(page) {
   // Side panel comes FIRST in DOM order so it stacks above the main settings
   // on a phone -- the opposite of .questsplit, where the charts column trails.
@@ -7587,7 +6731,7 @@ function renderSettings(page) {
   var side = el("aside", { "class": "setside" });
   var root = el("div", { "class": "setmain" });
   split.appendChild(side); split.appendChild(root); page.appendChild(split);
-  side.appendChild(withHelp(el("h2", { "class": "first" }, "Calling card"), "calling-card", "Calling card"));
+  side.appendChild(withHelp(el("h2", { "class": "first" }, "Adventurer"), "adventurer", "Adventurer"));
   var contactBox = el("div");
   var cg = el("div", { "class": "setgrid" });
   function cfield(key, id, label, type, full) {
@@ -7605,14 +6749,7 @@ function renderSettings(page) {
     on(inp, "input", function () { state.settings.contact[key] = inp.value.slice(0, 200); save(true); });
     w.appendChild(inp); cg.appendChild(w);
   }
-  // In a shared guild, Organization is that guild's: it starts as the guild's name and can be changed.
-  var orgGuild = viewGuild();
-  if (orgGuild) {
-    var ow = el("div", { "class": "field" }); ow.appendChild(el("label", { "for": "set-contact-company" }, "Organization"));
-    var org = el("input", { type: "text", id: "set-contact-company" }); org.value = callingCard(orgGuild).company;
-    on(org, "input", function () { state.settings.guildOrgs[orgGuild] = org.value.slice(0, 200); save(true); });
-    ow.appendChild(org); ow.appendChild(el("p", { "class": "hint" }, "For " + guildNameOf(orgGuild) + " only.")); cg.appendChild(ow);
-  } else cfield("company", "set-contact-company", "Organization");
+  cfield("company", "set-contact-company", "Organization");
   cfield("name", "set-contact-name", "Name");
   cfield("phone", "set-contact-phone", "Phone", "phone", true);
   cfield("email", "set-contact-email", "Email", "email", true);
@@ -7623,33 +6760,28 @@ function renderSettings(page) {
   on(addr, "input", function () { state.settings.contact.address = addr.value.slice(0, 500); save(true); });
   aw.appendChild(addr); contactBox.appendChild(aw);
   contactBox.appendChild(brandmarkField());
-  side.appendChild(collapsibleSection("contact", function () { var c = callingCard(viewGuild()); return [c.company, c.name].filter(Boolean).join(" · "); }, contactBox, "Add your contact details"));
+  side.appendChild(collapsibleSection("contact", function () { var c = state.settings.contact; return [c.company, c.name].filter(Boolean).join(" · "); }, contactBox, "Add your contact details"));
 
   var msg = el("p", { "class": "msg schedulesmsg", role: "status", "aria-live": "polite" });
-  var hasAccount = accountSection(root);
-  root.appendChild(el("h2", hasAccount ? null : { "class": "setmain-head" }, "Schedule defaults"));
-  // The open guild's schedule, block word, WIP limit, and Bin duration; All guilds shows them without editing.
-  var gv = guildValues(viewGuild()), locked = allGuildsOpen() || !leadsGuild(viewGuild());
-  var lockNote = allGuildsOpen() ? "Open a guild to change these." : "Set by " + (guildmasterOf(viewGuild()) || "the Guildmaster") + ", the Guildmaster of " + guildNameOf(viewGuild()) + ".";
+  root.appendChild(el("h2", { "class": "setmain-head" }, "Schedule defaults"));
   var scheduleBox = el("div", { "class": "box", style: "margin-top:10px" });
   var grid = el("div", { "class": "setgrid hinted" });
   function fieldOf(id, label, input, hint, term) { var w = el("div", { "class": "field" }), lab = el("label", { "for": id }, label); if (term) { var lr = el("div", { "class": "labelrow" }); lr.appendChild(lab); lr.appendChild(helpLink(term[0], term[1])); w.appendChild(lr); } else w.appendChild(lab); w.appendChild(input); if (hint) { input.setAttribute("aria-describedby", id + "-hint"); w.appendChild(el("p", { "class": "hint", id: id + "-hint" }, hint)); } grid.appendChild(w); }
-  var da = el("input", { type: "number", id: "set-days", min: "1", max: "30", step: "1", inputmode: "numeric" }); da.value = gv.days;
-  on(da, "change", function () { var v = parseInt(da.value, 10); if (isNaN(v) || v < 1 || v > 30) { da.value = gv.days; setMsg(msg, wd() + " length must be from 1 to 30 days.", "error"); return; } gv.days = v; changed(); notify(wd() + " length saved."); });
+  var da = el("input", { type: "number", id: "set-days", min: "1", max: "30", step: "1", inputmode: "numeric" }); da.value = state.days;
+  on(da, "change", function () { var v = parseInt(da.value, 10); if (isNaN(v) || v < 1 || v > 30) { da.value = state.days; setMsg(msg, wd() + " length must be from 1 to 30 days.", "error"); return; } state.days = v; changed(); notify(wd() + " length saved."); });
   fieldOf("set-days", "Default days per " + wd().toLowerCase(), da);
   var bwSel = el("select", { id: "set-word", "class": "plain" });
   Object.keys(WORDS).forEach(function (k) { var op = el("option", { value: k }, k); if (k === wd()) op.selected = true; bwSel.appendChild(op); });
-  on(bwSel, "change", function () { gv.blockWord = bwSel.value; changed(); });
+  on(bwSel, "change", function () { state.settings.blockWord = bwSel.value; changed(); });
   fieldOf("set-word", "Name for each stretch of work", bwSel, undefined, ["stretch-of-work", "Stretch of work"]);
   var dustSel = el("select", { id: "set-dust", "class": "plain" });
   [[0, "Never"], [7, "7 days"], [14, "14 days"], [30, "30 days"], [60, "60 days"]].forEach(function (o) { var op = el("option", { value: String(o[0]) }, o[1]); if (o[0] === state.settings.dustDays) op.selected = true; dustSel.appendChild(op); });
   on(dustSel, "change", function () { state.settings.dustDays = parseInt(dustSel.value, 10); changed(); });
   var wipSel = el("select", { id: "set-wip", "class": "plain" });
-  [[0, "No limit"], [2, "2"], [3, "3"], [4, "4"], [5, "5"]].forEach(function (o) { var op = el("option", { value: String(o[0]) }, o[1]); if (o[0] === gv.wipLimit) op.selected = true; wipSel.appendChild(op); });
-  on(wipSel, "change", function () { gv.wipLimit = parseInt(wipSel.value, 10); changed(); });
+  [[0, "No limit"], [2, "2"], [3, "3"], [4, "4"], [5, "5"]].forEach(function (o) { var op = el("option", { value: String(o[0]) }, o[1]); if (o[0] === state.settings.wipLimit) op.selected = true; wipSel.appendChild(op); });
+  on(wipSel, "change", function () { state.settings.wipLimit = parseInt(wipSel.value, 10); changed(); });
   fieldOf("set-wip", "Warn when quests in progress exceed", wipSel);
   fieldOf("set-dust", "Quests begin gathering dust after", dustSel);
-  if (locked) { [da, bwSel, wipSel].forEach(function (x) { x.disabled = true; }); scheduleBox.appendChild(el("p", { "class": "hint" }, lockNote)); }
   scheduleBox.appendChild(grid); scheduleBox.appendChild(msg); root.appendChild(scheduleBox);
 
   root.appendChild(el("h2", null, "Appearance and formats"));
@@ -7692,7 +6824,7 @@ function renderSettings(page) {
   [["on", "On"], ["off", "Off"]].forEach(function (o) { var op = el("option", { value: o[0] }, o[1]); if ((o[0] === "on") === state.settings.animatedReroll) op.selected = true; ars.appendChild(op); });
   on(ars, "change", function () { state.settings.animatedReroll = ars.value === "on"; save(); });
   arw.appendChild(ars);
-  var fxw = el("div", { "class": "field" }); fxw.appendChild(el("label", { "for": "set-completion-fx" }, "Quest completion effects"));
+  var fxw = el("div", { "class": "field" }); fxw.appendChild(el("label", { "for": "set-completion-fx" }, "Completion effects"));
   var fxs = el("select", { id: "set-completion-fx", "class": "plain" });
   [["on", "On"], ["off", "Off"]].forEach(function (o) { var op = el("option", { value: o[0] }, o[1]); if ((o[0] === "on") === state.settings.completionFx) op.selected = true; fxs.appendChild(op); });
   on(fxs, "change", function () { state.settings.completionFx = fxs.value === "on"; save(); });
@@ -7702,7 +6834,7 @@ function renderSettings(page) {
   [["on", "On"], ["off", "Off"]].forEach(function (o) { var op = el("option", { value: o[0] }, o[1]); if ((o[0] === "on") === state.settings.audio) op.selected = true; as.appendChild(op); });
   on(as, "change", function () { state.settings.audio = as.value === "on"; save(); });
   aw2.appendChild(as);
-  // Order on screen: Date format, Coin format, Splash screen on open, Theme, Animated burndown, Animated reroll, Quest completion effects, Sound effects.
+  // Order on screen: Date format, Coin format, Splash screen on open, Theme, Animated burndown, Animated reroll, Completion effects, Sound effects.
   [sw, tw, abw, arw, fxw, aw2].forEach(function (w) { ag2.appendChild(w); });
   appearanceBox.appendChild(ag2);
   root.appendChild(appearanceBox);
@@ -7711,9 +6843,8 @@ function renderSettings(page) {
   var binBox = el("div", { "class": "box", style: "margin-top:10px" }), bg = el("div", { "class": "setgrid" });
   var bw = el("div", { "class": "field" }); bw.appendChild(el("label", { "for": "set-bin" }, "Permanently delete items in the Bin after"));
   var bs = el("select", { id: "set-bin", "class": "plain" });
-  BIN_DAYS.forEach(function (n) { var op = el("option", { value: String(n) }, n + " days"); if (n === gv.binDays) op.selected = true; bs.appendChild(op); });
-  on(bs, "change", function () { gv.binDays = parseInt(bs.value, 10); changed(); });
-  if (locked) bs.disabled = true;
+  BIN_DAYS.forEach(function (n) { var op = el("option", { value: String(n) }, n + " days"); if (n === state.settings.binDays) op.selected = true; bs.appendChild(op); });
+  on(bs, "change", function () { state.settings.binDays = parseInt(bs.value, 10); changed(); });
   bw.appendChild(bs); bg.appendChild(bw); binBox.appendChild(bg);
   root.appendChild(binBox);
 
@@ -7824,8 +6955,6 @@ function renderSettings(page) {
 
 
 // ---- views.js ----
-
-
 
 
 
@@ -8319,17 +7448,11 @@ function renderWorkshop(root) {
     if (p.note) nm.appendChild(el("p", { "class": "hint notetext noteclamp", style: "margin-top:2px" }, p.note));
     row.appendChild(nm);
     var acts = el("div", { "class": "li-actions" });
-    // Ideas are personal, so with more than one guild the new quest's guild is asked for.
-    function makeIn(g) {
-      var clash = questNameTaken(p.text, null, g);
-      if (clash) { notify("A quest named “" + clash.name + "” already exists" + (g ? " in " + guildNameOf(g) : "") + ". Rename this idea first.", null, "problem"); return; }
-      state.workshop = state.workshop.filter(function (x) { return x.id !== p.id; });
-      state.quests.push(makeQuest(uid(), p.text, "candidate", { notes: p.note, start: iso(TODAY), guild: g })); changed();
-      notify(g ? "“" + p.text + "” is now a candidate quest in " + guildNameOf(g) + "." : "“" + p.text + "” is now a candidate quest. Find it under Candidate quests on the Quests page.");
-    }
     acts.appendChild(on(el("button", { type: "button", "class": "small primary", title: "Make this a candidate quest" }, "Make quest"), "click", function () {
-      if (multiGuild()) pickGuild("Make quest", "Which guild should “" + p.text + "” go to?", makeIn);
-      else makeIn(newGuild());
+      if (questNameTaken(p.text)) { notify("A quest named “" + questNameTaken(p.text).name + "” already exists. Rename this idea first.", null, "problem"); return; }
+      state.workshop = state.workshop.filter(function (x) { return x.id !== p.id; });
+      state.quests.push(makeQuest(uid(), p.text, "candidate", { notes: p.note, start: iso(TODAY) })); changed();
+      notify("“" + p.text + "” is now a candidate quest. Find it under Candidate quests on the Quests page.");
     }));
     var rm = el("button", { type: "button", "class": "small danger", title: "Send this idea to the Vault" }, "Vault");
     on(rm, "click", function () { removeToVault(p, "Idea"); });
@@ -8394,36 +7517,31 @@ var KIND_FILTERS = [["all", "All"], ["quest", "Quests"], ["idea", "Ideas"]];
 
 // The Bin is reached only from this button on the Vault page.
 function binButton() {
-  var n = binEntries().length;
+  var n = state.bin.length;
   var b = el("button", { type: "button", "class": "small", title: "Open the Bin, where deleted quests and ideas wait before they’re deleted for good" }, "Bin" + (n ? " (" + n + ")" : ""));
   return on(b, "click", function () { go("bin"); });
 }
 
 function renderVault(root) {
-  var every = vaultEntries(), hidden = every.filter(function (e) { return e.hidden; }), all = every.filter(function (e) { return !e.hidden; });
-  var filter = ui.vaultFilter || "all";
-  if (filter === "hidden" && !hidden.length) filter = "all";
-  var counts = { all: all.length, hidden: hidden.length }; all.forEach(function (e) { counts[e.kind] = (counts[e.kind] || 0) + 1; });
+  var all = vaultEntries(), filter = ui.vaultFilter || "all";
+  var counts = { all: all.length }; all.forEach(function (e) { counts[e.kind] = (counts[e.kind] || 0) + 1; });
   var bar = el("div", { "class": "pagebar" }), bb = binButton();
   bb.classList.add("push");
-  // A shared guild's Bin is its Guildmaster's.
-  if (!leadsGuild(viewGuild())) bb.hidden = true;
-  var filters = hidden.length ? KIND_FILTERS.concat([["hidden", "Hidden"]]) : KIND_FILTERS;
-  if (!every.length) {
+  if (!all.length) {
     bar.appendChild(bb); root.appendChild(bar);
     root.appendChild(emptyList("The Vault is empty. This is where you can store ideas and quests you’re no longer actively working on but may want to keep."));
     return;
   }
   // The filters and the Bin button share one row; only the filters are in the group.
   var chips = el("div", { role: "group", "aria-label": "Filter the Vault", style: "display:flex;flex-wrap:wrap;gap:var(--space-8)" });
-  filters.forEach(function (f) {
+  KIND_FILTERS.forEach(function (f) {
     var b = el("button", { type: "button", "class": "chipbtn", "aria-pressed": filter === f[0] ? "true" : "false" }, f[1] + " (" + (counts[f[0]] || 0) + ")");
     on(b, "click", function () { ui.vaultFilter = f[0]; renderView(); });
     chips.appendChild(b);
   });
   bar.appendChild(chips); bar.appendChild(bb);
   root.appendChild(bar);
-  var shown = filter === "hidden" ? hidden : all.filter(function (e) { return filter === "all" || e.kind === filter; });
+  var shown = all.filter(function (e) { return filter === "all" || e.kind === filter; });
   if (!shown.length) { root.appendChild(emptyList("Nothing of that kind in the Vault.")); return; }
   var ul = el("ul", { "class": "list" });
   shown.forEach(function (e) {
@@ -8440,12 +7558,8 @@ function renderVault(root) {
     info.appendChild(el("p", { "class": "hint", style: "margin-top:4px" }, (e.item.vault.why === "done" ? "Completed " : "Vaulted ") + fmtY(parseISO(e.item.vault.at))));
     row.appendChild(info);
     var acts = el("div", { "class": "li-actions" });
-    // In a shared guild only the Guildmaster brings a vaulted quest back.
-    if (e.kind !== "quest" || leadsGuild(guildOf(e.item))) acts.appendChild(on(el("button", { type: "button", "class": "small primary", title: "Restore this " + e.kind }, "Restore"), "click", function () { restoreEntry(e); }));
-    // In a shared guild only the Guildmaster deletes; a member hides the quest from their own Vault.
-    if (e.hidden) acts.appendChild(on(el("button", { type: "button", "class": "small", title: "Show this quest in your Vault again" }, "Unhide"), "click", function () { unhideEntry(e); }));
-    else if (e.kind === "quest" && !leadsGuild(guildOf(e.item))) acts.appendChild(on(el("button", { type: "button", "class": "small", title: "Hide this quest from your Vault; the guild keeps it" }, "Hide"), "click", function () { hideEntry(e); }));
-    else acts.appendChild(on(el("button", { type: "button", "class": "small danger", title: "Send this " + e.kind + " to the Bin" }, "Send to Bin"), "click", function () { binVaultEntry(e); }));
+    acts.appendChild(on(el("button", { type: "button", "class": "small primary", title: "Restore this " + e.kind }, "Restore"), "click", function () { restoreEntry(e); }));
+    acts.appendChild(on(el("button", { type: "button", "class": "small danger", title: "Send this " + e.kind + " to the Bin" }, "Send to Bin"), "click", function () { binVaultEntry(e); }));
     row.appendChild(acts); li.appendChild(row); ul.appendChild(li);
   });
   root.appendChild(ul);
@@ -8453,13 +7567,13 @@ function renderVault(root) {
 
 /* bin */
 function renderBin(root) {
-  var days = guildValues(viewGuild()).binDays, entries = binEntries();
+  var days = state.settings.binDays;
   var bar = el("div", { "class": "pagebar" });
   bar.appendChild(on(el("button", { type: "button", "class": "small", title: "Back to the Vault" }, "Back to the Vault"), "click", function () { go("vault"); }));
   root.appendChild(bar);
-  if (!entries.length) { root.appendChild(emptyList("The Bin is empty. Quests and ideas removed from the Vault appear here until they’re permanently deleted after the duration set in Options.")); return; }
+  if (!state.bin.length) { root.appendChild(emptyList("The Bin is empty. Quests and ideas removed from the Vault appear here until they’re permanently deleted after the duration set in Options.")); return; }
   var ul = el("ul", { "class": "list" });
-  entries.forEach(function (b) {
+  state.bin.forEach(function (b) {
     var li = el("li"), row = el("div", { "class": "crow", style: "align-items:center" });
     var info = el("div", { style: "flex:1 1 220px" });
     info.appendChild(el("span", { style: "font-weight:600" }, b.title || "(untitled)"));
@@ -8868,17 +7982,12 @@ function playSplash(showSplash, done, audio, pickIndex, opts) {
 
 
 
-
-
 /* navigation */
 function leaveSearch() { if (ui.view === "search") { ui.query = ""; var b = $("searchBox"); if (b) b.value = ""; } }
 // Returning to Quests from a quest keeps the list's scroll; any other arrival goes to the top.
 // A framed copy scrolls its host page, so there the quest just opened is brought back into view.
 function framed() { try { return window.self !== window.top; } catch (e) { return true; } }
 function go(view) {
-  // A quest from another guild (a pin, a search result, a link) opens in its guild.
-  var target = view.indexOf("quest:") === 0 ? findQuest(view.slice(6)) : null;
-  if (target && !showsQuest(target) && account.switchGuild) { account.switchGuild(guildOf(target)); notify("Now in " + guildLabel(guildOf(target)) + "."); }
   var fromList = ui.view === "projects", inQuest = ui.view.indexOf("quest:") === 0, toQuest = view.indexOf("quest:") === 0;
   if (fromList && toQuest) { ui.listY = window.pageYOffset || 0; ui.listQuest = view.slice(6); }
   else if (!(inQuest && (toQuest || view === "projects"))) { ui.listY = null; ui.listQuest = ""; }
@@ -8944,11 +8053,6 @@ function renderChrome() {
     var b = el("button", { type: "button", "class": "tab" + (extra ? " " + extra : ""), "data-view": key });
     if (key === active) b.setAttribute("aria-current", "page");
     b.appendChild(el("span", null, label));
-    if (extra === "pinnedtab" && multiGuild()) {
-      var pq = findQuest(key.slice(6)), pg = guildByTag(guildOf(pq));
-      var sw = el("span", { "class": "gswatch pinswatch", title: pg ? pg.name : "" }); sw.style.setProperty("--gcolor", guildColor(pg && pg.color));
-      b.appendChild(sw);
-    }
     if (key === "today") { var n = lateTasks().length; if (n) b.appendChild(el("span", { "class": "badge tabbadge", "aria-label": n + " overdue" }, String(n))); }
     on(b, "click", function () { goTab(key); });
     host.appendChild(b);
@@ -8963,7 +8067,6 @@ function renderChrome() {
     nav.appendChild(pinnedWrap);
   }
   BOTTOM.forEach(function (c) { addTab(nb, c[0], c[1]); });
-  if (account.status) nb.appendChild(syncLine());
   var sbtn = $("searchBtn"), searching = ui.view === "search";
   sbtn.innerHTML = searching ? ICON_CANCEL : ICON_SEARCH;
   sbtn.setAttribute("aria-label", searching ? "Cancel search" : "Search"); sbtn.title = searching ? "Cancel search" : "Search";
@@ -8976,8 +8079,6 @@ function renderChrome() {
   // The quest's status dropdown follows the pencil in the title row; it moves with the title between the bar and the heading.
   var oldSel = $("questStatusSel"); if (oldSel) oldSel.remove();
   if (cur && !cur.vault) { var qs = questStatusSelect(cur, "queststatus-" + cur.id); qs.id = "questStatusSel"; $("titleRow").appendChild(qs); }
-  var shownQuest = ui.view.indexOf("quest:") === 0 ? findQuest(ui.view.slice(6)) : null;
-  renderGuildChrome(ui.view, shownQuest ? guildOf(shownQuest) : openGuild());
   document.title = title + " · " + APP_NAME;
 }
 // Names are edited in place: safe to change because tasks, pins, links, and
@@ -9092,24 +8193,7 @@ function renderView() {
   lastView = ui.view;
   if (focusKey) { var f = document.querySelector('[data-focus="' + focusKey + '"]'); if (f) f.focus({ preventScroll: true }); setFocusKey(null); }
 }
-function renderAll() {
-  // Signed in, nothing is drawn until this device's guild copies have loaded.
-  if (savesHeld()) { var v = $("view"); v.innerHTML = ""; v.appendChild(el("p", { "class": "hint", role: "status" }, "Opening your guilds…")); return; }
-  renderView();
-}
-var SYNC_TEXT = { synced: "Synced", syncing: "Syncing…", connecting: "Connecting…", offline: "Offline. Changes are kept here.", signedout: "Signed out. Changes are kept here." };
-// The sync state under the sidebar; signed out on a server copy it offers sign-in instead.
-function syncLine() {
-  var wrap = el("div", { "class": "syncline", role: "status" });
-  if (account.status === "local") {
-    wrap.appendChild(el("a", { href: account.signInUrl || "signin.html" }, "Sign in to sync"));
-    return wrap;
-  }
-  var b = el("button", { type: "button", title: "Account and sync in Options" }, SYNC_TEXT[account.status] || "");
-  on(b, "click", function () { go("settings"); });
-  wrap.appendChild(b);
-  return wrap;
-}
+function renderAll() { renderView(); }
 
 function applyTheme() {
   var th = state.settings && state.settings.theme, r = document.documentElement;
@@ -9220,7 +8304,6 @@ Promise.resolve().then(function () {
   window.addEventListener("focus", reloadOnNewDay);
 
   wireMenu("newBtn", "newMenu"); wireMenu("moreBtn", "moreMenu");
-  wireGuildSwitcher();
   wireSearchInput($("searchBox"), "side");
   on($("searchBtn"), "click", function () { if (ui.view === "search") closeSearch(); else openSearch(true); });
   document.addEventListener("keydown", function (e) {
