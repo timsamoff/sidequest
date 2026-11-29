@@ -172,7 +172,7 @@ export async function revokeInvite(db, user, guildId, inviteId, now) {
 async function requireOpenGuild(db, guildId, now) {
   const gm = await db.prepare("SELECT user_id FROM guild_member WHERE guild_id = ? AND role = 'guildmaster' LIMIT 1").bind(guildId).first();
   if (!gm || (await planFor(db, gm.user_id, now)) !== "paid") {
-    fail(403, "guild_closed", "This guild isn’t taking new Adventurers right now. Ask the Guildmaster for help.");
+    fail(403, "guild_closed", "This guild isn’t taking new adventurers right now. Reach out to the Guildmaster for assistance.");
   }
 }
 
