@@ -1,6 +1,6 @@
 // Data for the account and admin pages. Every database function takes a D1 database first, so the
 // node tests can run the same code. Role checks happen in index.js before any of these run.
-import { planFor } from "./guilds.js";
+import { planFor, transferGuild, GuildError } from "./guilds.js";
 import { mail } from "./email.js";
 
 // An admin invite. Sign-up is open, so the link is the join page and it doesn't expire.
@@ -46,12 +46,47 @@ export async function listUsers(db, now) {
     + "((e.status = 'active' AND (e.period_end IS NULL OR e.period_end > ?)) OR e.status = 'grace') LIMIT 1) AS paid "
     + 'FROM "user" u ORDER BY u."createdAt" DESC'
   ).bind(now).all();
+  const led = await ledGuilds(db);
   return rows.results.map((r) => ({
     id: r.id, email: r.email, name: r.name, username: r.username, admin: r.role === "admin", created: r.created,
     lastSignIn: r.last_sign_in, sessions: r.sessions, guilds: r.guilds,
     previousUsername: r.prev_username || "", previousName: r.prev_name || "",
-    plan: r.paid ? "paid" : "free"
+    plan: r.paid ? "paid" : "free", led: led.get(r.id) || []
   }));
+}
+
+// Each Guildmaster's shared guilds, with the other members' ids so an admin can pick a successor.
+async function ledGuilds(db) {
+  const rows = await db.prepare(
+    "SELECT g.id, g.name, m.user_id, m.role FROM guild g JOIN guild_member m ON m.guild_id = g.id "
+    + "WHERE g.personal_for IS NULL ORDER BY g.name, g.id, m.joined_at"
+  ).all();
+  const guilds = new Map(), led = new Map();
+  for (const r of rows.results) {
+    const g = guilds.get(r.id) || { id: r.id, name: r.name, master: null, members: [] };
+    guilds.set(r.id, g);
+    if (r.role === "guildmaster") g.master = r.user_id; else g.members.push(r.user_id);
+  }
+  for (const g of guilds.values()) {
+    if (!led.has(g.master)) led.set(g.master, []);
+    led.get(g.master).push({ id: g.id, name: g.name, members: g.members });
+  }
+  return led;
+}
+
+// Hands a guild to another member for a team that can't do it in the app. Returns the two emails to send.
+export async function transferByAdmin(db, fromId, guildId, toId, base, now) {
+  try { await transferGuild(db, { id: fromId }, guildId, toId); }
+  catch (e) { if (e instanceof GuildError) return { error: e.message, status: e.status }; throw e; }
+  const guild = await db.prepare("SELECT name FROM guild WHERE id = ?").bind(guildId).first();
+  const person = (id) => db.prepare('SELECT email, name, username, displayUsername FROM "user" WHERE id = ?').bind(id).first();
+  const from = await person(fromId), to = await person(toId);
+  const toName = to.name || to.displayUsername || to.username || String(to.email).split("@")[0];
+  const free = (await planFor(db, toId, now)) !== "paid";
+  return { mails: [
+    { to: from.email, message: mail.transferFrom({ guild: guild.name, to: toName }) },
+    { to: to.email, message: mail.transferTo({ guild: guild.name, free, link: base + "/signin.html" }) }
+  ] };
 }
 
 export async function listPurchases(db) {

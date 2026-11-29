@@ -160,8 +160,7 @@ function accountSection(root) {
     acts.appendChild(el("a", { "class": "btnlink small primary", href: "account.html" }, "Account page"));
     if (account.signOut) acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Sign out"), "click", function () { account.signOut(); }));
     box.appendChild(acts);
-    guildManager(box);
-    accountActions(box);
+    accountActions(box, guildManager(box));
   } else {
     box.appendChild(el("p", { "class": "first" }, "Sign in to sync your quests across your devices and share guilds with other adventurers."));
     var a2 = el("div", { "class": "actions" });

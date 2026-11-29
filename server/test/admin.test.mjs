@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync, readdirSync } from "node:fs";
 import * as A from "../src/admin.js";
-import { planFor } from "../src/guilds.js";
+import { planFor, ensurePersonalGuild, createGuild, createInvite, acceptInvite } from "../src/guilds.js";
 import { hashPassword, verifyPassword } from "../src/auth.js";
 
 const NOW = 1800000000000;
@@ -16,11 +16,16 @@ function makeDb() {
   for (const f of readdirSync(dir).sort()) raw.exec(readFileSync(new URL(f, dir), "utf8"));
   const stmt = (sql, args) => ({
     bind: (...a) => stmt(sql, a),
+    _exec: () => raw.prepare(sql).run(...args),
     run: async () => { const r = raw.prepare(sql).run(...args); return { meta: { changes: Number(r.changes) } }; },
     first: async () => raw.prepare(sql).get(...args) || null,
     all: async () => ({ results: raw.prepare(sql).all(...args) })
   });
-  return { raw, prepare: (sql) => stmt(sql, []) };
+  const batch = async (list) => {
+    raw.exec("BEGIN");
+    try { for (const s of list) s._exec(); raw.exec("COMMIT"); } catch (e) { raw.exec("ROLLBACK"); throw e; }
+  };
+  return { raw, prepare: (sql) => stmt(sql, []), batch };
 }
 
 function addUser(db, id, email, role) {
@@ -80,6 +85,26 @@ test("listPurchases includes waiting purchases with no account", async () => {
   const list = await A.listPurchases(db);
   assert.equal(list.length, 1);
   assert.equal(list[0].user_id, null);
+});
+
+test("an admin can hand a shared guild to a member, and both are written to", async () => {
+  const db = makeDb();
+  const ann = addUser(db, "ann", "ann@example.com"), bo = addUser(db, "bo", "bo@example.com");
+  await A.setPaid(db, ann.id, true, NOW);
+  await ensurePersonalGuild(db, ann, NOW);
+  const guild = await createGuild(db, ann, { name: "Crew" }, NOW);
+  assert.equal((await A.transferByAdmin(db, ann.id, guild.id, bo.id, "https://x.test", NOW)).status, 404);
+  await acceptInvite(db, bo, (await createInvite(db, ann, guild.id, {}, NOW)).token, NOW);
+  const led = async (id) => (await A.listUsers(db, NOW)).find((u) => u.id === id).led;
+  assert.deepEqual(await led("ann"), [{ id: guild.id, name: "Crew", members: ["bo"] }]);
+  const out = await A.transferByAdmin(db, ann.id, guild.id, bo.id, "https://x.test", NOW);
+  assert.deepEqual(out.mails.map((m) => m.to), ["ann@example.com", "bo@example.com"]);
+  assert.match(out.mails[0].message.text, /made bo the Guildmaster of Crew\./);
+  assert.match(out.mails[1].message.text, /made you the Guildmaster of Crew\./);
+  assert.match(out.mails[1].message.text, /requires a paid plan/);
+  assert.deepEqual(await led("ann"), []);
+  assert.deepEqual(await led("bo"), [{ id: guild.id, name: "Crew", members: ["ann"] }]);
+  assert.equal((await A.transferByAdmin(db, ann.id, guild.id, bo.id, "https://x.test", NOW)).status, 403);
 });
 
 test("setPaid gives paid, removes it, and gives it again", async () => {

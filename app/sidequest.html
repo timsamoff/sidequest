@@ -4459,12 +4459,12 @@ function transferDialog(g) {
     var others = members.filter(function (m) { return m.role !== "guildmaster"; });
     if (!others.length) { notify("Invite someone into " + g.name + " first. A guild can only be transferred to one of its members.", null, "problem"); return; }
     openModal("Transfer " + g.name, function (body) {
-      body.appendChild(el("p", { "class": "first" }, "Choose the member who becomes Guildmaster. You stay in " + g.name + " as a member."));
+      body.appendChild(el("p", { "class": "first" }, "Choose a member to become Guildmaster. You’ll remain in " + g.name + " as a member."));
       var acts = el("div", { "class": "actions" });
       others.forEach(function (m) {
         acts.appendChild(on(el("button", { type: "button", "class": "small" }, m.displayName), "click", function () {
           closeModal();
-          confirmDialog("Make " + m.displayName + " Guildmaster?", m.displayName + " will lead " + g.name + ", and only they can give it back.", "Transfer guild", function () {
+          confirmDialog("Make " + m.displayName + " Guildmaster?", m.displayName + " will become Guildmaster of " + g.name + ". Only they can transfer the role back to you.", "Transfer guild", function () {
             account.transferGuild(g.id, m.userId).then(function (err) { report(err, m.displayName + " is now Guildmaster of " + g.name + "."); });
           });
         }));
@@ -4592,13 +4592,12 @@ function deleteDialog(g) {
   });
 }
 
-// Export my data and Delete account, at the end of Options' Account box.
-function accountActions(box) {
+// Export my data and Delete account, at the end of Options' Account box, in the Add guild row if drawn.
+function accountActions(box, row) {
   if (!account.exportData) return;
-  var acts = el("div", { "class": "actions" });
+  var acts = row || box.appendChild(el("div", { "class": "actions" }));
   acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Export my data"), "click", function () { account.exportData().then(function (err) { if (err) notify(err, null, "problem"); }); }));
   acts.appendChild(on(el("button", { type: "button", "class": "small danger" }, "Delete account"), "click", deleteAccountDialog));
-  box.appendChild(acts);
 }
 
 // Nothing is deleted until each guild this person leads with others has a decision and the username is typed.
@@ -4685,6 +4684,7 @@ function guildManager(box) {
   var add = el("div", { "class": "actions" });
   add.appendChild(on(el("button", { type: "button", "class": "small" }, "+ Add guild"), "click", newGuildDialog));
   box.appendChild(add);
+  return add;
 }
 
 
@@ -7568,8 +7568,7 @@ function accountSection(root) {
     acts.appendChild(el("a", { "class": "btnlink small primary", href: "account.html" }, "Account page"));
     if (account.signOut) acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Sign out"), "click", function () { account.signOut(); }));
     box.appendChild(acts);
-    guildManager(box);
-    accountActions(box);
+    accountActions(box, guildManager(box));
   } else {
     box.appendChild(el("p", { "class": "first" }, "Sign in to sync your quests across your devices and share guilds with other adventurers."));
     var a2 = el("div", { "class": "actions" });

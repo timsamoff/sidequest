@@ -331,6 +331,54 @@
       return wrap;
     }
 
+    // The shared guilds an account leads, each with a way to hand it to one of its members.
+    function ledList(u, label, users) {
+      var box = el("div", { class: "ledguilds" });
+      box.appendChild(el("h3", null, "Guilds they lead"));
+      u.led.forEach(function (g) {
+        var members = users.filter(function (m) { return g.members.indexOf(m.id) >= 0; });
+        if (!members.length) { box.appendChild(el("p", { class: "sub" }, g.name + " has no other members.")); return; }
+        var id = "g-" + g.id;
+        var field = el("div", { class: "field" });
+        field.appendChild(el("label", { for: id }, "New Guildmaster for " + g.name));
+        var pick = el("select", { id: id });
+        pick.appendChild(el("option", { value: "" }, "Choose a member"));
+        members.forEach(function (m) {
+          var who = m.username ? m.username + " (" + m.email + ")" : m.email;
+          pick.appendChild(el("option", { value: m.id }, who + (m.plan === "paid" ? "" : ", free")));
+        });
+        field.appendChild(pick);
+        field.appendChild(el("p", { class: "formmsg", id: id + "-msg", role: "status", "aria-live": "polite" }));
+        box.appendChild(field);
+        var acts = el("div", { class: "rowacts" });
+        var go = el("button", { type: "button", class: "btn ghost small", "aria-label": "Transfer " + g.name }, "Transfer");
+        acts.appendChild(go);
+        box.appendChild(acts);
+        pick.addEventListener("change", function () { say(id + "-msg", ""); });
+        go.addEventListener("click", function () {
+          var next = members.filter(function (m) { return m.id === pick.value; })[0];
+          if (!next) { say(id + "-msg", "Choose a member.", true); return; }
+          var name = next.username || next.email;
+          var text = name + " becomes the Guildmaster of " + g.name + ", and " + label + " stays on as a member. Both get an email.";
+          if (next.plan !== "paid") text += " " + name + " is on the free plan, so new invites stay closed until they pay or you give them paid.";
+          ask("Transfer " + g.name + "?", text, "Transfer", function () {
+            go.disabled = true;
+            api("/api/admin/users/" + encodeURIComponent(u.id) + "/transfer", { guildId: g.id, userId: next.id })
+              .then(function (r) {
+                var done = name + " is now the Guildmaster of " + g.name + ".";
+                var failed = r.failed.length ? " The email to " + r.failed.join(" and ") + " couldn’t be sent." : " Both were emailed.";
+                return again(u.id, done + failed)();
+              })
+              .catch(function (err) {
+                go.disabled = false;
+                say(id + "-msg", err.message && err.message !== "Request failed" ? err.message : "The guild couldn’t be transferred.", true);
+              });
+          });
+        });
+      });
+      return box;
+    }
+
     // One row per account. Manage opens a panel to edit the account and act on it.
     function drawUsers(users) {
       var list = document.getElementById("userRows");
@@ -384,6 +432,7 @@
         var msgId = "m-" + u.id;
         form.appendChild(el("p", { class: "formmsg", id: msgId, role: "status", "aria-live": "polite" }));
         panel.appendChild(form);
+        if (u.led.length) panel.appendChild(ledList(u, label, users));
         row.appendChild(panel);
         list.appendChild(row);
 

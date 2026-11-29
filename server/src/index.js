@@ -2,11 +2,11 @@
 // plus the sync, account, and admin API under /api/.
 import { Guild } from "./guild.js";
 import { createAuth } from "./auth.js";
-import { guildApi, syncSocket, invitePreview, accountDeletion } from "./guild-api.js";
+import { guildApi, syncSocket, invitePreview, accountDeletion, kickUser } from "./guild-api.js";
 import { guestPage } from "./guests.js";
 import { planFor } from "./guilds.js";
 import { polarWebhook, claimPurchases } from "./payments.js";
-import { accountInfo, listUsers, listPurchases, setPaid, updateUserInfo, inviteMail, reminderMail } from "./admin.js";
+import { accountInfo, listUsers, listPurchases, setPaid, updateUserInfo, inviteMail, reminderMail, transferByAdmin } from "./admin.js";
 import { mail } from "./email.js";
 
 export { Guild };
@@ -97,7 +97,7 @@ async function adminApi(request, env, url, actor) {
     if (out.error) return json({ error: out.error }, 400);
     return sendOrFail(env, out);
   }
-  const m = url.pathname.match(/^\/api\/admin\/users\/([^/]+)(?:\/(paid|reset|reminder))?$/);
+  const m = url.pathname.match(/^\/api\/admin\/users\/([^/]+)(?:\/(paid|reset|reminder|transfer))?$/);
   if (m && request.method === "POST") {
     if (request.headers.get("origin") !== env.BASE_URL) return json({ error: "bad_origin" }, 403);
     const id = decodeURIComponent(m[1]);
@@ -106,6 +106,20 @@ async function adminApi(request, env, url, actor) {
     if (m[2] === "paid") {
       const ok = await setPaid(env.DB, id, body.paid === true, Date.now());
       return ok ? json({ ok: true }) : json({ error: "no_user" }, 404);
+    }
+    if (m[2] === "transfer") {
+      const guildId = String(body.guildId || ""), toId = String(body.userId || "");
+      const out = await transferByAdmin(env.DB, id, guildId, toId, env.BASE_URL, Date.now());
+      if (out.error) return json({ error: out.error }, out.status);
+      await kickUser(env, guildId, id);
+      await kickUser(env, guildId, toId);
+      // The guild has already changed hands, so a failed email is reported, not retried.
+      const failed = [];
+      for (const one of out.mails) {
+        try { await mail.send(env, one.to, one.message); }
+        catch (e) { console.log("transfer email failed", e.message); failed.push(one.to); }
+      }
+      return json({ ok: true, failed });
     }
     if (m[2] === "reminder") {
       const out = await reminderMail(env.DB, id, env.BASE_URL);

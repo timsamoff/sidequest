@@ -416,7 +416,8 @@ function leaveDialog(title, intro, callServer) {
   var shared = (marker.guilds || []).filter(function (g) { return !g.personal; }).map(function (g) { return g.name; });
   openModal(title, function (body) {
     body.appendChild(el("p", { "class": "first" }, intro));
-    if (shared.length) body.appendChild(el("p", { "class": "msg notemsg" }, "Quests in " + shared.join(", ") + " aren’t kept on this device either way. They come back when you sign in again."));
+    var back = callServer ? " aren’t kept on this device either way. They come back when you sign in again." : " won’t be kept on this device either way. They’ll return when you sign in to that account again.";
+    if (shared.length) body.appendChild(el("p", { "class": "msg notemsg" }, "Quests in " + shared.join(", ") + back));
     var n = unsentCount();
     if (n) body.appendChild(el("p", { "class": "msg notemsg" }, n + (n === 1 ? " change hasn’t" : " changes haven’t") + " reached the server yet. Changes in shared guilds are lost if you sign out now."));
     var acts = el("div", { "class": "actions" });
@@ -431,7 +432,7 @@ function signOut() { leaveDialog("Sign out?", "Keep a copy of your own guild on 
 
 // The browser is signed in as someone else: this device's synced data belongs to the earlier account.
 function otherAccount() {
-  leaveDialog("Signed in as a different account", "This device holds quests synced for another account. Keep that account’s own guild here as a local copy, or remove it, before using this account.", false);
+  leaveDialog("Signed in as a different account", "This device has quests synced with another account. Before using this account, you must either keep that account’s guild on this device as a local copy or remove it.", false);
 }
 
 // An invite link (/join/<token>) arrives as ?invite=; it is kept until it's handled, so signing in first doesn't lose it.

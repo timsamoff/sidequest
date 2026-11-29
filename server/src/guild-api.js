@@ -10,7 +10,7 @@ function json(body, status) {
 }
 
 // Asks the guild's Durable Object to close a person's connections so they reopen under the new membership.
-async function kickUser(env, guildId, userId) {
+export async function kickUser(env, guildId, userId) {
   try {
     const stub = env.GUILD.get(env.GUILD.idFromName(guildId));
     await stub.fetch("https://guild/kick?user=" + encodeURIComponent(userId));

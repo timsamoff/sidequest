@@ -1,5 +1,5 @@
 // Copied from offware/mail/offware-mail.js by offware's tools/mail-sync.js. Do not edit it here.
-// sha256 f8b88d953947451e84a2f060cf1bd78c5141eaad7e1b1e874fcc7cc21de02a0f
+// sha256 7d277f07aa18392393f54d67219acbc6ac84bb1f62c600bc52a7ddaf3745d260
 // Shared email copy and sending for Sidequest and RYEWIRED. Edit it only here, then copy it into
 // both apps with node tools/mail-sync.js. The copy rules are in CLAUDE.md under "Email".
 
@@ -120,6 +120,20 @@ export function offwareMail(key) {
       ["Your " + n + " account is waiting for you. Your username is ", { strong: username }, "."],
       [{ link, label: "Sign in to " + n }],
       ["If you’ve forgotten your password, enter this email address on the ", { link: forgotLink, label: FORGOT }, "."]
+    ]),
+
+    // Sidequest only: an admin handed a guild to another member. These go to the old and new Guildmaster.
+    transferFrom: ({ guild, to }) => build("Your " + n + " guild has a new Guildmaster", [
+      [n + " Support made ", { strong: to }, " the Guildmaster of ", { strong: guild }, "."],
+      "You’re still a member of the guild, and its quests haven’t changed.",
+      QUESTIONS
+    ]),
+
+    transferTo: ({ guild, free, link }) => build("You’re now a Guildmaster in " + n, [
+      [n + " Support made you the Guildmaster of ", { strong: guild }, ". You can manage it from Options."],
+      ...(free ? ["Inviting new adventurers requires a paid plan."] : []),
+      [{ link, label: "Sign in to " + n }, "."],
+      QUESTIONS
     ]),
 
     // EMAIL_DRY_RUN=1 skips the send, for local testing only.
