@@ -10,7 +10,7 @@ import { WORDS, wd } from "./model.js";
 import { collapsibleSection } from "./quest-page.js";
 import { APP_NAME, APP_VERSION, BIN_DAYS, changed, defaults, guildValues, save, setState, state, ui, withSharedGuilds, callingCard } from "./state.js";
 import { account, allGuildsOpen, viewGuild, guildNameOf, leadsGuild, guildmasterOf } from "./guild-view.js";
-import { guildManager } from "./guilds-ui.js";
+import { guildManager, accountActions } from "./guilds-ui.js";
 import { withHelp } from "./views.js";
 
 /* settings */
@@ -161,6 +161,7 @@ function accountSection(root) {
     if (account.signOut) acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Sign out"), "click", function () { account.signOut(); }));
     box.appendChild(acts);
     guildManager(box);
+    accountActions(box);
   } else {
     box.appendChild(el("p", { "class": "first" }, "Sign in to sync your quests across your devices and share guilds with other Adventurers."));
     var a2 = el("div", { "class": "actions" });

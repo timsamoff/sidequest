@@ -1,5 +1,6 @@
 import * as G from "./guilds.js";
 import * as Q from "./guests.js";
+import { deletionPlan, deleteAccount } from "./account-delete.js";
 
 function json(body, status) {
   return new Response(JSON.stringify(body), {
@@ -41,6 +42,26 @@ export async function syncSocket(request, env, guildId, user) {
 
 async function readBody(request) {
   try { return await request.json(); } catch (e) { return {}; }
+}
+
+// Account deletion: GET lists the guilds needing a decision; POST deletes once the username is typed to confirm.
+export async function accountDeletion(request, env, user) {
+  const db = env.DB;
+  try {
+    if (request.method === "GET") return json({ plan: await deletionPlan(db, user) });
+    if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+    if (request.headers.get("origin") !== env.BASE_URL) return json({ error: "bad_origin" }, 403);
+    const body = await readBody(request);
+    if (!body.confirm || String(body.confirm).trim().toLowerCase() !== String(user.username || user.email).toLowerCase()) return json({ error: "confirm", message: "Type your username to confirm." }, 400);
+    const out = await deleteAccount(db, user, body.decisions);
+    for (const id of out.erase) await destroyGuild(env, id);
+    for (const id of out.kick) await kickUser(env, id, user.id);
+    return json({ ok: true });
+  } catch (e) {
+    if (e instanceof G.GuildError) return json(Object.assign({ error: e.code, message: e.message }, e.extra || {}), e.status);
+    console.error("account deletion", e);
+    return json({ error: "server_error" }, 500);
+  }
 }
 
 // The invite preview, before sign-in: limited by address, since the caller may not have an account yet.

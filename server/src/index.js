@@ -2,7 +2,7 @@
 // plus the sync, account, and admin API under /api/.
 import { Guild } from "./guild.js";
 import { createAuth } from "./auth.js";
-import { guildApi, syncSocket, invitePreview } from "./guild-api.js";
+import { guildApi, syncSocket, invitePreview, accountDeletion } from "./guild-api.js";
 import { guestPage } from "./guests.js";
 import { planFor } from "./guilds.js";
 import { polarWebhook, claimPurchases } from "./payments.js";
@@ -51,6 +51,11 @@ async function api(request, env, url) {
     return request.method === "POST" ? polarWebhook(request, env) : json({ error: "method_not_allowed" }, 405);
   }
   if (url.pathname === "/api/invites/preview" && request.method === "GET") return invitePreview(request, env, url);
+  if (url.pathname === "/api/account/deletion") {
+    const user = await sessionUser(request, env);
+    if (!user) return json({ error: "signed_out" }, 401);
+    return accountDeletion(request, env, user);
+  }
   const sock = url.pathname.match(/^\/api\/v1\/guilds\/([^/]+)\/sync$/);
   if (sock) return syncSocket(request, env, sock[1], await sessionUser(request, env));
   if (url.pathname.startsWith("/api/guilds") || url.pathname === "/api/invites/accept") {

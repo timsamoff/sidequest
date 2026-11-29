@@ -331,6 +331,64 @@ function deleteDialog(g) {
   });
 }
 
+// Export my data and Delete account, at the end of Options' Account box.
+export function accountActions(box) {
+  if (!account.exportData) return;
+  var acts = el("div", { "class": "actions" });
+  acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Export my data"), "click", function () { account.exportData().then(function (err) { if (err) notify(err, null, "problem"); }); }));
+  acts.appendChild(on(el("button", { type: "button", "class": "small danger" }, "Delete account"), "click", deleteAccountDialog));
+  box.appendChild(acts);
+}
+
+// Nothing is deleted until each guild this person leads with others has a decision and the username is typed.
+function deleteAccountDialog() {
+  account.deletionPlan().then(function (plan) {
+    if (!plan) { notify(OFFLINE, null, "problem"); return; }
+    var shared = plan.led.filter(function (g) { return g.members.length; }), solo = plan.led.filter(function (g) { return !g.members.length; });
+    var joined = plan.guilds.filter(function (g) { return !g.personal && g.role !== "guildmaster"; });
+    openModal("Delete your account?", function (body) {
+      body.appendChild(el("p", { "class": "first" }, "Deleting your account removes your Personal Sidequest from the server, your sign-in, and your place in every guild. This can\u2019t be undone. Export your data first if you want a copy."));
+      var picks = {};
+      shared.forEach(function (g) {
+        var f = el("div", { "class": "field" }), id = "del-" + g.id;
+        f.appendChild(el("label", { "for": id }, g.name + " (" + g.members.length + (g.members.length === 1 ? " other member)" : " other members)")));
+        var sel = el("select", { id: id, "class": "plain" });
+        sel.appendChild(el("option", { value: "" }, "Choose what happens to " + g.name));
+        g.members.forEach(function (m) { sel.appendChild(el("option", { value: "t:" + m.userId }, "Transfer it to " + m.displayName)); });
+        sel.appendChild(el("option", { value: "delete" }, "Delete it for everyone"));
+        f.appendChild(sel); body.appendChild(f); picks[g.id] = sel;
+      });
+      if (solo.length) body.appendChild(el("p", null, "These guilds have no other members and will be deleted: " + solo.map(function (g) { return g.name; }).join(", ") + "."));
+      if (joined.length) body.appendChild(el("p", null, "You\u2019ll leave: " + joined.map(function (g) { return g.name; }).join(", ") + "."));
+      var keepRow = el("label", { "class": "radiorow" }), keep = el("input", { type: "checkbox" }); keep.checked = true;
+      keepRow.appendChild(keep); keepRow.appendChild(el("span", null, "Keep a copy of my Personal Sidequest on this device"));
+      body.appendChild(el("div", { "class": "field" })).appendChild(keepRow);
+      var who = (account.user && (account.user.username || account.user.email)) || "";
+      var cf = el("div", { "class": "field" }), conf = el("input", { type: "text", id: "del-confirm", autocomplete: "off" });
+      cf.appendChild(el("label", { "for": "del-confirm" }, "Type your username (" + who + ") to confirm")); cf.appendChild(conf); body.appendChild(cf);
+      var msg = el("p", { "class": "msg", role: "alert" }); body.appendChild(msg);
+      var acts = el("div", { "class": "actions", style: "margin-top:6px" });
+      acts.appendChild(on(el("button", { type: "button", "class": "small" }, "Cancel"), "click", closeModal));
+      var go = el("button", { type: "button", "class": "small dangerfill" }, "Delete account");
+      on(go, "click", function () {
+        var decisions = {}, missing = null;
+        shared.forEach(function (g) {
+          var v = picks[g.id].value;
+          if (!v) { if (!missing) missing = g; return; }
+          decisions[g.id] = v === "delete" ? "delete" : { transfer: v.slice(2) };
+        });
+        if (missing) { setMsg(msg, "Choose what happens to " + missing.name + ".", "error"); picks[missing.id].focus(); return; }
+        if (conf.value.trim().toLowerCase() !== who.toLowerCase()) { setMsg(msg, "Type your username to confirm.", "error"); conf.focus(); return; }
+        go.disabled = true; setMsg(msg, "", "");
+        account.deleteAccount(decisions, conf.value.trim(), keep.checked).then(function (err) {
+          if (err) { go.disabled = false; setMsg(msg, err, "error"); }
+        });
+      });
+      acts.appendChild(go); body.appendChild(acts);
+    });
+  });
+}
+
 // The Guilds list in Options' Account box, shown with more than one guild, and the Add guild button.
 export function guildManager(box) {
   if (!account.guilds) return;

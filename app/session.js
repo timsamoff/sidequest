@@ -2,7 +2,7 @@
 // It loads from its own script tag, which the single-file build removes along with this file.
 import { state, ui, setState, normalize, save, autoVault, purgeBin, useSyncSave, stopSyncSave, accountMarker, ACCOUNT_KEY, KEY2, isSampleOrBlank } from "./state.js";
 import { renderAll, renderChrome, go } from "./app.js";
-import { setGuildView, clearGuildView, setAccount, openGuild, showsQuest, leadsGuild, ALL_GUILDS } from "./guild-view.js";
+import { setGuildView, clearGuildView, setAccount, openGuild, showsQuest, leadsGuild, account, ALL_GUILDS } from "./guild-view.js";
 import { findQuest } from "./model.js";
 import { createGuildSync, docsFromState, stateFromDocs, diffDocs, mergeDevice, DEVICE_SETTINGS } from "./sync.js";
 import { openStore, idbBackend, saveGuild, loadGuild, forgetGuild, savedGuildIds, clearAll } from "./storage.js";
@@ -87,7 +87,8 @@ function publishGuilds() {
     plan: marker.plan || "free", switchGuild: switchGuild, createGuild: createGuild,
     editGuild: editGuild, deleteGuild: deleteGuild, leaveGuild: leaveGuild, transferGuild: transferGuild, guildMembers: guildMembers,
     guildInvites: guildInvites, createInvite: createInvite, revokeInvite: revokeInvite, removeMember: removeMember,
-    guestLinks: guestLinks, createGuestLink: createGuestLink, revokeGuestLink: revokeGuestLink
+    guestLinks: guestLinks, createGuestLink: createGuestLink, revokeGuestLink: revokeGuestLink,
+    exportData: exportData, deletionPlan: deletionPlan, deleteAccount: deleteMyAccount
   });
 }
 
@@ -142,6 +143,31 @@ function createInvite(id, days, singleUse) {
 function revokeInvite(id, inviteId) { return guildCall("/api/guilds/" + encodeURIComponent(id) + "/invites/" + encodeURIComponent(inviteId), undefined, "DELETE"); }
 function removeMember(id, userId) { return guildCall("/api/guilds/" + encodeURIComponent(id) + "/members/" + encodeURIComponent(userId), undefined, "DELETE"); }
 var OFFLINE = "Sidequest couldn\u2019t reach the server. Try again when you\u2019re online.";
+
+// Everything this device holds for the account, in the backup file's shape so Restore backup can read it.
+function exportData() {
+  var out = Object.assign({}, JSON.parse(JSON.stringify(state)), {
+    exportedAt: new Date().toISOString(),
+    account: account.user ? { username: account.user.username, email: account.user.email } : null,
+    guildList: (marker.guilds || []).map(function (g) { return { name: g.personal ? "Personal Sidequest" : g.name, role: g.role }; })
+  });
+  var name = "sidequest-data-" + iso(TODAY) + ".json";
+  return saveFile(name, JSON.stringify(out, null, 2), "application/json", "Sidequest data", ".json").then(function (r) { if (r !== "manual") notify("Your data was saved."); return null; }, function (e) {
+    return e && (e.code === "declined" || e.name === "AbortError") ? null : "Your data couldn\u2019t be saved.";
+  });
+}
+function deletionPlan() {
+  return api("/api/account/deletion").then(function (r) { return r.ok && r.body ? r.body.plan : null; }, function () { return null; });
+}
+// Resolves a message when it can't, or deletes the account and then this device's synced copy (keeping the
+// personal guild when asked) and reloads.
+function deleteMyAccount(decisions, confirm, keep) {
+  return api("/api/account/deletion", { decisions: decisions, confirm: confirm }).then(function (r) {
+    if (!r.ok) return (r.body && r.body.message) || "Your account couldn\u2019t be deleted. Try again.";
+    leave(keep, false);
+    return null;
+  }, function () { return OFFLINE; });
+}
 
 // Guest links are made per quest in the quest's guild ("" is the personal guild).
 function serverGuild(tag) { return tag ? tag : marker.personal; }
