@@ -541,9 +541,9 @@ export function renderExportDocument(snapshot) {
   var html = "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>" + title + "</title>\n<style>" + EXPORT_CSS + "</style>\n</head>\n<body>\n<div class=\"ewrap\">\n";
   html += EXPORT_BRAND;
   html += renderLetterhead(snapshot.contact, snapshot.client, snapshot.brandmark);
-  html += "<h1>" + escHtml(p.name) + " <span class=\"chip ereadonly\">Read only</span></h1>\n<p class=\"ehint\">Exported from Sidequest on " + escHtml(snapshot.exportedAt) + ".</p>\n";
+  html += "<h1>" + escHtml(p.name) + " <span class=\"chip ereadonly\">Read only</span></h1>\n<p class=\"ehint\">" + (snapshot.shared ? "Shared" : "Exported") + " from Sidequest on " + escHtml(snapshot.exportedAt) + ".</p>\n";
   html += toc + sections;
-  html += "<p class=\"efoot\">Exported from Sidequest on " + escHtml(snapshot.exportedAt) + ".</p>\n";
+  html += "<p class=\"efoot\">" + (snapshot.shared ? "Shared" : "Exported") + " from Sidequest on " + escHtml(snapshot.exportedAt) + ".</p>\n";
   // Escaping "</" stops a task name or note containing a literal "</script>"
   // from closing the tag early and corrupting the rest of the file.
   var chartsJson = JSON.stringify({ charts: chartsById }).replace(/<\//g, "<\\/");

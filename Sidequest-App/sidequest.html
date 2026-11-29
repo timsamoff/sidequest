@@ -3607,9 +3607,9 @@ function renderExportDocument(snapshot) {
   var html = "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>" + title + "</title>\n<style>" + EXPORT_CSS + "</style>\n</head>\n<body>\n<div class=\"ewrap\">\n";
   html += EXPORT_BRAND;
   html += renderLetterhead(snapshot.contact, snapshot.client, snapshot.brandmark);
-  html += "<h1>" + escHtml(p.name) + " <span class=\"chip ereadonly\">Read only</span></h1>\n<p class=\"ehint\">Exported from Sidequest on " + escHtml(snapshot.exportedAt) + ".</p>\n";
+  html += "<h1>" + escHtml(p.name) + " <span class=\"chip ereadonly\">Read only</span></h1>\n<p class=\"ehint\">" + (snapshot.shared ? "Shared" : "Exported") + " from Sidequest on " + escHtml(snapshot.exportedAt) + ".</p>\n";
   html += toc + sections;
-  html += "<p class=\"efoot\">Exported from Sidequest on " + escHtml(snapshot.exportedAt) + ".</p>\n";
+  html += "<p class=\"efoot\">" + (snapshot.shared ? "Shared" : "Exported") + " from Sidequest on " + escHtml(snapshot.exportedAt) + ".</p>\n";
   // Escaping "</" stops a task name or note containing a literal "<\/script>"
   // from closing the tag early and corrupting the rest of the file.
   var chartsJson = JSON.stringify({ charts: chartsById }).replace(/<\//g, "<\\/");
@@ -4291,7 +4291,8 @@ function renderGuildChrome(view, tag) {
       var sw = el("span", { "class": "gswatch", "aria-hidden": "true" });
       sw.style.setProperty("--gcolor", tag === ALL_GUILDS ? "var(--muted)" : guildColor(g && g.color));
       label.appendChild(sw); label.appendChild(document.createTextNode(name));
-      $("titleRow").appendChild(label);
+      var sel = $("questStatusSel");
+      if (sel && sel.parentNode === $("titleRow")) $("titleRow").insertBefore(label, sel); else $("titleRow").appendChild(label);
     }
   }
   var unseen = many && account.guilds.some(function (x) { return x.unseen; });
@@ -6613,7 +6614,7 @@ function guestDialog(p) {
       var msg = el("p", { "class": "msg", role: "alert" });
       on(make, "click", function () {
         var opts = { preparedBy: !sides.by || boxes.by.checked, preparedFor: !sides.forWhom || boxes.forWhom.checked, issues: !!(boxes.issues && boxes.issues.checked) };
-        var html = whileUnvaulted(p, function () { return renderExportDocument(buildExportSnapshot(p, opts)); });
+        var html = whileUnvaulted(p, function () { return renderExportDocument(Object.assign(buildExportSnapshot(p, opts), { shared: true })); });
         var days = Number(exp.value), expiresAt = days ? Date.now() + days * 86400000 : null;
         make.disabled = true; setMsg(msg, "", "");
         account.createGuestLink(guildOf(p), p.id, p.name, html, expiresAt).then(function (r) {

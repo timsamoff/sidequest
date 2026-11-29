@@ -30,7 +30,8 @@ export function renderGuildChrome(view, tag) {
       var sw = el("span", { "class": "gswatch", "aria-hidden": "true" });
       sw.style.setProperty("--gcolor", tag === ALL_GUILDS ? "var(--muted)" : guildColor(g && g.color));
       label.appendChild(sw); label.appendChild(document.createTextNode(name));
-      $("titleRow").appendChild(label);
+      var sel = $("questStatusSel");
+      if (sel && sel.parentNode === $("titleRow")) $("titleRow").insertBefore(label, sel); else $("titleRow").appendChild(label);
     }
   }
   var unseen = many && account.guilds.some(function (x) { return x.unseen; });

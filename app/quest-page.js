@@ -57,7 +57,7 @@ export function guestDialog(p) {
       var msg = el("p", { "class": "msg", role: "alert" });
       on(make, "click", function () {
         var opts = { preparedBy: !sides.by || boxes.by.checked, preparedFor: !sides.forWhom || boxes.forWhom.checked, issues: !!(boxes.issues && boxes.issues.checked) };
-        var html = whileUnvaulted(p, function () { return renderExportDocument(buildExportSnapshot(p, opts)); });
+        var html = whileUnvaulted(p, function () { return renderExportDocument(Object.assign(buildExportSnapshot(p, opts), { shared: true })); });
         var days = Number(exp.value), expiresAt = days ? Date.now() + days * 86400000 : null;
         make.disabled = true; setMsg(msg, "", "");
         account.createGuestLink(guildOf(p), p.id, p.name, html, expiresAt).then(function (r) {
