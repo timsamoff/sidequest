@@ -111,24 +111,32 @@ gtag('js', new Date());
     </div>
     <div id="adminBody" hidden>
       <p class="formmsg" id="adminMsg" role="status" aria-live="polite"></p>
-      <header class="tablehead"><h2 id="purchases-h">Purchases</h2><span class="sub" id="purchaseCount"></span></header>
-      <ul class="admingrid" id="purchaseCards" aria-labelledby="purchases-h"></ul>
-      <header class="tablehead"><h2 id="users-h">Accounts</h2><span class="sub" id="userCount"></span></header>
-      <div class="field findfield">
-        <label for="findUser">Find an account</label>
-        <input type="search" id="findUser" autocomplete="off" spellcheck="false" placeholder="Username, email, or name">
+      <div class="tabs" role="tablist" aria-label="Admin">
+        <button type="button" role="tab" id="tab-users" aria-controls="panel-users" aria-selected="true">Accounts</button>
+        <button type="button" role="tab" id="tab-purchases" aria-controls="panel-purchases" aria-selected="false" tabindex="-1">Purchases</button>
       </div>
-      <ul class="rowlist" id="userRows" aria-labelledby="users-h"></ul>
-      <p class="sub" id="noMatch" hidden>No accounts match.</p>
-      <header class="tablehead"><h2 id="invite-h">Invite</h2></header>
-      <form id="inviteForm" class="findfield" aria-labelledby="invite-h" novalidate>
-        <div class="field">
-          <label for="inviteEmail">Email address</label>
-          <input type="email" id="inviteEmail" autocomplete="off" spellcheck="false" required>
+      <div id="panel-users" role="tabpanel" aria-labelledby="tab-users">
+        <p class="sub tabcount" id="userCount"></p>
+        <div class="field findfield">
+          <label for="findUser">Find an account</label>
+          <input type="search" id="findUser" autocomplete="off" spellcheck="false" placeholder="Username, email, or name">
         </div>
-        <div class="rowacts"><button type="submit" class="btn door small">Send invite</button></div>
-        <p class="formmsg" id="inviteMsg" role="status" aria-live="polite"></p>
-      </form>
+        <ul class="rowlist" id="userRows" aria-labelledby="tab-users"></ul>
+        <p class="sub" id="noMatch" hidden>No accounts match.</p>
+        <header class="tablehead"><h2 id="invite-h">Invite</h2></header>
+        <form id="inviteForm" aria-labelledby="invite-h" novalidate>
+          <div class="field">
+            <label for="inviteEmail">Email address</label>
+            <input type="email" id="inviteEmail" autocomplete="off" spellcheck="false" required>
+          </div>
+          <div class="rowacts"><button type="submit" class="btn door small">Send invite</button></div>
+          <p class="formmsg" id="inviteMsg" role="status" aria-live="polite"></p>
+        </form>
+      </div>
+      <div id="panel-purchases" role="tabpanel" aria-labelledby="tab-purchases" hidden>
+        <p class="sub tabcount" id="purchaseCount"></p>
+        <ul class="rowlist" id="purchaseRows" aria-labelledby="tab-purchases"></ul>
+      </div>
       <div class="cta-row">
         <a class="btn ghost" href="account.html">Your account</a>
         <button class="btn ghost" id="signOutBtn" type="button">Sign out</button>

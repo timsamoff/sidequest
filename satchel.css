@@ -463,22 +463,19 @@ main { overflow-x: clip; }
 .btn:disabled { opacity: .55; cursor: default; transform: none; }
 .formmsg { min-height: 1.5em; margin: var(--space-10) 0 0; font-size: var(--text-sm); color: var(--muted); }
 .formmsg:empty { min-height: 0; }
-.formmsg.bad { color: var(--late); font-weight: 600; }
+.formmsg.bad { color: var(--late); }
 .sub { display: block; color: var(--muted); font-size: var(--text-sm); }
 .tablehead { display: flex; align-items: baseline; gap: var(--space-12); margin: var(--space-24) 0 var(--space-10); }
 .tablehead h2 { font-size: var(--text-xl); }
-.admingrid { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-16); grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); }
-.admincard { display: flex; flex-direction: column; gap: var(--space-12); min-width: 0; padding: var(--space-16) var(--space-18); background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-card); }
-.admincard h3 { font-size: var(--text-lg); overflow-wrap: anywhere; }
-.admincard .sub { margin: var(--space-2) 0 0; min-height: 1.5em; overflow-wrap: anywhere; }
-.admincard .chips { display: flex; flex-wrap: wrap; gap: var(--space-6); margin: 0; }
-.admincard .chip { margin: 0; }
-.stats { display: grid; gap: var(--space-10); margin: 0; }
-.stats dt { color: var(--muted); font-size: var(--text-80); }
-.stats dd { margin: 0; overflow-wrap: anywhere; }
+.tabs { display: flex; gap: var(--space-6); border-bottom: 1px solid var(--line); }
+.tabs [role="tab"] { min-height: var(--target); padding: var(--space-8) var(--space-16); font: inherit; color: var(--muted); background: none; border: 0; border-bottom: 3px solid transparent; cursor: pointer; }
+.tabs [role="tab"]:hover { color: var(--ink); }
+.tabs [role="tab"][aria-selected="true"] { color: var(--ink); font-weight: 700; border-bottom-color: var(--brass); }
+.tabs [role="tab"]:focus-visible { outline-offset: -3px; }
+.tabcount { margin: var(--space-14) 0 var(--space-10); }
 .grid.stack.wide { max-width: none; margin-bottom: var(--space-30); }
 .fieldrow { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 0 var(--space-16); }
-.findfield { max-width: 24rem; margin: 0 0 var(--space-12); }
+.findfield { margin: 0 0 var(--space-12); }
 .rowlist { list-style: none; margin: 0; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-card); }
 .userrow + .userrow { border-top: 1px solid var(--line); }
 .rowmain { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-12) var(--space-16); padding: var(--space-12) var(--space-16); }

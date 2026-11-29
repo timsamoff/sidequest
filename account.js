@@ -437,38 +437,54 @@
     }
     document.getElementById("findUser").addEventListener("input", filter);
 
+    // One row per purchase, named for its account, or for the buyer's email until someone signs up.
     function drawPurchases(rows, users) {
       var byId = {};
       users.forEach(function (u) { byId[u.id] = u; });
-      var grid = document.getElementById("purchaseCards");
-      grid.textContent = "";
-      document.getElementById("purchaseCount").textContent = rows.length ? count(rows.length, "purchase", "purchases") : "None yet";
+      var list = document.getElementById("purchaseRows");
+      list.textContent = "";
+      list.hidden = rows.length === 0;
+      document.getElementById("purchaseCount").textContent = rows.length ? count(rows.length, "purchase", "purchases") : "No purchases yet";
       rows.forEach(function (p) {
         var owner = p.user_id && byId[p.user_id];
-        var card = el("li", { class: "admincard" });
-        var head = el("div", { class: "cardhead" });
-        head.appendChild(el("h3", null, money(p.amount, p.currency)));
-        head.appendChild(el("p", { class: "sub" }, day(p.created_at)));
-        card.appendChild(head);
-        var chips = el("p", { class: "chips" });
-        chips.appendChild(chip(p.status === "paid" ? "active" : "pending", p.status === "paid" ? "Paid" : "Refunded"));
-        if (!owner) chips.appendChild(chip("info", "Waiting for sign-up"));
-        card.appendChild(chips);
-        var stats = el("dl", { class: "stats one" });
-        var item = el("div");
-        item.appendChild(el("dt", null, "Email"));
-        item.appendChild(el("dd", null, p.email || ""));
-        stats.appendChild(item);
-        if (owner) {
-          var acct = el("div");
-          acct.appendChild(el("dt", null, "Account"));
-          acct.appendChild(el("dd", null, owner.username || owner.email));
-          stats.appendChild(acct);
-        }
-        card.appendChild(stats);
-        grid.appendChild(card);
+        var label = (owner && owner.username) || p.email || "No email";
+        var row = el("li", { class: "userrow" });
+        var main = el("div", { class: "rowmain" });
+        var info = el("div", { class: "rowinfo" });
+        var line = el("p", { class: "rowname" });
+        line.appendChild(el("strong", null, label));
+        line.appendChild(chip(p.status === "paid" ? "active" : "pending", p.status === "paid" ? "Paid" : "Refunded"));
+        if (!owner) line.appendChild(chip("info", "Waiting for sign-up"));
+        info.appendChild(line);
+        if (p.email && p.email !== label) info.appendChild(el("p", { class: "sub" }, p.email));
+        info.appendChild(el("p", { class: "rowmeta" }, [money(p.amount, p.currency), day(p.created_at)].filter(Boolean).join(" · ")));
+        main.appendChild(info);
+        row.appendChild(main);
+        list.appendChild(row);
       });
     }
+
+    // Accounts and Purchases are tabs; the arrow keys move between them.
+    var tabs = Array.prototype.slice.call(document.querySelectorAll("[role=tab]"));
+    function pickTab(tab) {
+      tabs.forEach(function (t) {
+        var on = t === tab;
+        t.setAttribute("aria-selected", String(on));
+        t.tabIndex = on ? 0 : -1;
+        show(t.getAttribute("aria-controls"), on);
+      });
+    }
+    tabs.forEach(function (tab, i) {
+      tab.addEventListener("click", function () { pickTab(tab); });
+      tab.addEventListener("keydown", function (e) {
+        var step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+        if (!step) return;
+        e.preventDefault();
+        var next = tabs[(i + step + tabs.length) % tabs.length];
+        pickTab(next);
+        next.focus();
+      });
+    });
   }
 
   if (page === "signin") signinPage();
