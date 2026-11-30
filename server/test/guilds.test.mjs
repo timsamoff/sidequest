@@ -273,3 +273,27 @@ test("members: a member with no display name shows their username", async () => 
   await G.acceptInvite(db, bob, (await G.createInvite(db, ann, guild.id, {}, NOW)).token, NOW);
   assert.equal((await G.listMembers(db, ann, guild.id)).find((m) => m.userId === "bob").displayName, "Bobby");
 });
+
+test("sync: a free plan's personal guild is refused, a joined guild is not", async () => {
+  const { syncSocket, stopPersonalSync } = await import("../src/guild-api.js");
+  const db = makeDb(), ann = addUser(db, "ann", "Ann"), bo = addUser(db, "bo", "Bo");
+  const mine = await G.ensurePersonalGuild(db, ann, NOW), bos = await G.ensurePersonalGuild(db, bo, NOW);
+  makePaid(db, "bo");
+  const shared = await G.createGuild(db, bo, { name: "Crew" }, NOW);
+  const invite = await G.createInvite(db, bo, shared.id, {}, NOW);
+  await G.acceptInvite(db, ann, invite.token, NOW);
+  const opened = [], kicked = [];
+  const env = {
+    DB: db, BASE_URL: "https://x.test",
+    GUILD: { idFromName: (n) => n, get: (id) => ({ fetch: async (req) => { (String(req.url || req).includes("/kick") ? kicked : opened).push(id); return new Response("ok"); } }) }
+  };
+  const ask = () => new Request("https://x.test/api", { headers: { upgrade: "websocket", origin: "https://x.test" } });
+  assert.equal((await syncSocket(ask(), env, mine, ann)).status, 402);
+  assert.equal((await syncSocket(ask(), env, shared.id, ann)).status, 200);
+  assert.equal((await syncSocket(ask(), env, bos, bo)).status, 200);
+  assert.deepEqual(opened, [shared.id, bos]);
+  await stopPersonalSync(env, "bo");
+  assert.deepEqual(kicked, [], "a paid account keeps syncing");
+  await stopPersonalSync(env, "ann");
+  assert.deepEqual(kicked, [mine]);
+});

@@ -17,6 +17,13 @@ export async function kickUser(env, guildId, userId) {
   } catch (e) { console.error("kick failed", e); }
 }
 
+// Once someone is no longer paid, closes their Personal Sidequest connections so each device stops syncing it.
+export async function stopPersonalSync(env, userId) {
+  if ((await G.planFor(env.DB, userId, Date.now())) === "paid") return;
+  const row = await env.DB.prepare("SELECT id FROM guild WHERE personal_for = ?").bind(userId).first();
+  if (row) await kickUser(env, row.id, userId);
+}
+
 // Closes every connection to a deleted guild and erases its stored quests.
 async function destroyGuild(env, guildId) {
   try {
@@ -32,6 +39,8 @@ export async function syncSocket(request, env, guildId, user) {
   if (!user) return json({ error: "signed_out" }, 401);
   const info = await G.memberInfo(env.DB, guildId, user.id);
   if (!info) return json({ error: "no_guild" }, 404);
+  // The Personal Sidequest syncs on the paid plan only; shared guilds sync for every member.
+  if (info.personal && (await G.planFor(env.DB, user.id, Date.now())) !== "paid") return json({ error: "paid_only" }, 402);
   const headers = new Headers(request.headers);
   headers.set("x-user-id", user.id);
   headers.set("x-role", info.role);

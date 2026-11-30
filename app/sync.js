@@ -245,8 +245,11 @@ export function signInCopy(userId, local, localDoc, kept, aside, blank) {
     replay: replay,
     // This account's own copy, so there is nothing to ask. Without its base it is treated as new.
     settled: own && !!kept.base,
-    // Another account's changed copy, stored apart before this sign-in replaces it.
-    setAside: other && changed ? { userId: kept.userId, base: kept.base, copy: localDoc } : null
+    // Another account's copy, stored apart before this sign-in replaces it: one with changes, or one
+    // that was only ever on this device.
+    setAside: other && (changed || !!kept.local) ? { userId: kept.userId, base: kept.base || null, copy: localDoc } : null,
+    // What the server held when this account's copy last synced, or null when it never has.
+    anchor: (aside && aside.base) || (own && kept.base) || null
   };
 }
 
@@ -313,6 +316,36 @@ export function newDeviceId() {
 
 function samePath(a, b) { return a.length === b.length && a.every(function (k, i) { return k === b[i]; }); }
 function overlaps(a, b) { var n = Math.min(a.length, b.length); for (var i = 0; i < n; i++) if (a[i] !== b[i]) return false; return true; }
+
+// A free plan's Personal Sidequest: the same calls as a synced guild, with nothing sent. `anchor` is
+// the server's copy from its last sync, kept to find the later edits if it syncs again.
+export function createLocalCopy(opts) {
+  var saved = opts.saved || {};
+  var doc = clone(saved.local || { root: {}, colls: {} }), anchor = clone(saved.anchor || null);
+  // Resolves once this copy is stored; the caller of save() hears of a failure, edits report it.
+  function save() {
+    if (!opts.onPersist) return Promise.resolve();
+    return Promise.resolve(opts.onPersist({ base: clone({ local: doc, anchor: anchor }), queue: {} }));
+  }
+  function keep() { save().catch(function (e) { if (opts.onPersistError) opts.onPersistError(e); }); }
+  function nothing() {}
+  return {
+    local: true,
+    save: save,
+    update: function (next) { doc = clone(next); keep(); return 1; },
+    push: function (list) {
+      if (!list.length) return 0;
+      list.forEach(function (c) { applyChange(doc, c); });
+      keep();
+      return list.length;
+    },
+    dump: function () { return clone({ local: true, base: anchor, seq: anchor ? 0 : null, pending: [] }); },
+    display: function () { return clone(doc); },
+    status: function () { return "device"; },
+    pendingCount: function () { return 0; },
+    connect: nothing, wake: nothing, close: nothing
+  };
+}
 
 // Keeps one guild in step with the server. Unsent edits and their numbers are saved before sending, since a
 // number reused after a reload would be dropped by the server as a duplicate.

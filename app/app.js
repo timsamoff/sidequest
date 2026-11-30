@@ -245,12 +245,12 @@ export function renderAll() {
   if (savesHeld()) { var v = $("view"); v.innerHTML = ""; v.appendChild(el("p", { "class": "hint", role: "status" }, "Opening your guilds…")); return; }
   renderView();
 }
-var SYNC_TEXT = { synced: "Synced", syncing: "Syncing…", connecting: "Connecting…", offline: "Offline. Changes are kept here.", signedout: "Signed out. Changes are kept here." };
+var SYNC_TEXT = { device: "On this device", synced: "Synced", syncing: "Syncing…", connecting: "Connecting…", offline: "Offline. Changes are kept here.", signedout: "Signed out. Changes are kept here." };
 // The sync state under the sidebar; signed out on a server copy it offers sign-in instead.
 function syncLine() {
   var wrap = el("div", { "class": "syncline", role: "status" });
   if (account.status === "local") {
-    wrap.appendChild(el("a", { href: account.signInUrl || "signin.html", title: "Sign in to sync your quests across devices" }, "Sign in to sync"));
+    wrap.appendChild(el("a", { href: account.signInUrl || "signin.html", title: "Sign in to your account" }, "Sign in"));
     return wrap;
   }
   var b = el("button", { type: "button", title: "Account and sync in Options" }, SYNC_TEXT[account.status] || "");

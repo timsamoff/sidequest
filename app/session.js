@@ -4,7 +4,7 @@ import { state, ui, setState, normalize, save, defaults, autoVault, purgeBin, us
 import { renderAll, renderChrome, go } from "./app.js";
 import { setGuildView, clearGuildView, setAccount, openGuild, showsQuest, leadsGuild, account, ALL_GUILDS } from "./guild-view.js";
 import { findQuest } from "./model.js";
-import { createGuildSync, docsFromState, stateFromDocs, diffDocs, mergeDevice, editsSince, signInCopy, DEVICE_SETTINGS } from "./sync.js";
+import { createGuildSync, createLocalCopy, docsFromState, stateFromDocs, diffDocs, mergeDevice, editsSince, signInCopy, DEVICE_SETTINGS } from "./sync.js";
 import { openStore, idbBackend, saveGuild, loadGuild, forgetGuild, savedGuildIds, clearAll } from "./storage.js";
 import { openModal, closeModal } from "./dialogs.js";
 import { saveFile, backupJSON } from "./files.js";
@@ -14,7 +14,7 @@ import { iso, TODAY } from "./dates.js";
 // Device settings are kept here while signed in, since the guild copies never hold them.
 var DEVICE_KEY = "sidequest-device-settings";
 var FIRST_SYNC_MS = 15000;
-var store = null, engines = {}, marker = null, lastDocs = null, joining = false, waiting = {}, typingTimer = null, remoteWaiting = false, warned = false;
+var store = null, engines = {}, marker = null, lastDocs = null, joining = false, upgrading = false, waiting = {}, typingTimer = null, remoteWaiting = false, warned = false;
 
 function api(path, body) {
   var opts = { credentials: "same-origin", headers: {} };
@@ -44,11 +44,31 @@ function asideKey(userId) { return KEY2 + "-kept-" + userId; }
 function readJSON(key) { try { return JSON.parse(window.localStorage.getItem(key) || "null"); } catch (e) { return null; } }
 function blankDevice() { var d = defaults(); Object.assign(d.settings, deviceSettings(state)); return d; }
 
+// The Personal Sidequest syncs on the paid plan only. Without it, this device's copy is the one in use.
+function paid() { return !!marker && marker.plan === "paid"; }
 function startEngine(id, saved) {
-  engines[id] = createGuildSync({
+  var local = id === marker.personal && (saved ? !!saved.local : !paid());
+  engines[id] = local ? localCopy(id, saved) : syncEngine(id, saved);
+  return engines[id];
+}
+function localCopy(id, saved) {
+  return createLocalCopy({
+    saved: saved,
+    onPersist: function (parts) { return saveGuild(store, id, parts); },
+    onPersistError: function () { saveFailed("This device couldn’t save your changes. Save a backup from Options."); }
+  });
+}
+function saveFailed(text) {
+  if (warned) return;
+  warned = true;
+  notify(text, null, "problem");
+}
+// `live` holds off local saves while a new connection waits to replace a local copy.
+function syncEngine(id, saved, live) {
+  return createGuildSync({
     saved: saved,
     socket: function () { return new window.WebSocket(wsUrl(id)); },
-    onPersist: function (parts) { return saveGuild(store, id, parts); },
+    onPersist: function (parts) { return !live || live() ? saveGuild(store, id, parts) : null; },
     onChange: function (doc, why) { remoteChanged(id, why); },
     // 4001: membership changed (removed, left, transferred, or the guild deleted), so the guild list is checked.
     onClose: function (code) { if (code === 4001) refreshGuilds(); },
@@ -57,13 +77,66 @@ function startEngine(id, saved) {
     onError: function (code) {
       if (code === "sealed") notify("This guild’s data couldn’t be opened, so syncing is paused. The copy on this device is unchanged.", null, "problem");
     },
-    onPersistError: function () {
-      if (warned) return;
-      warned = true;
-      notify("This device couldn’t save a copy of your changes. They’re still sent to the server.", null, "problem");
-    }
+    onPersistError: function () { saveFailed("This device couldn’t save a copy of your changes. They’re still sent to the server."); }
   });
-  return engines[id];
+}
+
+// A personal document in the shape this app saves, so two copies compare cleanly.
+function personalState(doc) { return normalize(stateFromDocs(doc, {}, state)); }
+function personalDoc(s) { return docsFromState(s, [])[""]; }
+
+// Swaps how the Personal Sidequest is held when the plan changes. Resolves once that's settled.
+function fitPersonal() {
+  var e = engines[marker.personal];
+  if (!e || paid() === !e.local) return Promise.resolve();
+  if (paid()) return startSyncing();
+  stopSyncing(e);
+  return Promise.resolve();
+}
+function stopSyncing(e) {
+  flushLocal();
+  var d = e.dump(), synced = d.seq !== null;
+  var copy = localCopy(marker.personal, { local: personalDoc(personalState(e.display())), anchor: synced ? personalDoc(personalState(d.base)) : null });
+  engines[marker.personal] = copy;
+  e.close();
+  copy.save().catch(function () { saveFailed("This device couldn’t save your changes. Save a backup from Options."); });
+  publishGuilds(); showStatus();
+  if (synced) notify("Your Personal Sidequest has stopped syncing. It stays on this device.");
+}
+// The new connection runs beside the local copy and replaces it only once it's clear what to keep.
+function startSyncing() {
+  if (upgrading) return Promise.resolve();
+  upgrading = true;
+  var id = marker.personal, adopted = false;
+  var next = syncEngine(id, null, function () { return adopted; });
+  var first = waitForFirst(id);
+  next.connect();
+  return first.then(function () {
+    flushLocal();
+    var dev = personalState(engines[id].display());
+    if (isEmptyDoc(next.display())) return "upload";
+    if (engines[id].dump().base) return "edits";
+    if (isSampleOrBlank(dev)) return "take";
+    return askHowToJoin(dev, "Keep syncing off for now");
+  }).then(function (how) {
+    if (!how) { next.close(); return; }
+    flushLocal();
+    var doc = engines[id].display(), anchor = engines[id].dump().base;
+    adopted = true; engines[id] = next;
+    var d = next.dump();
+    saveGuild(store, id, { base: { base: d.base, seq: d.seq }, queue: { device: d.device, pending: d.pending, lastN: d.lastN } });
+    if (how === "upload") next.update(doc);
+    if (how === "edits") next.push(editsSince(anchor, doc, next.display()));
+    if (how === "merge") next.update(personalDoc(mergeDevice(personalState(next.display()), personalState(doc))));
+    publishGuilds(); showStatus(); applyRemote();
+    notify("Your Personal Sidequest now syncs across your devices.");
+  }).catch(function () { next.close(); }).then(function () { upgrading = false; });
+}
+// Takes the server's guild list and plan.
+function takeGuilds(body) {
+  marker.plan = body.plan;
+  matchGuilds(body.guilds);
+  return fitPersonal();
 }
 
 function stateFromEngines(local) {
@@ -95,7 +168,7 @@ function publishGuilds() {
   var unseen = marker.unseen || {};
   setAccount({
     guilds: (marker.guilds || []).map(function (g) { return Object.assign({}, g, { unseen: !!unseen[g.id] }); }),
-    plan: marker.plan || "free", switchGuild: switchGuild, createGuild: createGuild,
+    plan: marker.plan || "free", personalSync: !!engines[marker.personal] && !engines[marker.personal].local, switchGuild: switchGuild, createGuild: createGuild,
     editGuild: editGuild, deleteGuild: deleteGuild, leaveGuild: leaveGuild, transferGuild: transferGuild, guildMembers: guildMembers,
     guildInvites: guildInvites, createInvite: createInvite, revokeInvite: revokeInvite, removeMember: removeMember,
     guestLinks: guestLinks, createGuestLink: createGuestLink, revokeGuestLink: revokeGuestLink,
@@ -117,7 +190,7 @@ function switchGuild(tag) {
 
 function refreshGuilds() {
   return api("/api/guilds").then(function (g) {
-    if (g.ok && g.body && g.body.guilds) { marker.plan = g.body.plan; matchGuilds(g.body.guilds); renderChrome(); }
+    if (g.ok && g.body && g.body.guilds) { takeGuilds(g.body); renderChrome(); }
   }, function () { /* offline: checked again on the next connection */ });
 }
 
@@ -209,7 +282,7 @@ function createGuild(name, color) {
     if (!r.ok || !r.body || !r.body.guild) return (r.body && r.body.message) || "The guild couldn’t be made. Try again.";
     var made = r.body.guild;
     return api("/api/guilds").then(function (g) {
-      if (g.ok && g.body && g.body.guilds) { marker.plan = g.body.plan; matchGuilds(g.body.guilds); }
+      if (g.ok && g.body && g.body.guilds) takeGuilds(g.body);
       if (engines[made.id]) engines[made.id].connect();
       switchGuild(made.id);
       notify("“" + made.name + "” is ready.");
@@ -254,8 +327,9 @@ function flushLocal() {
 
 var ORDER = ["signedout", "offline", "connecting", "syncing", "synced"];
 function showStatus() {
-  var worst = "synced";
-  Object.keys(engines).forEach(function (id) { var s = engines[id].status(); if (ORDER.indexOf(s) < ORDER.indexOf(worst)) worst = s; });
+  var live = Object.keys(engines).filter(function (id) { return !engines[id].local; });
+  var worst = live.length ? "synced" : "device";
+  live.forEach(function (id) { var s = engines[id].status(); if (ORDER.indexOf(s) < ORDER.indexOf(worst)) worst = s; });
   var now = marker && marker.signedOut ? "signedout" : worst;
   if (now === showStatus.last) return;
   showStatus.last = now;
@@ -299,6 +373,8 @@ function bootSignedIn() {
     pairs.forEach(function (p) { startEngine(p[0], p[1]); });
     if (!engines[marker.personal]) startEngine(marker.personal, null);
     takeEngines({ settings: storedDevice() });
+    // A free plan's copy turns local at once, even offline; syncing starts only once the server says paid.
+    if (!paid()) fitPersonal();
     publishGuilds(); renderChrome();
     return api("/api/me");
   }).then(function (r) {
@@ -307,10 +383,12 @@ function bootSignedIn() {
     if (user && user.id !== marker.userId) { someoneElse = true; otherAccount(); return null; }
     marker.signedOut = false;
     if (user) rememberUser(user);
-    return api("/api/guilds").then(function (g) { if (g.ok && g.body && g.body.guilds) { marker.plan = g.body.plan; matchGuilds(g.body.guilds); } });
-  }, function () { return null; }).then(function () {
+    return api("/api/guilds").then(function (g) { return g.ok && g.body && g.body.guilds ? g.body : null; });
+  }, function () { return null; }).then(function (body) {
     if (someoneElse) return;
-    if (!marker.signedOut) { connectAll(); inviteSignedIn(); }
+    // An invite waits until any question about what to sync has been answered.
+    var settled = body ? takeGuilds(body) : Promise.resolve();
+    if (!marker.signedOut) { connectAll(); settled.then(inviteSignedIn); }
     else inviteSignedOut();
     showStatus(); renderChrome();
   }).catch(function () {
@@ -332,13 +410,13 @@ function waitForFirst(id) {
 }
 
 // Both the account and this device have quests: use the account's (after a backup file) or add this device's.
-function askHowToJoin(device) {
+function askHowToJoin(device, laterHint) {
   return new Promise(function (resolve) {
     openModal("Your account already has quests", function (body) {
       body.appendChild(el("p", { "class": "first" }, "This device has quests of its own, and so does your account. Choose what to keep."));
       var msg = el("p", { "class": "msg", role: "status" });
       var acts = el("div", { "class": "actions" });
-      var later = el("button", { type: "button", "class": "small", title: "Stay signed out for now" }, "Not now");
+      var later = el("button", { type: "button", "class": "small", title: laterHint || "Stay signed out for now" }, "Not now");
       var add = el("button", { type: "button", "class": "small", title: "Keep both sets of quests" }, "Add this device’s quests to my account");
       var use = el("button", { type: "button", "class": "small", title: "Save this device’s quests to a file, then use your account’s" }, "Use my account’s quests");
       on(later, "click", function () { closeModal(); resolve(null); });
@@ -360,20 +438,35 @@ function firstSignIn(user) {
   joining = true;
   setAccount({ status: "connecting", user: user, signOut: signOut });
   var local = JSON.parse(JSON.stringify(state)), personal = null;
-  var copy = signInCopy(user.id, local, docsFromState(local, [])[""], readJSON(KEPT_KEY), readJSON(asideKey(user.id)), blankDevice());
+  var aside = readJSON(asideKey(user.id));
+  var copy = signInCopy(user.id, local, docsFromState(local, [])[""], readJSON(KEPT_KEY), aside, blankDevice());
   var device = copy.device;
+  // Adds this account's set-aside copy to what is on the device.
+  function withAside() {
+    var held = normalize(stateFromDocs(aside.copy, {}, device));
+    return isSampleOrBlank(device) ? held : normalize(mergeDevice(held, device));
+  }
   return api("/api/guilds").then(function (g) {
     if (!g.ok || !g.body || !g.body.guilds) throw new Error("guilds");
     personal = g.body.guilds.filter(function (x) { return x.personal; })[0];
     marker = { userId: user.id, user: userCard(user), personal: personal.id, open: "", guilds: [], plan: g.body.plan, unseen: {} };
     store = openStore(idbBackend());
     return clearAll(store).then(function () {
+      // Free: this device's copy is the Personal Sidequest, stored before the signed-out save is cleared.
+      if (!paid()) {
+        if (aside && aside.copy) device = withAside();
+        startEngine(personal.id, { local: personalDoc(device), anchor: copy.anchor });
+        return engines[personal.id].save().then(function () { return g.body.guilds; });
+      }
+      // A set-aside copy that never synced joins as this device's quests.
+      if (aside && aside.copy && !aside.base) device = withAside();
       startEngine(personal.id, null);
       var first = waitForFirst(personal.id);
       engines[personal.id].connect();
       return first.then(function () { return g.body.guilds; });
     });
   }).then(function (list) {
+    if (!paid()) return ["local", list];
     var acct = engines[personal.id].display();
     if (isEmptyDoc(acct)) return ["upload", list];
     if (copy.settled || isSampleOrBlank(device)) return ["take", list];
@@ -381,15 +474,19 @@ function firstSignIn(user) {
   }).then(function (pick) {
     var how = pick[0];
     if (!how) { Object.keys(engines).forEach(function (id) { engines[id].close(); }); engines = {}; joining = false; setAccount({ status: "local", user: null }); renderChrome(); return; }
+    // The other account's copy may be its only one, so sign-in stops unless it is safely set aside.
+    if (copy.setAside) {
+      try { window.localStorage.setItem(asideKey(copy.setAside.userId), JSON.stringify(copy.setAside)); }
+      catch (err) { throw { room: true }; }
+    }
     var e = engines[personal.id];
     if (how === "upload") e.update(docsFromState(device, [])[""]);
     if (how === "merge") e.update(docsFromState(mergeDevice(stateFromDocs(e.display(), {}, device), device), [])[""]);
     // Edits made signed out, or never sent, go to the account like any other offline edits.
-    var sent = copy.replay.reduce(function (n, r) { return n + e.push(editsSince(r.base, r.copy, e.display())); }, 0);
+    var sent = how === "local" ? 0 : copy.replay.reduce(function (n, r) { return n + e.push(editsSince(r.base, r.copy, e.display())); }, 0);
     // The local-only save stays aside under another key, in case it is ever needed by hand.
     try {
       var raw = window.localStorage.getItem(KEY2);
-      if (copy.setAside) window.localStorage.setItem(asideKey(copy.setAside.userId), JSON.stringify(copy.setAside));
       if (raw) window.localStorage.setItem(KEY2 + "-before-sign-in", raw);
       window.localStorage.removeItem(KEY2);
       window.localStorage.removeItem(asideKey(user.id));
@@ -401,13 +498,14 @@ function firstSignIn(user) {
     takeEngines(device);
     connectAll();
     showStatus(); renderChrome();
-    notify(how === "take" && !sent ? "Signed in. Your account’s quests are here." : "Signed in. Your quests now sync.");
+    notify(how === "local" ? "Signed in. Your Personal Sidequest stays on this device." : how === "take" && !sent ? "Signed in. Your account’s quests are here." : "Signed in. Your quests now sync.");
     inviteSignedIn();
-  }).catch(function () {
+  }).catch(function (err) {
     Object.keys(engines).forEach(function (id) { engines[id].close(); });
     engines = {}; marker = null; joining = false;
     setAccount({ status: "local", user: null }); renderChrome();
-    notify("Sidequest couldn’t reach the server to start syncing. Your quests are still on this device.", null, "problem");
+    notify(err && err.room ? "This device doesn’t have enough room to set aside another account’s quests, so you haven’t been signed in."
+      : "Sidequest couldn’t reach the server to sign you in. Your quests are still on this device.", null, "problem");
   });
 }
 
@@ -416,9 +514,11 @@ function personalOnly(s) { return normalize(stateFromDocs(docsFromState(s, [])["
 
 // Records whose copy stays here and what the server last confirmed, to find later edits.
 function tagCopy(userId, confirmed) {
-  var base = confirmed && confirmed.seq !== null ? docsFromState(normalize(stateFromDocs(confirmed.base, {}, state)), [])[""] : null;
-  try { window.localStorage.setItem(KEPT_KEY, JSON.stringify({ userId: userId, base: base })); }
-  catch (e) { window.localStorage.setItem(KEPT_KEY, JSON.stringify({ userId: userId })); }
+  var base = confirmed && confirmed.seq !== null ? personalDoc(personalState(confirmed.base)) : null;
+  // A copy that doesn't sync is the only one, which a later sign-in needs to know.
+  var local = !!(confirmed && confirmed.local);
+  try { window.localStorage.setItem(KEPT_KEY, JSON.stringify({ userId: userId, base: base, local: local })); }
+  catch (e) { window.localStorage.setItem(KEPT_KEY, JSON.stringify({ userId: userId, local: local })); }
 }
 
 // Removes the synced data; `tag` marks the Personal Sidequest left here with its account.

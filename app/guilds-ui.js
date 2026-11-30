@@ -178,7 +178,7 @@ function guildForm(title, intro, initial, submitLabel, submit) {
 export function newGuildDialog() {
   if (account.plan !== "paid") {
     openModal("Add guild", function (body) {
-      body.appendChild(el("p", { "class": "first" }, "More guilds come with the paid plan, along with inviting other adventurers into them. Your Personal Sidequest and one guild you’re invited to are free."));
+      body.appendChild(el("p", { "class": "first" }, "The paid plan lets you create guilds, invite other adventurers, and sync your Personal Sidequest. On the free plan, your Personal Sidequest stays on this device, and you can join one guild by invite."));
       var acts = el("div", { "class": "actions" });
       acts.appendChild(on(el("button", { type: "button", "class": "small", title: "Close" }, "Close"), "click", closeModal));
       acts.appendChild(el("a", { "class": "btnlink small primary", href: "account.html", title: "See the paid plan on your account page" }, "See the paid plan"));
@@ -353,7 +353,7 @@ function deleteAccountDialog() {
     var shared = plan.led.filter(function (g) { return g.members.length; }), solo = plan.led.filter(function (g) { return !g.members.length; });
     var joined = plan.guilds.filter(function (g) { return !g.personal && g.role !== "guildmaster"; });
     openModal("Delete your account?", function (body) {
-      body.appendChild(el("p", { "class": "first" }, "Deleting your account removes your Personal Sidequest from the server, your sign-in, and your place in every guild. This can\u2019t be undone. Export your data first if you want a copy."));
+      body.appendChild(el("p", { "class": "first" }, "Deleting your account removes your sign-in, your place in every guild, and your Personal Sidequest from the server. This can\u2019t be undone. Export your data first if you want to keep a copy."));
       var picks = {};
       shared.forEach(function (g) {
         var f = el("div", { "class": "field" }), id = "del-" + g.id;

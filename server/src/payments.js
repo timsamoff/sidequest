@@ -115,7 +115,7 @@ export async function polarEmail(db, result, orderId, before, base, now) {
   return row.email ? { to: row.email, message: mail.refund({ amount, hadAccount: false }) } : null;
 }
 
-export async function polarWebhook(request, env) {
+export async function polarWebhook(request, env, planRemoved) {
   const body = new Uint8Array(await request.arrayBuffer());
   if (!(await verifyPolarSignature(request.headers, body, env.POLAR_WEBHOOK_SECRET, Date.now()))) {
     return new Response("", { status: 403 });
@@ -126,6 +126,10 @@ export async function polarWebhook(request, env) {
   const before = orderId ? await env.DB.prepare("SELECT status FROM purchase WHERE order_id = ?").bind(orderId).first() : null;
   const result = await applyPolarEvent(env.DB, event, env.POLAR_PRODUCT_ID, Date.now());
   console.log("polar webhook", event.type, orderId, result);
+  if (result === "refunded" && planRemoved) {
+    const bought = await env.DB.prepare("SELECT user_id FROM purchase WHERE order_id = ?").bind(orderId).first();
+    if (bought && bought.user_id) await planRemoved(bought.user_id);
+  }
   // The plan change is already applied, so a failed email is logged, not retried.
   const out = orderId ? await polarEmail(env.DB, result, orderId, before, env.BASE_URL, Date.now()) : null;
   if (out) {

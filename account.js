@@ -493,7 +493,7 @@
         }
         paid.addEventListener("click", function () {
           if (u.plan !== "paid") { setPlan(true); return; }
-          ask("Remove the paid plan?", label + " goes back to the free plan, and any purchase stops granting access.",
+          ask("Remove the paid plan?", label + " goes back to the free plan. Their Personal Sidequest stops syncing, and the purchase no longer grants access to paid features.",
             "Remove paid", function () { setPlan(false); });
         });
         out.addEventListener("click", function () {

@@ -4446,7 +4446,7 @@ function guildForm(title, intro, initial, submitLabel, submit) {
 function newGuildDialog() {
   if (account.plan !== "paid") {
     openModal("Add guild", function (body) {
-      body.appendChild(el("p", { "class": "first" }, "More guilds come with the paid plan, along with inviting other adventurers into them. Your Personal Sidequest and one guild you’re invited to are free."));
+      body.appendChild(el("p", { "class": "first" }, "The paid plan lets you create guilds, invite other adventurers, and sync your Personal Sidequest. On the free plan, your Personal Sidequest stays on this device, and you can join one guild by invite."));
       var acts = el("div", { "class": "actions" });
       acts.appendChild(on(el("button", { type: "button", "class": "small", title: "Close" }, "Close"), "click", closeModal));
       acts.appendChild(el("a", { "class": "btnlink small primary", href: "account.html", title: "See the paid plan on your account page" }, "See the paid plan"));
@@ -4621,7 +4621,7 @@ function deleteAccountDialog() {
     var shared = plan.led.filter(function (g) { return g.members.length; }), solo = plan.led.filter(function (g) { return !g.members.length; });
     var joined = plan.guilds.filter(function (g) { return !g.personal && g.role !== "guildmaster"; });
     openModal("Delete your account?", function (body) {
-      body.appendChild(el("p", { "class": "first" }, "Deleting your account removes your Personal Sidequest from the server, your sign-in, and your place in every guild. This can\u2019t be undone. Export your data first if you want a copy."));
+      body.appendChild(el("p", { "class": "first" }, "Deleting your account removes your sign-in, your place in every guild, and your Personal Sidequest from the server. This can\u2019t be undone. Export your data first if you want to keep a copy."));
       var picks = {};
       shared.forEach(function (g) {
         var f = el("div", { "class": "field" }), id = "del-" + g.id;
@@ -7580,16 +7580,19 @@ function accountSection(root) {
   root.appendChild(el("h2", { "class": "setmain-head" }, "Account"));
   var box = el("div", { "class": "box", style: "margin-top:10px" });
   if (account.user) {
-    box.appendChild(el("p", { "class": "first" }, "Signed in as " + (account.user.username || account.user.name || account.user.email) + ". Your quests sync to every device where you sign in."));
+    var how = account.personalSync ? "Your quests sync to every device where you sign in."
+      : account.plan === "paid" ? "Your Personal Sidequest isn’t syncing yet. Reload the page to choose what to keep."
+        : "Your Personal Sidequest stays on this device. Guilds you join sync across your devices.";
+    box.appendChild(el("p", { "class": "first" }, "Signed in as " + (account.user.username || account.user.name || account.user.email) + ". " + how));
     var acts = el("div", { "class": "actions" });
     acts.appendChild(el("a", { "class": "btnlink small primary", href: "account.html", title: "Open your account page" }, "Account page"));
     if (account.signOut) acts.appendChild(on(el("button", { type: "button", "class": "small", title: "Sign out on this device" }, "Sign out"), "click", function () { account.signOut(); }));
     box.appendChild(acts);
     accountActions(box, guildManager(box));
   } else {
-    box.appendChild(el("p", { "class": "first" }, "Sign in to sync your quests across your devices and share guilds with other adventurers."));
+    box.appendChild(el("p", { "class": "first" }, "Sign in to join guilds. With the paid plan, your Personal Sidequest also syncs across your devices."));
     var a2 = el("div", { "class": "actions" });
-    a2.appendChild(el("a", { "class": "btnlink small primary", href: account.signInUrl || "signin.html", title: "Sign in to sync your quests" }, "Sign in"));
+    a2.appendChild(el("a", { "class": "btnlink small primary", href: account.signInUrl || "signin.html", title: "Sign in to your account" }, "Sign in"));
     box.appendChild(a2);
   }
   root.appendChild(box);
@@ -7775,7 +7778,7 @@ function renderSettings(page) {
       iosNote.appendChild(el("strong", null, "Add to Home Screen"));
       iosNote.appendChild(document.createTextNode("."));
       installBox.appendChild(iosNote);
-      installBox.appendChild(el("p", { "class": "hint" }, "The installed app and browser store data separately and don’t sync. Choose one and stick with it. To switch between them, save a backup in one and restore it in the other."));
+      installBox.appendChild(el("p", { "class": "hint" }, "The installed app and browser store data separately. Unless your Personal Sidequest syncs, choose one and stick with it. To switch between them, save a backup in one and restore it in the other."));
     } else {
       var installNote = el("p", { "class": "hint first" }, "Sidequest can’t verify whether it’s installed in this browser. If it isn’t installed, check your browser’s menu for an option such as Install, Add to Dock, or Add to Home Screen. Available options vary by browser.");
       installBox.appendChild(installNote);
@@ -9113,12 +9116,12 @@ function renderAll() {
   if (savesHeld()) { var v = $("view"); v.innerHTML = ""; v.appendChild(el("p", { "class": "hint", role: "status" }, "Opening your guilds…")); return; }
   renderView();
 }
-var SYNC_TEXT = { synced: "Synced", syncing: "Syncing…", connecting: "Connecting…", offline: "Offline. Changes are kept here.", signedout: "Signed out. Changes are kept here." };
+var SYNC_TEXT = { device: "On this device", synced: "Synced", syncing: "Syncing…", connecting: "Connecting…", offline: "Offline. Changes are kept here.", signedout: "Signed out. Changes are kept here." };
 // The sync state under the sidebar; signed out on a server copy it offers sign-in instead.
 function syncLine() {
   var wrap = el("div", { "class": "syncline", role: "status" });
   if (account.status === "local") {
-    wrap.appendChild(el("a", { href: account.signInUrl || "signin.html", title: "Sign in to sync your quests across devices" }, "Sign in to sync"));
+    wrap.appendChild(el("a", { href: account.signInUrl || "signin.html", title: "Sign in to your account" }, "Sign in"));
     return wrap;
   }
   var b = el("button", { type: "button", title: "Account and sync in Options" }, SYNC_TEXT[account.status] || "");

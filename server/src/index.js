@@ -2,7 +2,7 @@
 // plus the sync, account, and admin API under /api/.
 import { Guild } from "./guild.js";
 import { createAuth } from "./auth.js";
-import { guildApi, syncSocket, invitePreview, accountDeletion, kickUser } from "./guild-api.js";
+import { guildApi, syncSocket, invitePreview, accountDeletion, kickUser, stopPersonalSync } from "./guild-api.js";
 import { guestPage } from "./guests.js";
 import { planFor } from "./guilds.js";
 import { polarWebhook, claimPurchases } from "./payments.js";
@@ -53,7 +53,8 @@ async function api(request, env, url) {
     return Response.redirect(env.POLAR_CHECKOUT_URL || url.origin + "/account.html", 302);
   }
   if (url.pathname === "/api/polar/webhook") {
-    return request.method === "POST" ? polarWebhook(request, env) : json({ error: "method_not_allowed" }, 405);
+    if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+    return polarWebhook(request, env, (userId) => stopPersonalSync(env, userId));
   }
   if (url.pathname === "/api/invites/preview" && request.method === "GET") return invitePreview(request, env, url);
   if (url.pathname === "/api/account/deletion") {
@@ -109,6 +110,7 @@ async function adminApi(request, env, url, actor) {
     try { body = await request.json(); } catch (e) { return json({ error: "bad_json" }, 400); }
     if (m[2] === "paid") {
       const ok = await setPaid(env.DB, id, body.paid === true, Date.now());
+      if (ok && body.paid !== true) await stopPersonalSync(env, id);
       return ok ? json({ ok: true }) : json({ error: "no_user" }, 404);
     }
     if (m[2] === "transfer") {

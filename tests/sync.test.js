@@ -78,6 +78,34 @@ async function main() {
     };
   }
   const q = (id, name, extra) => Object.assign({ id: id, name: name || id, status: "active", notes: "" }, extra);
+
+  // A free plan's Personal Sidequest: held on the device, sent nowhere.
+  {
+    const store = ST.openStore(ST.memoryBackend());
+    const start = S.docsFromState(Object.assign(baseState(), { quests: [q("a")] }), [])[""];
+    const copy = S.createLocalCopy({ saved: { local: start, anchor: null }, onPersist: (p) => ST.saveGuild(store, "g", p) });
+    await copy.save();
+    const next = S.docsFromState(Object.assign(baseState(), { quests: [q("a", "Renamed"), q("b")] }), [])[""];
+    copy.push(S.diffDocs(start, next));
+    ok(S.deepEqual(copy.display().colls.quests.map((x) => x.name), ["Renamed", "b"]), "a local copy applies edits");
+    ok(copy.status() === "device" && copy.pendingCount() === 0 && copy.dump().seq === null && copy.local === true, "a local copy has nothing waiting to send");
+    await new Promise((r) => setImmediate(r));
+    const saved = await ST.loadGuild(store, "g");
+    const again = S.createLocalCopy({ saved: saved });
+    ok(S.deepEqual(again.display().colls.quests.map((x) => x.name), ["Renamed", "b"]), "a local copy survives a reload");
+    const anchored = S.createLocalCopy({ saved: { local: next, anchor: start } });
+    ok(anchored.dump().seq === 0 && S.deepEqual(anchored.dump().base, start), "a copy that synced before keeps what the server held");
+
+    const blank = baseState(), mineDoc = start;
+    const never = { userId: "u1", base: null, local: true };
+    const other = S.signInCopy("u2", baseState(), mineDoc, never, null, blank);
+    ok(other.device === blank && other.setAside && other.setAside.userId === "u1" && other.setAside.copy === mineDoc, "another account sets aside a copy that never synced, changed or not");
+    const synced = S.signInCopy("u2", baseState(), start, { userId: "u1", base: start, local: true }, null, blank);
+    ok(!!synced.setAside, "another account sets aside a local copy even with no changes");
+    const back = S.signInCopy("u1", baseState(), blank, { userId: "u2", base: null, local: true }, { userId: "u1", base: null, copy: mineDoc }, blank);
+    ok(back.replay.length === 0 && back.anchor === null, "a never-synced copy set aside is not replayed as edits");
+    ok(S.signInCopy("u1", baseState(), next, { userId: "u1", base: start, local: true }, null, blank).anchor === start, "the account's own copy keeps its anchor");
+  }
   const strip = (doc) => {
     const colls = {};
     Object.keys(doc.colls || {}).forEach((k) => { if (doc.colls[k].length) colls[k] = doc.colls[k]; });

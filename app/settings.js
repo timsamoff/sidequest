@@ -157,16 +157,19 @@ function accountSection(root) {
   root.appendChild(el("h2", { "class": "setmain-head" }, "Account"));
   var box = el("div", { "class": "box", style: "margin-top:10px" });
   if (account.user) {
-    box.appendChild(el("p", { "class": "first" }, "Signed in as " + (account.user.username || account.user.name || account.user.email) + ". Your quests sync to every device where you sign in."));
+    var how = account.personalSync ? "Your quests sync to every device where you sign in."
+      : account.plan === "paid" ? "Your Personal Sidequest isn’t syncing yet. Reload the page to choose what to keep."
+        : "Your Personal Sidequest stays on this device. Guilds you join sync across your devices.";
+    box.appendChild(el("p", { "class": "first" }, "Signed in as " + (account.user.username || account.user.name || account.user.email) + ". " + how));
     var acts = el("div", { "class": "actions" });
     acts.appendChild(el("a", { "class": "btnlink small primary", href: "account.html", title: "Open your account page" }, "Account page"));
     if (account.signOut) acts.appendChild(on(el("button", { type: "button", "class": "small", title: "Sign out on this device" }, "Sign out"), "click", function () { account.signOut(); }));
     box.appendChild(acts);
     accountActions(box, guildManager(box));
   } else {
-    box.appendChild(el("p", { "class": "first" }, "Sign in to sync your quests across your devices and share guilds with other adventurers."));
+    box.appendChild(el("p", { "class": "first" }, "Sign in to join guilds. With the paid plan, your Personal Sidequest also syncs across your devices."));
     var a2 = el("div", { "class": "actions" });
-    a2.appendChild(el("a", { "class": "btnlink small primary", href: account.signInUrl || "signin.html", title: "Sign in to sync your quests" }, "Sign in"));
+    a2.appendChild(el("a", { "class": "btnlink small primary", href: account.signInUrl || "signin.html", title: "Sign in to your account" }, "Sign in"));
     box.appendChild(a2);
   }
   root.appendChild(box);
@@ -352,7 +355,7 @@ export function renderSettings(page) {
       iosNote.appendChild(el("strong", null, "Add to Home Screen"));
       iosNote.appendChild(document.createTextNode("."));
       installBox.appendChild(iosNote);
-      installBox.appendChild(el("p", { "class": "hint" }, "The installed app and browser store data separately and don’t sync. Choose one and stick with it. To switch between them, save a backup in one and restore it in the other."));
+      installBox.appendChild(el("p", { "class": "hint" }, "The installed app and browser store data separately. Unless your Personal Sidequest syncs, choose one and stick with it. To switch between them, save a backup in one and restore it in the other."));
     } else {
       var installNote = el("p", { "class": "hint first" }, "Sidequest can’t verify whether it’s installed in this browser. If it isn’t installed, check your browser’s menu for an option such as Install, Add to Dock, or Add to Home Screen. Available options vary by browser.");
       installBox.appendChild(installNote);
