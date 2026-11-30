@@ -16,15 +16,15 @@ done
 # The account pages and the landing files they share sit beside the app; their Home link opens the app.
 for f in signin.html join.html forgot.html reset.html account.html admin.html account.js satchel.css satchel.js; do cp "$f" "$OUT/$f"; done
 # The landing pages, at /sidequest/ as in production, with their app links pointed here.
-git ls-files | grep -E '^((index|why|features|get-started|import|pricing|patch-notes)\.html|satchel\.(css|js)|welcome-splash\.js|app/[a-z-]+\.js|css/|assets/)' | while IFS= read -r f; do
+git ls-files | grep -E '^((index|why|features|get-started|import|pricing|patch-notes|privacy)\.html|satchel\.(css|js)|welcome-splash\.js|app/[a-z-]+\.js|css/|assets/)' | while IFS= read -r f; do
   [ -f "$f" ] || continue
   mkdir -p "$OUT/sidequest/$(dirname "$f")"
   cp "$f" "$OUT/sidequest/$f"
 done
 sed -i 's#https://sidequest\.offware\.io/#https://sidequest-staging.offware.io/#g' "$OUT"/sidequest/*.html
-# The account pages sit at the app's root, so their menu links point into /sidequest/.
+# The account pages sit at the app's root, so their menu and footer links point into /sidequest/.
 for f in signin join forgot reset account admin; do
-  sed -i -E 's#href="(why|features|get-started|import|pricing)\.html#href="sidequest/\1.html#g' "$OUT/$f.html"
+  sed -i -E 's#href="(why|features|get-started|import|pricing|patch-notes|privacy)\.html#href="sidequest/\1.html#g' "$OUT/$f.html"
 done
 printf 'User-agent: *\nDisallow: /\n' > "$OUT/robots.txt"
 printf '/*\n  X-Robots-Tag: noindex, nofollow\n' > "$OUT/_headers"

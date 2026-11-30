@@ -173,7 +173,7 @@ html:not(.js) .topnav { padding-top: calc(22px + var(--space-14)); }
 .flap .brand svg { filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .35)); }
 
 
-/* Footer: support and source, then the copyright, all centered. */
+/* Footer: support, then the page links, then the copyright, all centered. */
 .footband { margin-top: var(--space-30); }
 .band .footrow {
   display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;

@@ -13,7 +13,7 @@ const pages = fs.readdirSync(root).filter((f) => f.endsWith(".html")).sort();
 // Only committed pages deploy, so a page still being drafted does not change the count.
 const tracked = require("child_process").execFileSync("git", ["ls-files", "*.html"], { cwd: root, encoding: "utf8" }).split("\n").filter((f) => f && !f.includes("/"));
 
-ok(tracked.length === 13, "found the 13 committed landing pages: six in the menu, plus patch notes and the six account pages (" + tracked.length + ")");
+ok(tracked.length === 14, "found the 14 committed landing pages: six in the menu, plus patch notes, privacy, and the six account pages (" + tracked.length + ")");
 ok(!/aria-current="page"/.test(fs.readFileSync(path.join(root, "patch-notes.html"), "utf8")), "patch-notes.html is not in the menu, so it marks no current page");
 ok(pre.satchelFiles([".html"]).length === pages.length, "satchelFiles() lists every landing page");
 ok(pre.COMMENT_SCAN_FILES.includes("satchel.css") && pre.COMMENT_SCAN_FILES.includes("index.html") && pre.COMMENT_SCAN_FILES.includes("welcome-splash.js"), "the comment check scans satchel css, html, and js");
@@ -25,7 +25,7 @@ function drift(file, edit) {
   const swapped = (f) => (f === file ? edit(read(f)) : read(f));
   return landing.landingViolations(swapped, pages);
 }
-ok(drift("why.html", (s) => s.replace("Source on GitHub", "Source")).some((v) => /footer/.test(v.message)), "a changed footer is caught");
+ok(drift("why.html", (s) => s.replace(">Privacy policy</a>", ">Privacy</a>")).some((v) => /footer/.test(v.message)), "a changed footer is caught");
 ok(drift("why.html", (s) => s.replace("Features</a>", "Feature list</a>")).some((v) => /header/.test(v.message)), "a changed header is caught");
 ok(drift("why.html", (s) => s.replace(' aria-current="page"', "")).some((v) => /aria-current/.test(v.message)), "a page that does not mark itself in the nav is caught");
 ok(drift("import.html", (s) => s.replace('<symbol id="sqLogo" viewBox="0 0 512 512">', '<symbol id="sqLogo" viewBox="0 0 500 500">')).some((v) => /logo symbol/.test(v.message)), "a changed logo symbol is caught");
