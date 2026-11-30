@@ -4,7 +4,7 @@ import { state, ui, setState, normalize, save, defaults, autoVault, purgeBin, us
 import { renderAll, renderChrome, go } from "./app.js";
 import { setGuildView, clearGuildView, setAccount, openGuild, showsQuest, leadsGuild, account, ALL_GUILDS } from "./guild-view.js";
 import { findQuest } from "./model.js";
-import { createGuildSync, docsFromState, stateFromDocs, diffDocs, mergeDevice, recordsMark, signInCopy, DEVICE_SETTINGS } from "./sync.js";
+import { createGuildSync, docsFromState, stateFromDocs, diffDocs, mergeDevice, editsSince, signInCopy, DEVICE_SETTINGS } from "./sync.js";
 import { openStore, idbBackend, saveGuild, loadGuild, forgetGuild, savedGuildIds, clearAll } from "./storage.js";
 import { openModal, closeModal } from "./dialogs.js";
 import { saveFile, backupJSON } from "./files.js";
@@ -356,8 +356,8 @@ function askHowToJoin(device) {
 function firstSignIn(user) {
   joining = true;
   setAccount({ status: "connecting", user: user, signOut: signOut });
-  var local = JSON.parse(JSON.stringify(state)), personal = null, aside = readJSON(asideKey(user.id));
-  var copy = signInCopy(user.id, local, readJSON(KEPT_KEY), aside && normalize(aside), blankDevice(), isSampleOrBlank(local));
+  var local = JSON.parse(JSON.stringify(state)), personal = null;
+  var copy = signInCopy(user.id, local, docsFromState(local, [])[""], readJSON(KEPT_KEY), readJSON(asideKey(user.id)), blankDevice());
   var device = copy.device;
   return api("/api/guilds").then(function (g) {
     if (!g.ok || !g.body || !g.body.guilds) throw new Error("guilds");
@@ -381,10 +381,12 @@ function firstSignIn(user) {
     var e = engines[personal.id];
     if (how === "upload") e.update(docsFromState(device, [])[""]);
     if (how === "merge") e.update(docsFromState(mergeDevice(stateFromDocs(e.display(), {}, device), device), [])[""]);
+    // Edits made signed out, or never sent, go to the account like any other offline edits.
+    var sent = copy.replay.reduce(function (n, r) { return n + e.push(editsSince(r.base, r.copy, e.display())); }, 0);
     // The local-only save stays aside under another key, in case it is ever needed by hand.
     try {
       var raw = window.localStorage.getItem(KEY2);
-      if (raw && copy.setAside) window.localStorage.setItem(asideKey(copy.setAside), raw);
+      if (copy.setAside) window.localStorage.setItem(asideKey(copy.setAside.userId), JSON.stringify(copy.setAside));
       if (raw) window.localStorage.setItem(KEY2 + "-before-sign-in", raw);
       window.localStorage.removeItem(KEY2);
       window.localStorage.removeItem(asideKey(user.id));
@@ -396,7 +398,7 @@ function firstSignIn(user) {
     takeEngines(device);
     connectAll();
     showStatus(); renderChrome();
-    notify(how === "take" ? "Signed in. Your account’s quests are here." : "Signed in. Your quests now sync.");
+    notify(how === "take" && !sent ? "Signed in. Your account’s quests are here." : "Signed in. Your quests now sync.");
     inviteSignedIn();
   }).catch(function () {
     Object.keys(engines).forEach(function (id) { engines[id].close(); });
@@ -409,22 +411,27 @@ function firstSignIn(user) {
 // The page's data reduced to the personal guild, for a copy kept after signing out.
 function personalOnly(s) { return normalize(stateFromDocs(docsFromState(s, [])[""], {}, s)); }
 
+// Records whose copy stays here and what the server last confirmed, to find later edits.
+function tagCopy(userId, confirmed) {
+  var base = confirmed && confirmed.seq !== null ? docsFromState(normalize(stateFromDocs(confirmed.base, {}, state)), [])[""] : null;
+  try { window.localStorage.setItem(KEPT_KEY, JSON.stringify({ userId: userId, base: base })); }
+  catch (e) { window.localStorage.setItem(KEPT_KEY, JSON.stringify({ userId: userId })); }
+}
+
 // Removes the synced data; `tag` marks the Personal Sidequest left here with its account.
-// A blank mark means unsent changes, so the copy counts as changed.
 function leave(keep, callServer, tag) {
   flushLocal();
   var userId = marker.userId;
   // Nothing is removed unless the server ends the session, or the next load would sign back in.
   var signedOut = callServer ? api("/api/auth/sign-out", {}).then(function (r) { if (!r.ok) throw new Error("sign-out"); }) : Promise.resolve();
   return signedOut.then(function () {
-    var unsent = engines[marker.personal] ? engines[marker.personal].pendingCount() : 0;
+    var confirmed = engines[marker.personal] ? engines[marker.personal].dump() : null;
     Object.keys(engines).forEach(function (id) { engines[id].close(); });
     var kept = keep ? personalOnly(state) : normalize({ quests: [], tasks: [], decisions: [], workshop: [], jobs: [], hist: {}, settings: deviceSettings(state) });
     stopSyncSave(); clearGuildView();
     try {
-      var json = JSON.stringify(kept);
-      window.localStorage.setItem(KEY2, json);
-      if (tag) window.localStorage.setItem(KEPT_KEY, JSON.stringify({ userId: userId, mark: unsent ? "" : recordsMark(normalize(JSON.parse(json))) }));
+      window.localStorage.setItem(KEY2, JSON.stringify(kept));
+      if (tag) tagCopy(userId, confirmed);
       else { forgetKeptCopy(); window.localStorage.removeItem(asideKey(userId)); }
       window.localStorage.removeItem(ACCOUNT_KEY);
       window.localStorage.removeItem(DEVICE_KEY);

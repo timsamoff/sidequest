@@ -124,34 +124,6 @@ export function mergeDevice(acct, dev) {
   return out;
 }
 
-// A short mark of a copy's records, to tell whether it changed while signed out.
-export function recordsMark(s) {
-  var text = JSON.stringify([s.quests, s.tasks, s.decisions, s.workshop, s.jobs], function (k, v) {
-    if (!plain(v)) return v;
-    var sorted = {};
-    Object.keys(v).sort().forEach(function (key) { sorted[key] = v[key]; });
-    return sorted;
-  });
-  var h = 0x811c9dc5;
-  for (var i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
-  return (h >>> 0).toString(36) + ":" + text.length;
-}
-
-// Which copy a sign-in uses, so one account's data never reaches another. `kept` is sign-out's
-// tag, `aside` this account's set-aside copy, and `blank` what a fresh browser holds.
-export function signInCopy(userId, local, kept, aside, blank, localIsBlank) {
-  var other = !!kept && kept.userId !== userId;
-  var changed = !!kept && recordsMark(local) !== kept.mark;
-  var device = !aside ? (other ? blank : local) : (other || localIsBlank || (kept && !changed)) ? aside : mergeDevice(aside, local);
-  return {
-    device: device,
-    // This account's own copy with nothing new in it, so the account loads without asking.
-    settled: !!kept && !other && !changed && !aside,
-    // The account whose changed copy must be stored apart before this sign-in replaces it.
-    setAside: other && changed ? kept.userId : null
-  };
-}
-
 // Longest increasing run of `seq`, returned as the set of its positions; those records keep their place.
 function lisPositions(seq) {
   var tails = [], prev = new Array(seq.length);
@@ -210,6 +182,72 @@ export function diffDocs(prev, next) {
   Object.keys(pc).forEach(function (n) { if (names.indexOf(n) < 0) names.push(n); });
   names.forEach(function (n) { diffColl(n, pc[n] || [], nc[n] || [], out); });
   return clone(out);
+}
+
+// Daily burndown points, which a copy records just by being used.
+function isHistory(c) {
+  if (c.coll == null) return c.path[0] === "guild" && c.path[1] === "hist";
+  return c.coll === "quests" && !!c.path && c.path[0] === "hist";
+}
+function hasEdits(base, copy) { return diffDocs(base, copy).some(function (c) { return !isHistory(c); }); }
+
+// The edits `copy` made since `base`, fitted to the account's document `now`. A record
+// deleted there stays deleted, and a new quest with a taken name gets (2).
+export function editsSince(base, copy, now) {
+  function find(doc, coll, id) { return ((doc.colls || {})[coll] || []).filter(function (r) { return r.id === id; })[0]; }
+  var out = [], made = {}, names = {};
+  ((now.colls || {}).quests || []).forEach(function (q) { names[q.name.trim().toLowerCase()] = true; });
+  diffDocs(base, copy).forEach(function (c) {
+    if (c.coll == null) { out.push(c); return; }
+    var there = find(now, c.coll, c.id);
+    if (c.type === "create" && !there) {
+      if (c.coll === "quests") {
+        var name = c.record.name, i = 1;
+        while (names[name.trim().toLowerCase()]) { i++; name = c.record.name + " (" + i + ")"; }
+        names[name.trim().toLowerCase()] = true;
+        c.record.name = name;
+      }
+      made[c.coll + ":" + c.id] = true;
+      out.push(c);
+      return;
+    }
+    if (!there) return;
+    // Sent before but never confirmed: the record arrived, so only fields that differ are sent.
+    if (c.type === "create") {
+      Object.keys(c.record).forEach(function (f) {
+        if (f !== "id" && !deepEqual(there[f], c.record[f])) out.push({ type: "set", coll: c.coll, id: c.id, path: [f], value: c.record[f] });
+      });
+      return;
+    }
+    if (c.type === "move" && c.after && !made[c.coll + ":" + c.after] && !find(now, c.coll, c.after)) return;
+    // A quest's history is one field, so only the days this copy changed are laid over it.
+    if (c.type === "set" && isHistory(c)) {
+      var old = (find(base, c.coll, c.id) || {}).hist || {}, merged = Object.assign({}, there.hist);
+      Object.keys(c.value || {}).forEach(function (d) { if (!deepEqual(old[d], c.value[d])) merged[d] = c.value[d]; });
+      c.value = merged;
+    }
+    out.push(c);
+  });
+  return out;
+}
+
+// Which copy a sign-in uses, so one account's data never reaches another. `kept` is sign-out's tag,
+// `aside` this account's set-aside copy, and `blank` what a fresh browser holds.
+export function signInCopy(userId, local, localDoc, kept, aside, blank) {
+  var own = !!kept && kept.userId === userId, other = !!kept && !own;
+  var changed = !!kept && !!kept.base && hasEdits(kept.base, localDoc);
+  var replay = [];
+  if (aside && aside.base) replay.push(aside);
+  if (own && changed) replay.push({ base: kept.base, copy: localDoc });
+  return {
+    device: other ? blank : local,
+    // Edits to send to the account, each { base, copy }.
+    replay: replay,
+    // This account's own copy, so there is nothing to ask. Without its base it is treated as new.
+    settled: own && !!kept.base,
+    // Another account's changed copy, stored apart before this sign-in replaces it.
+    setAside: other && changed ? { userId: kept.userId, base: kept.base, copy: localDoc } : null
+  };
 }
 
 function setPath(obj, path, value) {

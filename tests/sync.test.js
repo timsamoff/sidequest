@@ -289,30 +289,52 @@ async function main() {
 
   // --- The copy sign-out leaves on a device ---
   {
-    const q = (id, name) => ({ id: id, name: name, guild: "" });
-    const rec = (quests) => ({ quests: quests, tasks: [], decisions: [], workshop: [], jobs: [] });
-    const mine = rec([q("a", "Alpha")]), edited = rec([q("a", "Alpha"), q("b", "Beta")]), blank = rec([q("s", "Sample")]);
-    const kept = { userId: "u1", mark: S.recordsMark(mine) };
-    ok(S.recordsMark(rec([{ guild: "", name: "Alpha", id: "a" }])) === kept.mark, "a copy's mark ignores key order");
-    ok(S.recordsMark(edited) !== kept.mark, "a new quest changes the mark");
-    let c = S.signInCopy("u1", mine, kept, null, blank, false);
-    ok(c.settled && !c.setAside, "the same account's unchanged copy loads without asking");
-    c = S.signInCopy("u1", edited, kept, null, blank, false);
-    ok(!c.settled && c.device === edited, "the same account's changed copy is offered");
-    c = S.signInCopy("u1", mine, { userId: "u1", mark: "" }, null, blank, false);
-    ok(!c.settled && c.device === mine, "a copy with unsent changes is offered");
-    c = S.signInCopy("u2", mine, kept, null, blank, false);
-    ok(c.device === blank && !c.setAside, "another account never receives an unchanged copy");
-    c = S.signInCopy("u2", edited, kept, null, blank, false);
-    ok(c.device === blank && c.setAside === "u1", "another account's changed copy is set aside for it");
-    c = S.signInCopy("u1", blank, { userId: "u2", mark: S.recordsMark(blank) }, edited, blank, false);
-    ok(c.device === edited && !c.settled, "a returning account is offered its set-aside copy");
-    c = S.signInCopy("u1", rec([q("c", "Gamma")]), null, edited, blank, false);
-    ok(c.device.quests.map((x) => x.id).sort().join("") === "abc", "untagged quests join the set-aside copy");
-    c = S.signInCopy("u1", blank, null, edited, blank, true);
-    ok(c.device === edited, "sample quests are not added to a set-aside copy");
-    c = S.signInCopy("u1", edited, null, null, blank, false);
-    ok(c.device === edited && !c.settled, "a copy made signed out is treated as before");
+    const q = (id, name, more) => Object.assign({ id: id, name: name, notes: "", hist: {} }, more);
+    const doc = (quests, hist) => ({ root: { guild: { hist: hist || {} } }, colls: { quests: quests } });
+    const base = doc([q("a", "Alpha"), q("b", "Beta")]);
+    const apply = (to, list) => { const d = JSON.parse(JSON.stringify(to)); list.forEach((c) => { if (S.applyChange(d, c)) throw new Error("refused " + JSON.stringify(c)); }); return d; };
+    const ids = (d) => d.colls.quests.map((x) => x.id).join("");
+    const one = (d, id) => d.colls.quests.filter((x) => x.id === id)[0];
+
+    const mine = doc([q("a", "Alpha", { notes: "offline" }), q("c", "Gamma")]);
+    const now = doc([q("a", "Alpha, renamed elsewhere"), q("b", "Beta"), q("d", "Delta")]);
+    const after = apply(now, S.editsSince(base, mine, now));
+    ok(one(after, "a").notes === "offline", "an edit to an existing quest reaches the account");
+    ok(one(after, "a").name === "Alpha, renamed elsewhere", "a field changed only on the account is kept");
+    ok(ids(after).split("").sort().join("") === "acd", "a new quest is added, a deleted one goes, and another device's stays");
+    ok(!one(apply(doc([]), S.editsSince(base, mine, doc([]))), "a"), "a quest deleted on the account stays deleted");
+    const clash = apply(doc([q("z", "gamma")]), S.editsSince(base, mine, doc([q("z", "gamma")])));
+    ok(one(clash, "c").name === "Gamma (2)", "a new quest with a taken name gets a number");
+    const arrived = doc([q("a", "Alpha"), q("c", "Gamma")]);
+    const later = doc([q("a", "Alpha"), q("b", "Beta"), q("c", "Gamma", { notes: "more" })]);
+    ok(one(apply(arrived, S.editsSince(base, later, arrived)), "c").notes === "more", "a quest already received takes its later edits");
+    const swapped = doc([q("b", "Beta"), q("a", "Alpha")]);
+    ok(apply(doc([q("a", "Alpha")]), S.editsSince(base, swapped, doc([q("a", "Alpha")]))).colls.quests.length === 1, "a move beside a deleted quest is left out");
+    const histBase = doc([q("a", "Alpha", { hist: { d1: 1 } })]);
+    const histMine = doc([q("a", "Alpha", { hist: { d1: 1, d2: 2 }, notes: "x" })], { d2: 2 });
+    const histNow = doc([q("a", "Alpha", { hist: { d1: 1, d3: 3 } })], { d3: 3 });
+    const merged = apply(histNow, S.editsSince(histBase, histMine, histNow));
+    ok(Object.keys(one(merged, "a").hist).sort().join("") === "d1d2d3" && Object.keys(merged.root.guild.hist).sort().join("") === "d2d3", "both sides' history days are kept");
+
+    const local = { name: "local" }, blank = { name: "blank" }, kept = { userId: "u1", base: base };
+    const histOnly = doc(base.colls.quests, { d9: 1 });
+    let c = S.signInCopy("u1", local, base, kept, null, blank);
+    ok(c.settled && !c.replay.length && !c.setAside, "the same account's unchanged copy loads without asking");
+    c = S.signInCopy("u1", local, histOnly, kept, null, blank);
+    ok(c.settled && !c.replay.length, "history alone isn't an edit");
+    c = S.signInCopy("u1", local, mine, kept, null, blank);
+    ok(c.settled && c.replay.length === 1 && c.replay[0].copy === mine, "the same account's edits are sent without asking");
+    c = S.signInCopy("u2", local, base, kept, null, blank);
+    ok(c.device === blank && !c.settled && !c.replay.length && !c.setAside, "another account never receives an unchanged copy");
+    c = S.signInCopy("u2", local, mine, kept, null, blank);
+    ok(c.device === blank && !c.replay.length && c.setAside.userId === "u1" && c.setAside.copy === mine, "another account's changed copy is set aside for it");
+    const aside = { userId: "u1", base: base, copy: mine };
+    c = S.signInCopy("u1", local, base, { userId: "u2", base: base }, aside, blank);
+    ok(c.device === blank && c.replay[0] === aside, "a returning account gets its set-aside edits");
+    c = S.signInCopy("u1", local, base, null, aside, blank);
+    ok(c.device === local && !c.settled && c.replay[0] === aside, "quests made signed out are still offered beside them");
+    c = S.signInCopy("u1", local, mine, { userId: "u1" }, null, blank);
+    ok(c.device === local && !c.settled && !c.replay.length, "a copy without its base is offered as before");
   }
 
   console.log(fails ? fails + " failed" : "all passed");
