@@ -26,13 +26,17 @@ async function main() {
   // Messages are delivered through one queue, so tests control when the network moves.
   const queue = [];
   // Saves resolve as promises, so each round also lets pending promise callbacks run.
+  // `busy` counts encryption still running, which finishes outside the promise queue.
+  let busy = 0;
   async function drain() {
-    for (let round = 0; round < 1000; round++) {
+    const until = Date.now() + 20000;
+    while (Date.now() < until) {
       let guard = 0;
       while (queue.length && guard++ < 100000) queue.shift()();
       await new Promise((r) => setImmediate(r));
-      if (!queue.length) return;
+      if (!queue.length && !busy) return;
     }
+    throw new Error("the network never settled");
   }
   const deliver = (sock, m) => queue.push(() => { if (sock.open && sock.onmessage) sock.onmessage({ data: JSON.stringify(m) }); });
 
@@ -335,6 +339,108 @@ async function main() {
     ok(c.device === local && !c.settled && c.replay[0] === aside, "quests made signed out are still offered beside them");
     c = S.signInCopy("u1", local, mine, { userId: "u1" }, null, blank);
     ok(c.device === local && !c.settled && !c.replay.length, "a copy without its base is offered as before");
+  }
+
+  // --- Encrypted sync ---
+  {
+    const nodeCrypto = require("node:crypto").webcrypto;
+    globalThis.window = { crypto: nodeCrypto, TextEncoder: TextEncoder, TextDecoder: TextDecoder, btoa: btoa, atob: atob };
+    const CR = await import("../app/crypto.js");
+    const newKey = () => nodeCrypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+    const k1 = await newKey(), k2 = await newKey();
+    const tracked = (cipher) => Object.fromEntries(Object.keys(cipher).map((k) => [k, (...a) => { busy++; return cipher[k](...a).finally(() => { busy--; }); }]));
+    const sealed = (server, extra, key, guild) => {
+      const errors = [], rejected = [];
+      const c = client(server, Object.assign({ cipher: tracked(CR.guildCipher(guild || "g1", { current: "k1", keys: { k1: key || k1 } })), onError: (e) => errors.push(e), onReject: (l) => rejected.push(...l) }, extra));
+      c.errors = errors; c.rejected = rejected;
+      return c;
+    };
+    const stored = (server) => JSON.stringify([C.snapshot(server.store), server.store.all("SELECT json FROM log")]);
+    const quest = (server, id) => C.snapshot(server.store).colls.quests.filter((x) => x.id === id)[0];
+    const same = (a, b) => S.deepEqual(strip(a.display()), strip(b.display()));
+
+    const server = makeServer();
+    const A = sealed(server), B = sealed(server);
+    const s = baseState();
+    s.quests = [q("q1", "Secret garden", { by: "u1", vault: null, notes: "hush" }), q("q2", "Second secret", { by: "u1", vault: null })];
+    s.tasks = [{ id: "t1", questId: "q1", what: "Dig quietly", steps: [{ id: "s1", text: "Find a spade" }] }];
+    s.jobs = [{ id: "j1", text: "Private errand" }];
+    s.settings.contact = { name: "Hidden Name", email: "hidden@example.com" };
+    s.settings.brandmark = "data:image/png;base64," + "Q".repeat(Math.ceil(150 * 1024 / 3) * 4);
+    s.hist = { "2026-11-05": [3, 1] };
+    const first = S.docFromState(s, true);
+    A.update(first);
+    A.connect(); B.connect(); await drain();
+    ok(A.status() === "synced" && A.pendingCount() === 0 && !A.rejected.length, "encrypted changes are accepted, a full-size brandmark included");
+    ok(S.deepEqual(strip(B.display()), strip(first)), "another device with the key reads the same data");
+    const text = stored(server);
+    ok(!["Secret", "hush", "Dig quietly", "spade", "Private errand", "Hidden", "hidden@", "QQQQQQQQ", "Sprint"].some((w) => text.indexOf(w) >= 0), "the server stores none of the text, in its data or its log");
+    const q1 = quest(server, "q1");
+    ok(q1.id === "q1" && q1.status === "active" && q1.by === "u1" && q1.vault === null && q1.name.startsWith("e1.k1."), "only ID, status, maker, and an empty vault stay readable");
+    ok(Object.keys(C.snapshot(server.store).root.guild.hist)[0] === "2026-11-05", "root objects keep their shape, so history dates stay readable");
+
+    let doc = A.display(); doc.colls.quests[0].vault = { at: "2026-11-30", why: "removed" }; A.update(doc); await drain();
+    ok(typeof quest(server, "q1").vault === "string" && B.display().colls.quests[0].vault.why === "removed", "a filled vault field is encrypted");
+    doc = A.display(); doc.colls.quests[0].vault = null; A.update(doc); await drain();
+    ok(quest(server, "q1").vault === null && B.display().colls.quests[0].vault === null, "taking a quest out of the Vault stays readable to the server");
+
+    B.sock().drop();
+    doc = A.display(); doc.colls.quests[0].notes = "from A"; doc.colls.quests.reverse(); A.update(doc); await drain();
+    doc = B.display(); doc.colls.quests[0].name = "Renamed by B"; delete doc.colls.tasks[0].steps; doc.root.me.settings.contact.name = "New Name"; B.update(doc);
+    B.wake(); await drain();
+    const merged = B.display().colls.quests.filter((x) => x.id === "q1")[0];
+    ok(same(A, B) && merged.name === "Renamed by B" && merged.notes === "from A" && !B.display().colls.tasks[0].steps, "offline edits, moves, and removed fields merge as before");
+
+    doc = A.display(); doc.colls.quests[0].notes = "v1"; A.update(doc);
+    for (const v of ["v2", "v3", "v4"]) { doc = A.display(); doc.colls.quests[0].notes = v; A.update(doc); }
+    await drain();
+    ok(same(A, B) && B.display().colls.quests[0].notes === "v4" && A.pendingCount() === 0, "edits made while one is being encrypted all arrive, newest last");
+    doc = A.display(); doc.colls.quests[0].notes = "dropped mid-send"; A.update(doc);
+    A.sock().drop(); A.wake(); await drain();
+    ok(same(A, B) && B.display().colls.quests[0].notes === "dropped mid-send" && A.pendingCount() === 0, "a connection lost while encrypting sends again");
+
+    doc = A.display(); doc.colls.quests[0].notes = "x".repeat(400000); A.update(doc); await drain();
+    ok(A.rejected.length === 1 && A.rejected[0].reason === "too_big" && A.display().colls.quests[0].notes === "dropped mid-send", "a refused encrypted change is reported and undone");
+
+    // Each of these must stop the device that meets it, leaving both copies as they were.
+    async function refuses(label, device) {
+      const before = stored(server), shown = JSON.stringify(device.display());
+      const waiting = device.pendingCount();
+      device.connect(); await drain();
+      const stopped = device.errors.join() === "sealed" && device.status() === "offline";
+      device.connect(); device.wake(); await drain();
+      ok(stopped && device.status() === "offline" && device.errors.length === 1 && stored(server) === before && JSON.stringify(device.display()) === shown && device.pendingCount() === waiting, label);
+    }
+    const wrong = sealed(server, {}, k2);
+    doc = wrong.display(); doc.colls.quests = [q("mine")]; wrong.update(doc);
+    await refuses("a wrong key stops syncing, keeps unsent edits, and doesn't retry", wrong);
+    await refuses("the right key for another guild opens nothing", sealed(server, {}, k1, "g2"));
+    const row = (id) => JSON.parse(server.store.all("SELECT json FROM rec WHERE coll = 'quests' AND id = ?", id)[0].json);
+    const put = (id, rec) => server.store.run("UPDATE rec SET json = ? WHERE coll = 'quests' AND id = ?", JSON.stringify(rec), id);
+    const good = row("q2");
+    put("q2", Object.assign({}, good, { name: row("q1").name }));
+    await refuses("a value moved to another record is refused", sealed(server));
+    put("q2", Object.assign({}, good, { notes: good.name }));
+    await refuses("a value moved to another field is refused", sealed(server));
+    put("q2", Object.assign({}, good, { name: "Planted by the server" }));
+    await refuses("an unencrypted value is refused", sealed(server));
+    put("q2", Object.assign({}, good, { vault: { at: "2026-11-30" } }));
+    await refuses("an unencrypted vault entry is refused", sealed(server));
+    put("q2", good);
+
+    const held = JSON.stringify(B.display());
+    const outsider = client(server);
+    outsider.connect(); await drain();
+    doc = outsider.display(); doc.colls.quests.filter((x) => x.id === "q2")[0].name = "Sent without the key"; outsider.update(doc); await drain();
+    ok(B.errors.join() === "sealed" && B.status() === "offline" && JSON.stringify(B.display()) === held, "a connected device stops when an unencrypted change arrives");
+
+    const big = makeServer(), U = sealed(big), many = baseState();
+    for (let i = 0; i < 450; i++) many.tasks.push({ id: "t" + i, what: "Task " + i, quest: "q1" });
+    U.update(S.docFromState(many, true));
+    U.connect(); await drain();
+    const V = sealed(big);
+    V.connect(); await drain();
+    ok(U.pendingCount() === 0 && same(U, V) && V.display().colls.tasks[449].what === "Task 449", "a large encrypted upload goes in several pushes and keeps its order");
   }
 
   console.log(fails ? fails + " failed" : "all passed");

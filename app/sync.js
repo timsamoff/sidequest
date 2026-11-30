@@ -323,6 +323,8 @@ export function createGuildSync(opts) {
   var pending = saved.pending || [], lastN = saved.lastN || 0, display = null;
   var savedN = lastN, baseDirty = false;
   var ws = null, inFlight = 0, awaiting = null, status = "offline", stopped = true, retry = 0, retryTimer = null, pingTimer = null;
+  // With a cipher, only what crosses the connection is encrypted; this copy and its queue stay readable.
+  var cipher = opts.cipher || null, inbox = Promise.resolve(), locked = false;
   var timers = opts.timers || { set: function (f, ms) { return setTimeout(f, ms); }, clear: function (t) { clearTimeout(t); } };
 
   function rebuild() {
@@ -378,16 +380,47 @@ export function createGuildSync(opts) {
       if (ws && !inFlight && !pending.length && status === "syncing") setStatus("synced");
       return;
     }
-    var batch = [], bytes = 0;
-    for (var i = 0; i < pending.length && batch.length < PUSH_MAX && pending[i].n <= savedN; i++) {
-      var item = Object.assign({ n: pending[i].n }, pending[i].change), size = JSON.stringify(item).length;
-      if (batch.length && bytes + size > PUSH_BYTES) break;
-      batch.push(item); bytes += size;
+    var ready = [];
+    for (var i = 0; i < pending.length && ready.length < PUSH_MAX && pending[i].n <= savedN; i++) {
+      ready.push(Object.assign({ n: pending[i].n }, pending[i].change));
     }
-    if (!batch.length) { setStatus("syncing"); return; }
-    inFlight = batch.length;
     setStatus("syncing");
-    if (!send({ t: "push", changes: batch })) inFlight = 0;
+    if (!ready.length) return;
+    // Set before any encrypting, so a newer edit can't replace one that is on its way.
+    inFlight = ready.length;
+    var sock = ws, batch = [], bytes = 0;
+    function sendBatch() {
+      inFlight = batch.length;
+      if (!send({ t: "push", changes: batch })) inFlight = 0;
+    }
+    // Adds one change, or returns false when it would make the push too big.
+    function add(item) {
+      var size = JSON.stringify(item).length;
+      if (batch.length && bytes + size > PUSH_BYTES) return false;
+      batch.push(item); bytes += size;
+      return true;
+    }
+    if (!cipher) {
+      for (var j = 0; j < ready.length && add(ready[j]); j++);
+      sendBatch();
+      return;
+    }
+    function next(k) {
+      if (ws !== sock) return null;
+      if (k >= ready.length) return sendBatch();
+      return cipher.sealChange(ready[k]).then(function (item) {
+        if (ws !== sock) return null;
+        return add(item) ? next(k + 1) : sendBatch();
+      });
+    }
+    next(0).catch(function () { if (ws === sock) lock(); });
+  }
+
+  // A value that can't be sealed or opened stops this guild, so neither copy overwrites the other.
+  function lock() {
+    locked = true;
+    close();
+    if (opts.onError) opts.onError("sealed");
   }
 
   function dropThrough(n) { pending = pending.filter(function (p) { return p.n > n; }); }
@@ -405,10 +438,30 @@ export function createGuildSync(opts) {
     return { mine: mine, theirs: theirs };
   }
 
-  function onMessage(raw) {
+  // A whole message is opened before any of it is applied.
+  function openMessage(msg) {
+    if (msg.t === "snapshot") {
+      return cipher.openSnapshot(msg.root || {}, msg.colls || {}).then(function (doc) { return Object.assign({}, msg, doc); });
+    }
+    if (msg.t !== "changes") return Promise.resolve(msg);
+    return Promise.all((msg.changes || []).map(function (e) {
+      return cipher.openChange(e.change).then(function (c) { return Object.assign({}, e, { change: c }); });
+    })).then(function (list) { return Object.assign({}, msg, { changes: list }); });
+  }
+
+  // Encrypted messages are handled one at a time, in the order they came.
+  function receive(raw, sock) {
     var msg;
     try { msg = JSON.parse(raw); } catch (e) { return; }
     if (!msg || typeof msg !== "object") return;
+    if (!cipher) { onMessage(msg); return; }
+    inbox = inbox.then(function () {
+      if (ws !== sock) return null;
+      return openMessage(msg).then(function (opened) { if (ws === sock) onMessage(opened); }, function () { if (ws === sock) lock(); });
+    }).catch(function (e) { setTimeout(function () { throw e; }); });
+  }
+
+  function onMessage(msg) {
     if (msg.t === "snapshot" || (msg.t === "changes" && msg.ackN !== undefined)) {
       var helloGot = null;
       // The answer to hello: what the server has, and how far it got with this device's numbers.
@@ -472,7 +525,7 @@ export function createGuildSync(opts) {
       send({ t: "hello", proto: SYNC_PROTO, device: device, since: seq === null ? undefined : seq });
       schedulePing();
     };
-    sock.onmessage = function (ev) { if (ws === sock) onMessage(ev.data); };
+    sock.onmessage = function (ev) { if (ws === sock) receive(ev.data, sock); };
     sock.onclose = function (ev) {
       if (ws !== sock) return;
       ws = null; inFlight = 0; awaiting = null;
@@ -498,6 +551,14 @@ export function createGuildSync(opts) {
     open();
   }
 
+  function close() {
+    stopped = true;
+    if (retryTimer) { timers.clear(retryTimer); retryTimer = null; }
+    if (pingTimer) { timers.clear(pingTimer); pingTimer = null; }
+    if (ws) { var s = ws; ws = null; try { s.close(1000, "closed"); } catch (e) { /* already closed */ } }
+    setStatus("offline");
+  }
+
   return {
     update: update,
     push: push,
@@ -506,15 +567,9 @@ export function createGuildSync(opts) {
     status: function () { return status; },
     pendingCount: function () { return pending.length; },
     device: device,
-    connect: function () { stopped = false; open(); },
+    connect: function () { if (locked) return; stopped = false; open(); },
     // Called on focus and on coming back online, so a dropped connection doesn't wait out its backoff.
     wake: function () { if (!stopped && !ws) reconnectNow(); },
-    close: function () {
-      stopped = true;
-      if (retryTimer) { timers.clear(retryTimer); retryTimer = null; }
-      if (pingTimer) { timers.clear(pingTimer); pingTimer = null; }
-      if (ws) { var s = ws; ws = null; try { s.close(1000, "closed"); } catch (e) { /* already closed */ } }
-      setStatus("offline");
-    }
+    close: close
   };
 }

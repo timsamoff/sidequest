@@ -54,6 +54,9 @@ function startEngine(id, saved) {
     onClose: function (code) { if (code === 4001) refreshGuilds(); },
     onStatus: showStatus,
     onReject: function () { notify("A change couldn’t be saved to the server and was undone.", null, "problem"); },
+    onError: function (code) {
+      if (code === "sealed") notify("This guild’s data couldn’t be opened, so syncing is paused. The copy on this device is unchanged.", null, "problem");
+    },
     onPersistError: function () {
       if (warned) return;
       warned = true;
