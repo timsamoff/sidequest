@@ -28,6 +28,9 @@ function wsUrl(id) { return (window.location.protocol === "https:" ? "wss://" : 
 function tagOf(id) { return id === marker.personal ? "" : id; }
 function sharedIds() { return Object.keys(engines).filter(function (id) { return id !== marker.personal; }); }
 function writeMarker() { try { window.localStorage.setItem(ACCOUNT_KEY, JSON.stringify(marker)); } catch (e) { /* no room */ } }
+// Who is signed in is stored with the marker, so the app still knows when it opens offline.
+function userCard(u) { return { id: u.id, username: u.username, name: u.name, email: u.email }; }
+function rememberUser(user) { marker.user = user ? userCard(user) : null; writeMarker(); setAccount({ user: marker.user }); }
 
 function deviceSettings(s) {
   var out = {};
@@ -286,7 +289,7 @@ function takeEngines(local) {
 function bootSignedIn() {
   store = openStore(idbBackend());
   var someoneElse = false;
-  setAccount({ status: "connecting", signOut: signOut });
+  setAccount({ status: "connecting", signOut: signOut, user: marker.user || null });
   return savedGuildIds(store).then(function (ids) {
     return Promise.all(ids.map(function (id) { return loadGuild(store, id).then(function (saved) { return [id, saved]; }); }));
   }).then(function (pairs) {
@@ -297,10 +300,10 @@ function bootSignedIn() {
     return api("/api/me");
   }).then(function (r) {
     var user = r.body && r.body.user;
-    if (r.body && "user" in r.body && !user) { marker.signedOut = true; showStatus(); return null; }
+    if (r.body && "user" in r.body && !user) { marker.signedOut = true; rememberUser(null); showStatus(); return null; }
     if (user && user.id !== marker.userId) { someoneElse = true; otherAccount(); return null; }
     marker.signedOut = false;
-    if (user) setAccount({ user: user });
+    if (user) rememberUser(user);
     return api("/api/guilds").then(function (g) { if (g.ok && g.body && g.body.guilds) { marker.plan = g.body.plan; matchGuilds(g.body.guilds); } });
   }, function () { return null; }).then(function () {
     if (someoneElse) return;
@@ -359,7 +362,7 @@ function firstSignIn(user) {
   return api("/api/guilds").then(function (g) {
     if (!g.ok || !g.body || !g.body.guilds) throw new Error("guilds");
     personal = g.body.guilds.filter(function (x) { return x.personal; })[0];
-    marker = { userId: user.id, personal: personal.id, open: "", guilds: [], plan: g.body.plan, unseen: {} };
+    marker = { userId: user.id, user: userCard(user), personal: personal.id, open: "", guilds: [], plan: g.body.plan, unseen: {} };
     store = openStore(idbBackend());
     return clearAll(store).then(function () {
       startEngine(personal.id, null);

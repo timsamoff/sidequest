@@ -5,6 +5,8 @@
   var page = document.body.getAttribute("data-page");
   var USERNAME_RE = /^[a-zA-Z0-9_.]{3,32}$/;
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  var OFFLINE = "Sidequest couldn’t reach the server. Try again when you’re online.";
+  var WAIT_MS = 15000;
 
   function api(path, body) {
     var opts = { credentials: "same-origin", headers: {} };
@@ -13,6 +15,10 @@
       opts.headers["Content-Type"] = "application/json";
       opts.body = JSON.stringify(body);
     }
+    // Offline fails at once, and a request with no answer is dropped, so a form never stays stuck.
+    if (window.navigator.onLine === false) return Promise.reject(new Error("offline"));
+    var stop = new window.AbortController(), timer = window.setTimeout(function () { stop.abort(); }, WAIT_MS);
+    opts.signal = stop.signal;
     return window.fetch(path, opts).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (data) {
         if (!res.ok) {
@@ -23,8 +29,11 @@
         }
         return data;
       });
-    });
+    }).finally(function () { window.clearTimeout(timer); });
   }
+
+  // No answer, or a server fault, says nothing about what was typed.
+  function unreachable(err) { return !err.status || err.status >= 500; }
 
   function el(tag, attrs, text) {
     var node = document.createElement(tag);
@@ -83,10 +92,10 @@
     api("/api/me").then(function (me) { if (me.user) window.location.replace("account.html"); }).catch(function () {});
   }
 
-  function signOut() {
-    return api("/api/auth/sign-out", {})
-      .catch(function () { /* already signed out */ })
-      .then(function () { window.location.href = "signin.html"; });
+  function signOut(msgId) {
+    return api("/api/auth/sign-out", {}).then(function () { window.location.href = "signin.html"; }, function (err) {
+      say(msgId, tooMany(err) || "Sidequest couldn’t reach the server, so you’re still signed in. Try again when you’re online.", true);
+    });
   }
 
   function tooMany(err) { return err.status === 429 ? "Too many tries. Wait a few minutes, then try again." : ""; }
@@ -107,7 +116,7 @@
         .then(function () { window.location.href = "account.html"; })
         .catch(function (err) {
           busy(form, false);
-          say("formMsg", tooMany(err) || "That username or password isn’t right.", true);
+          say("formMsg", tooMany(err) || (unreachable(err) ? OFFLINE : "That username or password isn’t right."), true);
         });
     });
   }
@@ -131,7 +140,7 @@
           busy(form, false);
           if (err.code === "USERNAME_IS_ALREADY_TAKEN") say("formMsg", "That username is taken. Try another.", true);
           else if (/EXISTS/.test(err.code || "")) say("formMsg", "An account already uses that email. Sign in, or reset your password.", true);
-          else say("formMsg", tooMany(err) || "The account couldn’t be created. Try again.", true);
+          else say("formMsg", tooMany(err) || (unreachable(err) ? OFFLINE : "The account couldn’t be created. Try again."), true);
         });
     });
   }
@@ -145,12 +154,12 @@
       if (!EMAIL_RE.test(addr)) { say("formMsg", "Enter a valid email address.", true); return; }
       busy(form, true);
       api("/api/auth/request-password-reset", { email: addr, redirectTo: "/reset.html" })
-        .catch(function (err) { if (err.status === 429) throw err; })
+        .catch(function (err) { if (err.status === 429 || !err.status) throw err; })
         .then(function () {
           document.getElementById("sentTo").textContent = addr;
           swap("forgotPanel", "sentPanel", "sentHeading");
         })
-        .catch(function (err) { busy(form, false); say("formMsg", tooMany(err), true); });
+        .catch(function (err) { busy(form, false); say("formMsg", tooMany(err) || OFFLINE, true); });
     });
   }
 
@@ -256,14 +265,14 @@
         .then(function () { busy(pwForm, false); });
     });
 
-    document.getElementById("signOutBtn").addEventListener("click", function () { signOut(); });
+    document.getElementById("signOutBtn").addEventListener("click", function () { signOut("signOutMsg"); });
   }
 
   // Admin: accounts and purchases. The server refuses every admin call from anyone who isn't an admin.
   function adminPage() {
     var who = null;
-    document.getElementById("signOutBtn").addEventListener("click", function () { signOut(); });
-    document.getElementById("deniedSignOut").addEventListener("click", function () { signOut(); });
+    document.getElementById("signOutBtn").addEventListener("click", function () { signOut("signOutMsg"); });
+    document.getElementById("deniedSignOut").addEventListener("click", function () { signOut("deniedMsg"); });
     var inviteForm = document.getElementById("inviteForm");
     inviteForm.addEventListener("submit", function (e) {
       e.preventDefault();

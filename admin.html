@@ -108,6 +108,7 @@ gtag('js', new Date());
     <div id="adminDenied" hidden>
       <p>You’re signed in as <strong id="deniedEmail"></strong>, which isn’t an admin account.</p>
       <button class="btn ghost" id="deniedSignOut" type="button">Sign out and switch accounts</button>
+      <p class="formmsg" id="deniedMsg" role="status" aria-live="polite"></p>
     </div>
     <div id="adminBody" hidden>
       <p class="formmsg" id="adminMsg" role="status" aria-live="polite"></p>
@@ -141,6 +142,7 @@ gtag('js', new Date());
         <a class="btn ghost" href="account.html">Your account</a>
         <button class="btn ghost" id="signOutBtn" type="button">Sign out</button>
       </div>
+      <p class="formmsg" id="signOutMsg" role="status" aria-live="polite"></p>
     </div>
     <dialog class="confirm" id="confirmDialog" aria-labelledby="confirmTitle" aria-describedby="confirmText">
       <form method="dialog">
