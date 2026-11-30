@@ -10,13 +10,13 @@ gtag('js', new Date());
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Get started | Sidequest</title>
-<meta name="description" content="Get started with Sidequest in your browser, as an installed app that works offline, or as a Claude artifact or a Muse space. Learn how each version stores your data.">
+<meta name="description" content="Install Sidequest as an app that works offline, or use it in your browser. Learn how your data is saved, and how to sync it across devices.">
 <link rel="canonical" href="https://offware.io/sidequest/get-started.html">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#4F3416" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#4D3428" media="(prefers-color-scheme: dark)">
 <meta property="og:title" content="Get started | Sidequest">
-<meta property="og:description" content="Get started with Sidequest in your browser, as an installed app that works offline, or as a Claude artifact or a Muse space. Learn how each version stores your data.">
+<meta property="og:description" content="Install Sidequest as an app that works offline, or use it in your browser. Learn how your data is saved, and how to sync it across devices.">
 <meta property="og:image" content="https://offware.io/sidequest/assets/sidequest-icon-512.png">
 <meta property="og:url" content="https://offware.io/sidequest/get-started.html">
 <meta property="og:type" content="website">
@@ -27,7 +27,7 @@ gtag('js', new Date());
 <meta property="og:image:alt" content="The Sidequest icon, a branching path with a milestone node.">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Get started | Sidequest">
-<meta name="twitter:description" content="Get started with Sidequest in your browser, as an installed app that works offline, or as a Claude artifact or a Muse space. Learn how each version stores your data.">
+<meta name="twitter:description" content="Install Sidequest as an app that works offline, or use it in your browser. Learn how your data is saved, and how to sync it across devices.">
 <meta name="twitter:image" content="https://offware.io/sidequest/assets/sidequest-icon-512.png">
 <link rel="icon" type="image/svg+xml" href="assets/sidequest-icon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
@@ -89,7 +89,7 @@ gtag('js', new Date());
         <li><a href="features.html">Features</a></li>
         <li><a href="get-started.html" aria-current="page">Get started</a></li>
         <li><a href="import.html">Import</a></li>
-        <li><a href="use-as-app.html">Use as app</a></li>
+        <li><a href="pricing.html">Pricing</a></li>
       </ul>
     </nav>
     <button class="themebtn" id="themeToggle" type="button" hidden></button>
@@ -99,22 +99,16 @@ gtag('js', new Date());
 <div class="pagehead">
   <div class="wrap">
     <h1 id="top-title">Get started</h1>
-    <p>Ready to give it a try? Choose where you want to use Sidequest. You can switch between versions later, but your data won’t move between them automatically. To carry it over, use a backup file (see <a href="#saving">Saving and syncing your data</a>).</p>
+    <p>Ready to give it a try? We recommend installing Sidequest as an app, though it also works right in your browser. Without sync, your data won’t move between browsers or devices automatically. To carry it over, use a backup file (see <a href="#saving">Saving and syncing your data</a>).</p>
   </div>
 </div>
 <section class="section" id="start" aria-labelledby="start-h">
   <div class="wrap">
     <div class="grid ways">
-      <article class="posting way">
-        <h2>Browser</h2>
-        <p><span class="chip pending">No account</span></p>
-        <p>Use <a href="https://sidequest.offware.io/">sidequest.offware.io</a> directly in your browser. No account needed, and your data stays in the browser on that device.</p>
-        <p class="actions"><a class="btn door" href="https://sidequest.offware.io/">Open Sidequest</a></p>
-      </article>
       <article class="posting way pwa">
         <h2>Installed app (PWA)</h2>
-        <p><span class="chip done">Works offline</span></p>
-        <p>Install it from the web version. In a supported browser, open <strong>Options</strong> and choose <strong>Install Sidequest</strong>. It opens in its own window and works offline. On some phones, you’ll need to use your browser’s <strong>Add to Home Screen</strong> option instead. Open Sidequest once while you’re online before you need it offline.</p>
+        <p><span class="chip done">Recommended</span> <span class="chip info">Works offline</span></p>
+        <p>Install it from the web version. In a supported browser, open <strong>Options</strong> and choose <strong>Install Sidequest</strong>. It opens in its own window and works offline. Install it before you add your quests, since some phones keep the installed app’s data apart from the browser’s. On some phones, you’ll need to use your browser’s <strong>Add to Home Screen</strong> option instead. Open Sidequest once while you’re online before you need it offline.</p>
         <details>
           <summary>How you install it depends on the browser</summary>
           <ul>
@@ -126,17 +120,17 @@ gtag('js', new Date());
         </details>
         <p class="actions"><a class="btn door" href="https://sidequest.offware.io/">Open Sidequest</a></p>
       </article>
-      <article class="posting way claude">
-        <h2>Claude</h2>
-        <p><span class="chip active">Saved to your account</span></p>
-        <p>Build Sidequest as a Claude Artifact.</p>
-        <p class="actions"><a class="btn ghost" href="use-as-app.html">Get the prompt</a></p>
+      <article class="posting way">
+        <h2>Browser</h2>
+        <p><span class="chip pending">No account</span></p>
+        <p>Use <a href="https://sidequest.offware.io/">sidequest.offware.io</a> directly in your browser. No account needed, and your data stays in the browser on that device.</p>
+        <p class="actions"><a class="btn ghost" href="https://sidequest.offware.io/">Open Sidequest</a></p>
       </article>
-      <article class="posting way muse">
-        <h2>Muse</h2>
-        <p><span class="chip info">Saved to your account</span></p>
-        <p>Build Sidequest as a Muse space.</p>
-        <p class="actions"><a class="btn ghost" href="use-as-app.html">Get the prompt</a></p>
+      <article class="posting way account">
+        <h2>Account</h2>
+        <p><span class="chip active">Sync and guilds</span></p>
+        <p>Create an account to join a guild. With the paid plan, your quests also sync across your devices.</p>
+        <p class="actions"><a class="btn ghost" href="pricing.html">Compare the plans</a></p>
       </article>
     </div>
   </div>
@@ -155,19 +149,23 @@ gtag('js', new Date());
     <header><h2 id="saving-h">Saving and syncing your data</h2></header>
     <div class="grid two">
       <article class="posting">
-        <h3>Browser and installed app</h3>
-        <p>Your data is saved in your browser on the device you’re using. Nothing is sent anywhere. There are a few things to keep in mind:</p>
+        <h3>On your device</h3>
+        <p>Without the paid plan, your Personal Sidequest is saved in your browser on the device you’re using, and it isn’t sent anywhere. There are a few things to keep in mind:</p>
         <ul>
-          <li>Your data doesn’t sync between devices or browsers.</li>
-          <li>On an iPhone or iPad, the installed app and browser store data separately and don’t sync. Choose one and stick with it. To switch between them, save a backup in one and restore it in the other.</li>
+          <li>Your Personal Sidequest doesn’t sync between devices or browsers.</li>
+          <li>On an iPhone or iPad, the installed app and browser store data separately. Choose one and stick with it. To switch between them, save a backup in one and restore it in the other.</li>
           <li>Clearing your browser data also clears your quests. On an iPhone or iPad, iOS can also clear a website’s saved data after a long time without a visit.</li>
           <li>Use <strong>Save backup</strong> in <strong>Options</strong> to save everything to a file. <strong>Restore backup</strong> loads it back in. If you haven’t made a backup in two weeks, Today will remind you.</li>
         </ul>
       </article>
       <article class="posting">
-        <h3>Claude and Muse</h3>
-        <p>Your data is saved to your signed-in account and is available on any device using that same account. Claude and Muse don’t sync with each other, and neither can access data from the browser version.</p>
-        <p>To move your quests between versions, save a backup in one and restore it in the other.</p>
+        <h3>Synced</h3>
+        <p>With the paid plan, your Personal Sidequest syncs across every device where you’re signed in. Guilds sync for everyone in them, on either plan.</p>
+        <ul>
+          <li data-pending="encryption">Your quests are encrypted on your device before syncing. Access is limited to people authorized to view them, including guild members and anyone with a valid invite or guest link. If both your password and recovery key are lost, your quests can’t be recovered. Account details and guild names aren’t encrypted.</li>
+          <li>You can keep working offline. Your changes sync when you’re back online.</li>
+          <li><strong>Save backup</strong> still works, and it’s worth using.</li>
+        </ul>
       </article>
     </div>
   </div>

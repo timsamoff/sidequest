@@ -273,8 +273,7 @@ main .wrap { container-type: inline-size; }
 
 .way { border-top: 5px solid var(--bar-pending); }
 .way.pwa { border-top-color: var(--bar-done); }
-.way.claude { border-top-color: var(--bar-active); }
-.way.muse { border-top-color: var(--brand-muse); }
+.way.account { border-top-color: var(--bar-active); }
 .way.trello { border-top-color: var(--brand-trello); }
 .way.todoist { border-top-color: var(--brand-todoist); }
 .way .actions { margin-top: var(--space-16); }
@@ -309,7 +308,7 @@ main .wrap { container-type: inline-size; }
 }
 .subhead { margin-top: var(--space-30); }
 
-/* Prompts. */
+/* Fold-outs. */
 details { margin: var(--space-14) 0 var(--space-20); }
 summary {
   display: inline-flex; align-items: center; gap: var(--space-10); cursor: pointer; list-style: none;
@@ -324,13 +323,7 @@ summary::before {
 details[open] > summary::before { transform: translateY(-3px) rotate(45deg); }
 summary:hover { background: color-mix(in srgb, var(--ink) 9%, var(--surface)); }
 details > p:last-child { margin-bottom: 0; }
-pre {
-  margin: var(--space-10) 0 var(--space-12); padding: var(--space-14);
-  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-control);
-  font: var(--text-80)/1.55 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere;
-}
 code { font-family: var(--font-mono); font-size: .92em; }
-.copystatus { margin-left: var(--space-10); font-size: var(--text-sm); color: var(--muted); }
 .section .posting h2 { font-size: var(--text-h3); margin-bottom: var(--space-10); }
 
 /* Split: prose with a screenshot beside it from 56rem. */

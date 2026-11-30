@@ -5,7 +5,7 @@ const common = require("./sentinel-common");
 
 const RULE = "landing-parity";
 // Pages that share the header and footer but are not in the menu.
-const NAVLESS = ["patch-notes.html", "pricing.html", "signin.html", "join.html", "forgot.html", "reset.html", "account.html", "admin.html"];
+const NAVLESS = ["patch-notes.html", "signin.html", "join.html", "forgot.html", "reset.html", "account.html", "admin.html"];
 
 function fail(file, message) {
   return common.violation(RULE, file, null, message);
@@ -82,30 +82,6 @@ function checkThemeColor(pages, tokens) {
   return violations;
 }
 
-function readmeFence(readme, heading) {
-  const at = readme.indexOf(heading);
-  if (at === -1) return null;
-  const open = readme.indexOf("```", at);
-  if (open === -1) return null;
-  const start = readme.indexOf("\n", open) + 1;
-  const close = readme.indexOf("```", start);
-  return close === -1 ? null : readme.slice(start, close);
-}
-
-// Both copyable prompts must equal the README's fenced prompts, ignoring whitespace and HTML escaping.
-function checkPrompts(artifactPage, readme) {
-  const violations = [];
-  [{ id: "claudePrompt", heading: "### Claude" }, { id: "musePrompt", heading: "### Muse" }].forEach(({ id, heading }) => {
-    const codeRe = new RegExp("<code id=\"" + id + "\"[^>]*>([^]*?)</code>");
-    const m = (artifactPage || "").match(codeRe);
-    const fence = readmeFence(readme || "", heading);
-    if (!m) { violations.push(fail("use-as-app.html", `The #${id} block is missing.`)); return; }
-    if (fence === null) { violations.push(fail("README.md", `No fenced prompt under "${heading}".`)); return; }
-    if (squash(decode(m[1])) !== squash(fence)) violations.push(fail("use-as-app.html", `#${id} no longer matches the prompt under "${heading}" in README.md.`));
-  });
-  return violations;
-}
-
 function markedText(source, key) {
   const m = source.match(new RegExp("data-parity=\"" + key + "\"[^>]*>([^]*?)</(?:p|code|figure)>"));
   return m ? squash(decode(m[1].replace(/<[^>]+>/g, ""))) : null;
@@ -137,9 +113,8 @@ function landingViolations(read, files) {
   return [].concat(
     checkSharedBlocks(pages),
     checkThemeColor(pages, read("css/tokens.css")),
-    checkPrompts(pages["use-as-app.html"], readme),
     checkReadmeText(pages, readme)
   );
 }
 
-module.exports = { landingViolations, checkSharedBlocks, checkThemeColor, checkPrompts, checkReadmeText };
+module.exports = { landingViolations, checkSharedBlocks, checkThemeColor, checkReadmeText };

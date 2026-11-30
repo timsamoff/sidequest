@@ -75,21 +75,6 @@
     });
   }
 
-  /* Prompt copy buttons. */
-  Array.prototype.forEach.call(document.querySelectorAll("[data-copy]"), function (b) {
-    var target = document.getElementById(b.getAttribute("data-copy"));
-    var status = b.parentNode.querySelector(".copystatus");
-    if (!target || !navigator.clipboard) return;
-    b.hidden = false;
-    b.addEventListener("click", function () {
-      navigator.clipboard.writeText(target.textContent).then(function () {
-        status.textContent = "Copied.";
-      }, function () {
-        status.textContent = "Couldn’t copy. Select the text and copy it by hand.";
-      });
-    });
-  });
-
   /* Scroll lerp: a mouse wheel eases toward its target instead of jumping. Keyboard, touch, trackpads,
      the scrollbar, and in-page links keep their native behavior, and reduced motion turns it off. */
   var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");

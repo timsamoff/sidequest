@@ -48,6 +48,10 @@ async function api(request, env, url) {
     if (!user.admin) return json({ error: "forbidden" }, 403);
     return adminApi(request, env, url, user);
   }
+  // The pricing page's Buy button. Without a checkout address it falls back to the account page.
+  if (url.pathname === "/api/buy" && request.method === "GET") {
+    return Response.redirect(env.POLAR_CHECKOUT_URL || url.origin + "/account.html", 302);
+  }
   if (url.pathname === "/api/polar/webhook") {
     return request.method === "POST" ? polarWebhook(request, env) : json({ error: "method_not_allowed" }, 405);
   }
