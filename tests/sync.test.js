@@ -390,7 +390,7 @@ async function main() {
     const server = makeServer();
     const A = sealed(server), B = sealed(server);
     const s = baseState();
-    s.quests = [q("q1", "Secret garden", { by: "u1", vault: null, notes: "hush" }), q("q2", "Second secret", { by: "u1", vault: null })];
+    s.quests = [q("q1", "Secret garden", { by: "u1", vault: null, notes: "hush hush" }), q("q2", "Second secret", { by: "u1", vault: null })];
     s.tasks = [{ id: "t1", questId: "q1", what: "Dig quietly", steps: [{ id: "s1", text: "Find a spade" }] }];
     s.jobs = [{ id: "j1", text: "Private errand" }];
     s.settings.contact = { name: "Hidden Name", email: "hidden@example.com" };
@@ -402,7 +402,8 @@ async function main() {
     ok(A.status() === "synced" && A.pendingCount() === 0 && !A.rejected.length, "encrypted changes are accepted, a full-size brandmark included");
     ok(S.deepEqual(strip(B.display()), strip(first)), "another device with the key reads the same data");
     const text = stored(server);
-    ok(!["Secret", "hush", "Dig quietly", "spade", "Private errand", "Hidden", "hidden@", "QQQQQQQQ", "Sprint"].some((w) => text.indexOf(w) >= 0), "the server stores none of the text, in its data or its log");
+    // Short words can turn up by chance in ciphertext, so the ones looked for are long or hold a space.
+    ok(!["Secret", "hush hush", "Dig quietly", "a spade", "Private errand", "Hidden", "hidden@", "QQQQQQQQ", "Sprint"].some((w) => text.indexOf(w) >= 0), "the server stores none of the text, in its data or its log");
     const q1 = quest(server, "q1");
     ok(q1.id === "q1" && q1.status === "active" && q1.by === "u1" && q1.vault === null && q1.name.startsWith("e1.k1."), "only ID, status, maker, and an empty vault stay readable");
     ok(Object.keys(C.snapshot(server.store).root.guild.hist)[0] === "2026-11-05", "root objects keep their shape, so history dates stay readable");
