@@ -43,7 +43,7 @@ function addPurchase(db, orderId, email, userId) {
   }
 }
 
-test("migrations 0005 to 0009 add the admin, username, rate-limit, history, guest link, and refund pieces", () => {
+test("migrations 0005 to 0010 add the admin, username, rate-limit, history, guest link, and refund pieces", () => {
   const db = makeDb();
   const cols = db.raw.prepare('PRAGMA table_info("user")').all().map((c) => c.name);
   for (const c of ["role", "banned", "banReason", "banExpires"]) assert.ok(cols.includes(c), c);
@@ -53,7 +53,7 @@ test("migrations 0005 to 0009 add the admin, username, rate-limit, history, gues
   assert.ok(db.raw.prepare("SELECT name FROM sqlite_master WHERE name = 'user_history'").get());
   assert.ok(db.raw.prepare("SELECT name FROM sqlite_master WHERE name = 'guest_link'").get());
   assert.ok(db.raw.prepare("SELECT name FROM pragma_table_info('purchase')").all().some((c) => c.name === "refunded_amount"));
-  assert.equal(db.raw.prepare("SELECT value FROM meta WHERE key = 'schema'").get().value, "9");
+  assert.equal(db.raw.prepare("SELECT value FROM meta WHERE key = 'schema'").get().value, "10");
 });
 
 test("accountInfo reports plan, purchases, and guilds", async () => {

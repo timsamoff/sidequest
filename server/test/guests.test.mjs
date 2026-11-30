@@ -59,6 +59,8 @@ test("guest links: listed per quest, revoked by their maker or the Guildmaster, 
   await rejects(Q.revokeGuestLink(db, bob, crew.id, a.token, NOW), "not_allowed");
   await Q.revokeGuestLink(db, ann, crew.id, b.token, NOW);
   assert.equal((await Q.guestPage(db, b.token, NOW)).status, "revoked");
+  const gone = db.raw.prepare("SELECT html, title FROM guest_link WHERE token = ?").get(b.token);
+  assert.deepEqual([gone.html, gone.title], ["", ""], "a revoked link keeps no copy");
   await rejects(Q.createGuestLink(db, ann, crew.id, { questId: "q1", html: "x".repeat(Q.MAX_GUEST_HTML + 1) }, NOW), "too_big");
   await G.deleteGuild(db, ann, crew.id);
   assert.equal((await Q.guestPage(db, a.token, NOW)).status, "missing");

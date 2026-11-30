@@ -49,13 +49,13 @@ export async function listGuestLinks(db, user, guildId, questId, now) {
   }));
 }
 
-// The person who made a link, or the Guildmaster, can revoke it.
+// The person who made a link, or the Guildmaster, can revoke it, which erases the stored page.
 export async function revokeGuestLink(db, user, guildId, token, now) {
   const info = await requireMember(db, guildId, user.id);
   const row = await db.prepare("SELECT created_by FROM guest_link WHERE token = ? AND guild_id = ?").bind(String(token || ""), guildId).first();
   if (!row) fail(404, "no_link", "That guest link was not found.");
   if (row.created_by !== user.id && info.role !== "guildmaster") fail(403, "not_allowed", "Only the person who made this link, or the Guildmaster, can revoke it.");
-  await db.prepare("UPDATE guest_link SET revoked_at = ? WHERE token = ?").bind(now, token).run();
+  await db.prepare("UPDATE guest_link SET revoked_at = ?, html = '', title = '' WHERE token = ?").bind(now, token).run();
 }
 
 // The page a guest sees, or why there isn't one.
