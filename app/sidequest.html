@@ -321,7 +321,7 @@ button[data-armed="1"] { border-color: var(--late); color: var(--late); }
 .navlabel { padding: var(--space-14) var(--space-12) var(--space-4); font-size: var(--text-80); color: var(--muted); }
 .syncline { padding: var(--space-8) var(--space-12) var(--space-4); font-size: var(--text-80); color: var(--muted); }
 .syncline button { background: none; border: 0; padding: 0; min-height: 0; color: inherit; font: inherit; cursor: pointer; text-align: left; }
-.syncline a { color: inherit; }
+.setmain .first a { color: inherit; }
 .tab > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Shared card look; each selector still sets its own padding/margin/overflow. */
 .helpitem, .menu, .listbox, .panel, .box, .tlist, .detail, .list, .chartbox, .tablewrap, .range {
@@ -7590,7 +7590,11 @@ function accountSection(root) {
     box.appendChild(acts);
     accountActions(box, guildManager(box));
   } else {
-    box.appendChild(el("p", { "class": "first" }, "Sign in to join guilds. With the paid plan, your Personal Sidequest also syncs across your devices."));
+    var pitch = el("p", { "class": "first" }, "Sign in to join guilds. With the ");
+    // In a new tab, so the app stays open behind the checkout.
+    pitch.appendChild(el("a", { href: "api/buy", target: "_blank", rel: "noopener", title: "Buy the paid plan" }, "paid plan"));
+    pitch.appendChild(document.createTextNode(", your Personal Sidequest also syncs across your devices."));
+    box.appendChild(pitch);
     var a2 = el("div", { "class": "actions" });
     a2.appendChild(el("a", { "class": "btnlink small primary", href: account.signInUrl || "signin.html", title: "Sign in to your account" }, "Sign in"));
     box.appendChild(a2);
@@ -8982,7 +8986,7 @@ function renderChrome() {
     nav.appendChild(pinnedWrap);
   }
   BOTTOM.forEach(function (c) { addTab(nb, c[0], c[1]); });
-  if (account.status) nb.appendChild(syncLine());
+  if (account.status && account.status !== "local") nb.appendChild(syncLine());
   var sbtn = $("searchBtn"), searching = ui.view === "search";
   sbtn.innerHTML = searching ? ICON_CANCEL : ICON_SEARCH;
   sbtn.setAttribute("aria-label", searching ? "Cancel search" : "Search"); sbtn.title = searching ? "Cancel search" : "Search";
@@ -9117,13 +9121,9 @@ function renderAll() {
   renderView();
 }
 var SYNC_TEXT = { device: "On this device", synced: "Synced", syncing: "Syncing…", connecting: "Connecting…", offline: "Offline. Changes are kept here.", signedout: "Signed out. Changes are kept here." };
-// The sync state under the sidebar; signed out on a server copy it offers sign-in instead.
+// The sync state under the sidebar for an account; someone never signed in sees nothing there.
 function syncLine() {
   var wrap = el("div", { "class": "syncline", role: "status" });
-  if (account.status === "local") {
-    wrap.appendChild(el("a", { href: account.signInUrl || "signin.html", title: "Sign in to your account" }, "Sign in"));
-    return wrap;
-  }
   var b = el("button", { type: "button", title: "Account and sync in Options" }, SYNC_TEXT[account.status] || "");
   on(b, "click", function () { go("settings"); });
   wrap.appendChild(b);

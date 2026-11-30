@@ -111,7 +111,7 @@ export function renderChrome() {
     nav.appendChild(pinnedWrap);
   }
   BOTTOM.forEach(function (c) { addTab(nb, c[0], c[1]); });
-  if (account.status) nb.appendChild(syncLine());
+  if (account.status && account.status !== "local") nb.appendChild(syncLine());
   var sbtn = $("searchBtn"), searching = ui.view === "search";
   sbtn.innerHTML = searching ? ICON_CANCEL : ICON_SEARCH;
   sbtn.setAttribute("aria-label", searching ? "Cancel search" : "Search"); sbtn.title = searching ? "Cancel search" : "Search";
@@ -246,13 +246,9 @@ export function renderAll() {
   renderView();
 }
 var SYNC_TEXT = { device: "On this device", synced: "Synced", syncing: "Syncing…", connecting: "Connecting…", offline: "Offline. Changes are kept here.", signedout: "Signed out. Changes are kept here." };
-// The sync state under the sidebar; signed out on a server copy it offers sign-in instead.
+// The sync state under the sidebar for an account; someone never signed in sees nothing there.
 function syncLine() {
   var wrap = el("div", { "class": "syncline", role: "status" });
-  if (account.status === "local") {
-    wrap.appendChild(el("a", { href: account.signInUrl || "signin.html", title: "Sign in to your account" }, "Sign in"));
-    return wrap;
-  }
   var b = el("button", { type: "button", title: "Account and sync in Options" }, SYNC_TEXT[account.status] || "");
   on(b, "click", function () { go("settings"); });
   wrap.appendChild(b);

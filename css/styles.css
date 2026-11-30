@@ -86,7 +86,7 @@ button[data-armed="1"] { border-color: var(--late); color: var(--late); }
 .navlabel { padding: var(--space-14) var(--space-12) var(--space-4); font-size: var(--text-80); color: var(--muted); }
 .syncline { padding: var(--space-8) var(--space-12) var(--space-4); font-size: var(--text-80); color: var(--muted); }
 .syncline button { background: none; border: 0; padding: 0; min-height: 0; color: inherit; font: inherit; cursor: pointer; text-align: left; }
-.syncline a { color: inherit; }
+.setmain .first a { color: inherit; }
 .tab > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Shared card look; each selector still sets its own padding/margin/overflow. */
 .helpitem, .menu, .listbox, .panel, .box, .tlist, .detail, .list, .chartbox, .tablewrap, .range {

@@ -167,7 +167,11 @@ function accountSection(root) {
     box.appendChild(acts);
     accountActions(box, guildManager(box));
   } else {
-    box.appendChild(el("p", { "class": "first" }, "Sign in to join guilds. With the paid plan, your Personal Sidequest also syncs across your devices."));
+    var pitch = el("p", { "class": "first" }, "Sign in to join guilds. With the ");
+    // In a new tab, so the app stays open behind the checkout.
+    pitch.appendChild(el("a", { href: "api/buy", target: "_blank", rel: "noopener", title: "Buy the paid plan" }, "paid plan"));
+    pitch.appendChild(document.createTextNode(", your Personal Sidequest also syncs across your devices."));
+    box.appendChild(pitch);
     var a2 = el("div", { "class": "actions" });
     a2.appendChild(el("a", { "class": "btnlink small primary", href: account.signInUrl || "signin.html", title: "Sign in to your account" }, "Sign in"));
     box.appendChild(a2);
