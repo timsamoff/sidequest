@@ -192,7 +192,7 @@ async function main() {
     const seen = [];
     const A = client(server, { onReject: (list) => seen.push(...list) });
     A.connect(); await drain();
-    let doc = A.display(); doc.colls.quests = [q("big", "x".repeat(140000))]; A.update(doc); await drain();
+    let doc = A.display(); doc.colls.quests = [q("big", "x".repeat(400000))]; A.update(doc); await drain();
     ok(seen.length === 1 && seen[0].reason === "too_big" && (A.display().colls.quests || []).length === 0, "a change the server refuses is reported and undone");
   }
 

@@ -1,7 +1,8 @@
 // The server-ordered change log for one guild: current records plus a numbered log of accepted changes.
 // `store` is { all(sql, ...args), run(sql, ...args), tx(fn) }, so the same code runs in a Durable Object and in node tests.
 
-export const LIMITS = { changesPerPush: 200, changeBytes: 131072, recordBytes: 262144, idLength: 64, pathLength: 8, depth: 12 };
+// The byte limits fit a 150 KB brandmark as base64 text, with room to grow by a third if encrypted.
+export const LIMITS = { changesPerPush: 200, changeBytes: 393216, recordBytes: 393216, idLength: 64, pathLength: 8, depth: 12 };
 const NAME = /^[a-zA-Z][a-zA-Z0-9]{0,31}$/;
 const DEVICE = /^[A-Za-z0-9_-]{8,64}$/;
 const BAD_KEYS = ["__proto__", "constructor", "prototype"];

@@ -133,6 +133,16 @@ test("malformed and dangerous changes are refused", () => {
   assert.equal(C.receive(s, A, new Array(C.LIMITS.changesPerPush + 1).fill({}), CTX, NOW).error, "too_many");
 });
 
+test("the largest brandmark Options accepts can be added and replaced", () => {
+  const s = makeStore();
+  const data = "data:image/svg+xml;base64," + "A".repeat(Math.ceil(150 * 1024 / 3) * 4);
+  const r = C.receive(s, A, [
+    { n: 1, type: "create", coll: "files", id: "brandmark", record: { id: "brandmark", data: data } },
+    { n: 2, type: "set", coll: "files", id: "brandmark", path: ["data"], value: data }
+  ], Object.assign({ personal: true }, CTX), NOW);
+  assert.deepEqual(r.results.map((x) => x.ok), [true, true]);
+});
+
 test("catch up: changes after a known number, a snapshot for a new or stale device", () => {
   const s = makeStore();
   push(s, A, [create("q1"), create("q2"), create("q3")]);
