@@ -411,7 +411,8 @@ function personalOnly(s) { return normalize(stateFromDocs(docsFromState(s, [])["
 function leave(keep, callServer, tag) {
   flushLocal();
   var userId = marker.userId;
-  var signedOut = callServer ? api("/api/auth/sign-out", {}).catch(function () { return null; }) : Promise.resolve();
+  // Nothing is removed unless the server ends the session, or the next load would sign back in.
+  var signedOut = callServer ? api("/api/auth/sign-out", {}).then(function (r) { if (!r.ok) throw new Error("sign-out"); }) : Promise.resolve();
   return signedOut.then(function () {
     var unsent = engines[marker.personal] ? engines[marker.personal].pendingCount() : 0;
     Object.keys(engines).forEach(function (id) { engines[id].close(); });
@@ -425,8 +426,10 @@ function leave(keep, callServer, tag) {
       window.localStorage.removeItem(ACCOUNT_KEY);
       window.localStorage.removeItem(DEVICE_KEY);
     } catch (e) { /* no room */ }
-    return clearAll(store);
-  }).then(function () { window.location.reload(); });
+    return clearAll(store).then(function () { window.location.reload(); });
+  }, function () {
+    notify("Sidequest couldn’t reach the server, so you’re still signed in. Try again when you’re online.", null, "problem");
+  });
 }
 
 function unsentCount() { return Object.keys(engines).reduce(function (n, id) { return n + engines[id].pendingCount(); }, 0); }
@@ -437,7 +440,7 @@ function leaveUnlessUnsent(title, outcome, label, hint, callServer) {
   var n = unsentCount();
   if (!n) { leave(true, callServer, true); return; }
   openModal(title, function (body) {
-    body.appendChild(el("p", { "class": "first" }, n + (n === 1 ? " change hasn’t" : " changes haven’t") + " reached the server yet. " + outcome));
+    body.appendChild(el("p", { "class": "first" }, n + (n === 1 ? " change hasn’t" : " changes haven’t") + " reached the server yet. " + outcome(n === 1)));
     var acts = el("div", { "class": "actions" });
     acts.appendChild(on(el("button", { type: "button", "class": "small", title: "Cancel" }, "Cancel"), "click", closeModal));
     acts.appendChild(on(el("button", { type: "button", "class": "small dangerfill", title: hint }, label), "click", function () { closeModal(); leave(true, callServer, true); }));
@@ -445,11 +448,15 @@ function leaveUnlessUnsent(title, outcome, label, hint, callServer) {
   });
 }
 
-function signOut() { leaveUnlessUnsent("Sign out?", "Changes in shared guilds are lost if you sign out now.", "Sign out", "Sign out on this device", true); }
+function signOut() {
+  leaveUnlessUnsent("Sign out?", function () { return "Changes in shared guilds are lost if you sign out now."; }, "Sign out", "Sign out on this device", true);
+}
 
 // The browser is signed in as someone else: this device's synced data belongs to the earlier account.
 function otherAccount() {
-  leaveUnlessUnsent("Signed in as a different account", "They were made in another account, and its shared guild changes are lost if you continue. To send them, sign in to that account again.", "Continue", "Continue with this account", false);
+  leaveUnlessUnsent("Signed in as a different account", function (one) {
+    return (one ? "It was" : "They were") + " made while signed in to another account, and its unsynced guild changes will be lost if you continue. To sync " + (one ? "it" : "them") + ", sign in to that account again.";
+  }, "Continue", "Continue with this account", false);
 }
 
 // An invite link (/join/<token>) arrives as ?invite=; it is kept until it's handled, so signing in first doesn't lose it.
