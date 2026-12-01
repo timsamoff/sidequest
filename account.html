@@ -105,11 +105,11 @@
           <h2>Plan</h2>
           <p><span class="chip" id="planChip"></span></p>
           <div id="planFree" hidden>
-            <p>The paid plan is a one-time $5.99 purchase that syncs your Personal Sidequest across your devices, lets you create guilds and invite people, and lets you join more than one guild. The paid plan is linked to your account’s email, so use that address at checkout.</p>
+            <p>The paid plan is a one-time $5.99 purchase that syncs your Personal Sidequest across your devices, lets you create guilds and invite other adventurers, and lets you join more than one guild.</p>
             <a class="btn door" id="buyLink" href="#" hidden>Buy Sidequest</a>
           </div>
           <div id="planPaid" hidden>
-            <p>Thanks for supporting Sidequest.</p>
+            <p>Thanks for keeping the adventure going!</p>
           </div>
           <div id="purchaseBlock" hidden>
             <h3>Purchases</h3>
@@ -117,7 +117,10 @@
           </div>
           <div class="cta-row tight">
             <a class="btn door" href="./">Launch Sidequest</a>
+            <button class="btn ghost" id="signOutBtn" type="button">Sign out</button>
+            <a class="btn ghost" id="adminLink" href="admin.html" hidden>Admin</a>
           </div>
+          <p class="formmsg" id="signOutMsg" role="status" aria-live="polite"></p>
         </article>
       </div>
       <div class="grid two">
@@ -164,11 +167,6 @@
           </form>
         </article>
       </div>
-      <div class="cta-row">
-        <button class="btn ghost" id="signOutBtn" type="button">Sign out</button>
-        <a class="btn ghost" id="adminLink" href="admin.html" hidden>Admin</a>
-      </div>
-      <p class="formmsg" id="signOutMsg" role="status" aria-live="polite"></p>
     </div>
   </div>
 </section>
