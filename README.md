@@ -4,6 +4,8 @@
 
 A lightweight project planner for juggling several projects.
 
+> This repository holds the free, public 1.4 line of Sidequest. It stays open for minor updates. Later versions are developed in a private repository, so they won't appear here. For the current, supported version, follow the link below to the website.
+
 🔗 [offware.io/sidequest](https://offware.io/sidequest/)
 
 ## The perfect project management system... for me. And maybe you'll like it too!
