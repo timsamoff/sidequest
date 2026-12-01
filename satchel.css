@@ -288,6 +288,12 @@ main .wrap { container-type: inline-size; }
 .way summary:focus-visible { outline-offset: -3px; }
 .way details > ul { margin: var(--space-4) var(--space-20) 0 var(--space-20); padding-left: var(--space-18); }
 .postlink { display: inline-block; margin-top: var(--space-12); font-weight: 600; }
+.posting table { width: 100%; border-collapse: collapse; margin: 0 0 var(--space-14); }
+.posting th, .posting td { text-align: left; vertical-align: top; padding: var(--space-8) var(--space-10) var(--space-8) 0; border-bottom: 1px solid var(--line); }
+.posting :is(table, ul):last-child { margin-bottom: 0; }
+.posting table + p { margin-top: var(--space-14); }
+.posting p + ul { margin-bottom: var(--space-14); }
+.posting p + ul:last-child { margin-bottom: 0; }
 
 
 .chip {

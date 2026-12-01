@@ -100,6 +100,10 @@ function buildSfxDataUris() {
   return map;
 }
 
+// The single file can't carry the font files, so it asks Google for them.
+var FONTS_LOCAL = '<link rel="stylesheet" href="../assets/fonts/fonts.css">';
+var FONTS_HOSTED = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=IM+Fell+English&family=Alegreya+Sans:wght@400;500;700&display=swap">';
+
 function build() {
   var htmlPath = path.join(APP_DIR, "index.html");
   var html = fs.readFileSync(htmlPath, "utf8");
@@ -152,8 +156,10 @@ function build() {
   }
 
   var faviconDataUri = buildFaviconDataUri(html);
+  if (html.indexOf(FONTS_LOCAL) === -1) throw new Error("build-artifact: index.html no longer links fonts.css the expected way.");
 
   var out = html
+    .replace(FONTS_LOCAL, function () { return FONTS_HOSTED; })
     .replace(
       /<link rel="icon" type="image\/svg\+xml" href="\.\.\/assets\/sidequest-icon\.svg">\s*\n<link rel="icon" type="image\/png" sizes="32x32" href="\.\.\/assets\/favicon-32\.png">\s*\n<link rel="apple-touch-icon" href="\.\.\/assets\/apple-touch-icon\.png">\s*\n<link rel="manifest" href="manifest\.json">/,
       function () { return '<link rel="icon" type="image/svg+xml" href="' + faviconDataUri + '">'; }

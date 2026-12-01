@@ -2646,7 +2646,10 @@ async function exportClick(k, projectName) {
   // The Muse prompt in the main README carries the app's Google Fonts link; the two must not drift apart
   const hrefOf = (text) => { const i = text.indexOf('href="https://fonts.googleapis.com'); return i < 0 ? null : text.slice(i + 6, text.indexOf('"', i + 6)); };
   const museReadme = fs.readFileSync(path.join(__dirname, "..", "README.md"), "utf8");
-  ok(!!hrefOf(html) && hrefOf(museReadme) === hrefOf(html), "the Muse prompt's Google Fonts link is the same one index.html loads");
+  const single = fs.readFileSync(path.join(__dirname, "..", "app", "sidequest.html"), "utf8");
+  ok(!!hrefOf(single) && hrefOf(museReadme) === hrefOf(single), "the Muse prompt's Google Fonts link is the same one the single-file build loads");
+  const faces = fs.readFileSync(path.join(__dirname, "..", "assets", "fonts", "fonts.css"), "utf8").match(/[a-z0-9-]+\.woff2/g) || [];
+  ok(!hrefOf(html) && faces.length > 0 && faces.every((f) => fs.existsSync(path.join(__dirname, "..", "assets", "fonts", f))), "index.html serves its typefaces itself, and every file fonts.css names exists");
 }
 {
   // Gathering dust: an active quest nobody has touched for the chosen number of days

@@ -26,7 +26,7 @@
 <link rel="icon" type="image/svg+xml" href="assets/sidequest-icon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=IM+Fell+English&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="assets/fonts/fonts.css">
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/leather.css">
 <link rel="stylesheet" href="satchel.css">
@@ -93,9 +93,182 @@
 <div class="pagehead">
   <div class="wrap">
     <h1 id="top-title">Privacy policy</h1>
-    <p data-pending="privacy">Sidequest’s privacy policy is being rewritten to cover accounts and sync. Questions? Email <a href="mailto:sidequest@offware.io">sidequest@offware.io</a>.</p>
+    <p>Sidequest is made by Tim Samoff under the name offWare (“we” on this page). You can use Sidequest without an account, and your quests stay on your device. If you create an account, some information is stored on a server so that sign-in, guilds, sync, and purchases can work. This page explains what is stored, who can see it, how long it’s kept, and how to remove it.</p>
+    <p data-pending="privacy">Effective [publication date].</p>
   </div>
 </div>
+<section class="section" aria-labelledby="top-title">
+  <div class="wrap">
+    <div class="grid stack">
+      <article class="posting">
+        <h2>Using Sidequest without an account</h2>
+        <ul>
+          <li><strong>Your quests</strong> are stored in your browser on your device. They aren’t uploaded. Clearing your browser’s site data erases them, so use <strong>Save backup</strong> in <strong>Options</strong> to keep a copy.</li>
+          <li><strong>Imports and backups</strong> are read on your device.</li>
+          <li><strong>Build a quest with AI</strong> gives you a prompt to copy. Sidequest doesn’t send anything to an AI service. Whatever you type into one is covered by that service’s privacy policy.</li>
+        </ul>
+      </article>
+      <article class="posting">
+        <h2>Accounts</h2>
+        <p>When you create an account, Sidequest stores:</p>
+        <ul>
+          <li>Your username, email address, and display name, if you add one.</li>
+          <li>Your password, stored only as a salted hash.</li>
+          <li>A record of each sign-in session, including your IP address and browser type.</li>
+          <li>Earlier usernames, display names, and email addresses, if you change them.</li>
+          <li>Your plan and your purchases.</li>
+        </ul>
+        <p>IP addresses are also recorded to limit repeated attempts at signing in and other actions.</p>
+        <p>A username, email address, and password are required for an account. Without them we can’t create one, but you can still use Sidequest on your device.</p>
+      </article>
+      <article class="posting">
+        <h2>What syncs</h2>
+        <table>
+          <thead><tr><th scope="col">Quests</th><th scope="col">Free account</th><th scope="col">Paid account</th></tr></thead>
+          <tbody>
+            <tr><td>Personal Sidequest</td><td>Stays on your device</td><td>Syncs through the server</td></tr>
+            <tr><td>Guilds you belong to</td><td>Sync through the server</td><td>Sync through the server</td></tr>
+          </tbody>
+        </table>
+        <p>Your Personal Sidequest includes your quests, ideas, errands, options, Calling card, and brandmark.</p>
+        <p>If you move from the paid plan to the free plan, syncing stops. We keep the copy on the server for 12 months and then erase it, unless you pay again or delete your account first.</p>
+        <p>The server keeps a history of changes so your devices can stay in step. Something you delete can remain in that history for up to 30 days.</p>
+        <p>After you sign in, your devices also keep a copy so you can work offline. Signing out leaves your Personal Sidequest on that device and removes shared guilds. Keep that in mind on a shared computer.</p>
+      </article>
+      <article class="posting" data-pending="encryption">
+        <h2>Encryption</h2>
+        <p>Your quests are encrypted on your device before syncing. Only authorized people can access them, including guild members and anyone with a valid invite or guest link. If you lose both your password and recovery key, your quests can’t be recovered.</p>
+        <p>Some details aren’t encrypted, because the server needs them to work:</p>
+        <ul>
+          <li>Usernames, display names, and email addresses.</li>
+          <li>Guild names, colors, members, and roles.</li>
+          <li>Your plan and purchases.</li>
+          <li>Each synced quest’s status, who made it, and whether it’s in the Vault.</li>
+          <li>Record IDs, order, counts, sizes, times, field names, and history dates.</li>
+        </ul>
+        <p>Encryption has limits. The server delivers the web app’s code, so a compromised server could deliver code that captures your password or key. Sidequest doesn’t encrypt the copies stored on your devices, your backups, or your exports.</p>
+      </article>
+      <article class="posting">
+        <h2>What other people can see</h2>
+        <p><strong>Guild members</strong> can see everything in the guild’s quests, including notes, assignees, and any Quest giver details, such as a client’s contact information and the Bounty. They also see each other’s display names. A person without a display name appears by username. Your Personal Sidequest isn’t visible to anyone else in a guild.</p>
+        <p><strong>The Guildmaster</strong> can also see members’ email addresses, remove members, delete the guild’s quests, and transfer the role to another member.</p>
+        <p><strong>Anyone with an invite link</strong> can see the guild’s name and the Guildmaster’s name, and can join while the link works. When you leave a guild or are removed from it, its quests are removed from your devices the next time they connect. Copies you exported are yours to manage.</p>
+        <p><strong>Anyone with a guest link</strong> can read the copy of the quest you shared, with the sections you chose. The Bounty is never included. A link can expire or be revoked, which stops it from working and erases the stored copy.</p>
+        <p><strong>offWare</strong> runs Sidequest, and its admin tools show account details, sign-in activity, purchases, and guild names and members. We can correct account details, send password resets, change plans, and transfer a guild to another member. We can’t read your encrypted quests.</p>
+        <p>If you add information about other people, such as a client’s contact details or a teammate’s name, make sure you’re allowed to store and share it.</p>
+      </article>
+      <article class="posting">
+        <h2>Cookies and browser storage</h2>
+        <p>Signing in sets a cookie that keeps you signed in. Sidequest also uses your browser’s storage to hold your quests and settings, and to keep a copy of the app so it works offline. Sidequest needs these to work. It doesn’t use them for advertising or tracking.</p>
+      </article>
+      <article class="posting">
+        <h2>Website measurement</h2>
+        <p>We use Cloudflare Web Analytics to see how the website is used. It reports the pages visited, the page that led there, your country, your browser and device type, and how quickly pages load. Cloudflare says it doesn’t collect or use visitors’ personal data for this. It receives your IP address along with each request. The app and the account pages don’t use it.</p>
+        <p>Your browser’s tracking protection or a content blocker will stop it. Sidequest works the same either way.</p>
+      </article>
+      <article class="posting">
+        <h2>Other companies</h2>
+        <p>These companies handle information for Sidequest:</p>
+        <ul>
+          <li><strong>Cloudflare</strong> hosts Sidequest, stores its server data, and measures website visits. It processes your IP address and request details.</li>
+          <li><strong>Polar</strong> handles payments as the merchant of record, under its privacy policy. Sidequest receives your email address, the order number, the amount, and whether it was refunded. It never receives your card details.</li>
+          <li><strong>Brevo</strong> delivers Sidequest’s email, such as password resets, purchase and refund notices, invitations, and account messages.</li>
+          <li><strong>Google</strong> hosts the inbox where we read your email.</li>
+        </ul>
+        <p>We don’t sell your information, and we don’t share it for advertising. We may disclose information if the law requires it, or to protect Sidequest and the people who use it from fraud or abuse.</p>
+      </article>
+      <article class="posting">
+        <h2>Links to other sites</h2>
+        <p>The Support button takes you to PayPal, and the license link takes you to GitHub. Both services have their own privacy policies.</p>
+      </article>
+      <article class="posting">
+        <h2>How long information is kept</h2>
+        <table>
+          <thead><tr><th scope="col">Information</th><th scope="col">How long</th></tr></thead>
+          <tbody>
+            <tr><td>Your account, plan, guilds, and synced quests</td><td>Until you delete them or your account</td></tr>
+            <tr><td>History of synced changes</td><td>30 days</td></tr>
+            <tr><td>Personal Sidequest on the server after the paid plan ends</td><td>12 months</td></tr>
+            <tr><td>Copy behind a guest link</td><td>Until the link expires or is revoked</td></tr>
+            <tr><td>Records used to limit repeated attempts</td><td>1 day</td></tr>
+            <tr><td>Password reset links</td><td>Erased within a day after they expire</td></tr>
+            <tr><td>Sign-in records</td><td>30 days after the sign-in expires</td></tr>
+            <tr><td>Earlier usernames, display names, and email addresses</td><td>1 year</td></tr>
+            <tr><td>Server logs</td><td>Up to 7 days</td></tr>
+            <tr><td>Purchase records</td><td>7 years</td></tr>
+            <tr><td>Email you send us</td><td>As long as we need it to answer you and follow up</td></tr>
+          </tbody>
+        </table>
+        <p>Cloudflare keeps recovery copies of the databases for up to 30 days, so something erased can remain in them that long.</p>
+      </article>
+      <article class="posting">
+        <h2>Your choices</h2>
+        <ul>
+          <li><strong>Export:</strong> choose <strong>Export my data</strong> in <strong>Options</strong> to save a copy of what your device holds for your account.</li>
+          <li><strong>Correct:</strong> change your username, display name, email address, or password on your account page.</li>
+          <li><strong>Delete:</strong> choose <strong>Delete account</strong> in <strong>Options</strong>. This removes your sign-in, sessions, plan, account history, Personal Sidequest on the server, your guest links and invites, and your guild memberships. You decide whether each guild you lead is transferred or deleted. Quests you added to a guild that continues stay in that guild, and your name can remain where you were assigned.</li>
+          <li><strong>Purchases:</strong> purchase records, including the email address used, are kept after an account is deleted.</li>
+        </ul>
+        <p>Wherever you live, you can email <a href="mailto:sidequest@offware.io">sidequest@offware.io</a> to ask for a copy of your information, to correct it, or to delete it. We may ask you to confirm the request from your account’s email address. We’ll answer within one month.</p>
+      </article>
+      <article class="posting">
+        <h2>Where information is processed</h2>
+        <p>We’re in the United States. The companies listed above process information in the United States, the European Union, and other countries, which may protect it differently from the place you live. Where the law requires safeguards for those transfers, they include the European Commission’s Standard Contractual Clauses and the Data Privacy Framework. Email us to ask about them.</p>
+      </article>
+      <article class="posting">
+        <h2>European Economic Area, United Kingdom, and Switzerland</h2>
+        <p>Tim Samoff, who works under the name offWare, is the controller of the information described on this page. We rely on these legal bases:</p>
+        <table>
+          <thead><tr><th scope="col">Why we use information</th><th scope="col">Legal basis</th></tr></thead>
+          <tbody>
+            <tr><td>Running your account, sync, guilds, invites, and guest links</td><td>Performing our contract with you</td></tr>
+            <tr><td>Providing the paid plan and handling refunds</td><td>Performing our contract with you</td></tr>
+            <tr><td>Sending email about your account, purchases, and invitations</td><td>Performing our contract with you</td></tr>
+            <tr><td>Keeping purchase records</td><td>Legal obligations, and our legitimate interest in keeping accounts</td></tr>
+            <tr><td>Protecting accounts with sign-in records, attempt limits, account history, and server logs</td><td>Our legitimate interest in security and preventing abuse</td></tr>
+            <tr><td>Measuring website visits</td><td>Our legitimate interest in knowing which pages are useful</td></tr>
+            <tr><td>Answering your email</td><td>Our legitimate interest in replying</td></tr>
+          </tbody>
+        </table>
+        <p>You have the right to:</p>
+        <ul>
+          <li>See the information we hold about you and get a copy.</li>
+          <li>Correct it.</li>
+          <li>Delete it.</li>
+          <li>Restrict how we use it.</li>
+          <li>Object to uses based on our legitimate interests.</li>
+          <li>Receive information you gave us in a format you can move elsewhere.</li>
+        </ul>
+        <p>We don’t make decisions about you by automated means that have legal or similarly significant effects.</p>
+        <p><strong>Complaints:</strong> email us with what happened. We’ll acknowledge your complaint within 30 days, look into it, and tell you the outcome. You can also complain to a data protection authority: <a href="https://www.edpb.europa.eu/about-edpb/about-edpb/members_en">your national authority</a> in the European Economic Area, the <a href="https://ico.org.uk">Information Commissioner’s Office</a> in the United Kingdom, or the <a href="https://www.edoeb.admin.ch">Federal Data Protection and Information Commissioner</a> in Switzerland.</p>
+      </article>
+      <article class="posting">
+        <h2>California</h2>
+        <p>This section adds to the rest of the page for people in California.</p>
+        <ul>
+          <li><strong>What we collect:</strong> identifiers (username, display name, email address, and IP address), purchase records, activity on Sidequest (sign-ins, browser type, and pages visited), and the quests you sync, which are encrypted.</li>
+          <li><strong>Who receives it:</strong> the companies listed under Other companies, and the people you choose to share with.</li>
+          <li><strong>Review and changes:</strong> see Your choices.</li>
+          <li><strong>Selling and sharing:</strong> we don’t sell personal information or share it for advertising across sites.</li>
+          <li><strong>Do Not Track:</strong> Sidequest doesn’t track you across other websites, so it behaves the same whether or not your browser sends a Do Not Track or Global Privacy Control signal.</li>
+          <li><strong>Other parties:</strong> Sidequest doesn’t let advertising or tracking companies collect information about your activity over time or across websites.</li>
+        </ul>
+      </article>
+      <article class="posting">
+        <h2>Children</h2>
+        <p>Sidequest accounts aren’t intended for children under 13, or under 16 where that’s the age for agreeing to online services. If you believe a child has created an account, email us and we’ll delete it.</p>
+      </article>
+      <article class="posting">
+        <h2>Changes</h2>
+        <p>If this policy changes, we’ll update the date at the top. If a change affects what we collect or who receives it, we’ll email account holders before it takes effect. Any new feature that sends data elsewhere will be documented here before release.</p>
+      </article>
+      <article class="posting">
+        <h2>Contact</h2>
+        <p>Questions about privacy? Email Tim Samoff at offWare: <a href="mailto:sidequest@offware.io">sidequest@offware.io</a>. Cloudflare forwards your message to our inbox, which Google hosts.</p>
+      </article>
+    </div>
+  </div>
+</section>
 </main>
 <footer class="band footband">
   <div class="wrap footrow">
