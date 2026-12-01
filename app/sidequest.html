@@ -7580,7 +7580,7 @@ function accountSection(root) {
   root.appendChild(el("h2", { "class": "first" }, "Account"));
   var box = el("div", { "class": "box", style: "margin-top:10px" });
   if (account.user) {
-    var how = account.personalSync ? "Your quests sync to every device where you sign in."
+    var how = account.personalSync ? "Your quests sync across all your signed-in devices."
       : account.plan === "paid" ? "Your Personal Sidequest isn’t syncing yet. Reload the page to choose what to keep."
         : "Your Personal Sidequest stays on this device. Guilds you join sync across your devices.";
     box.appendChild(el("p", { "class": "first" }, "Signed in as " + (account.user.username || account.user.name || account.user.email) + ". " + how));
