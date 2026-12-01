@@ -168,10 +168,9 @@ function build() {
       function () { return "<script>\n" + bundledScript + "</script>"; }
     );
 
-  // A published artifact sits at a private URL, so the page's analytics snippet and its search and social metadata are dropped from the head.
+  // A published artifact sits at a private URL, so search and social metadata are dropped and analytics is refused.
   var headEnd = out.indexOf("</head>");
   var head = out.slice(0, headEnd)
-    .replace(/<script async src="https:\/\/www\.googletagmanager\.com[^>]*><\/script>\s*<script>[^]*?<\/script>\s*/, "")
     .replace(/<meta (?:property="og:|name="twitter:|name="description")[^>]*>\s*/g, "")
     .replace(/<link rel="canonical"[^>]*>\s*/g, "")
     .replace("<title>HQ | Sidequest</title>", "<title>Sidequest</title>")
