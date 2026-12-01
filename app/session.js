@@ -328,12 +328,12 @@ function flushLocal() {
 var ORDER = ["signedout", "offline", "connecting", "syncing", "synced"];
 function showStatus() {
   var live = Object.keys(engines).filter(function (id) { return !engines[id].local; });
-  var worst = live.length ? "synced" : "device";
-  live.forEach(function (id) { var s = engines[id].status(); if (ORDER.indexOf(s) < ORDER.indexOf(worst)) worst = s; });
-  var now = marker && marker.signedOut ? "signedout" : worst;
-  if (now === showStatus.last) return;
-  showStatus.last = now;
-  setAccount({ status: now });
+  var worst = live.length ? "synced" : "device", each = {};
+  live.forEach(function (id) { var s = each[id] = engines[id].status(); if (ORDER.indexOf(s) < ORDER.indexOf(worst)) worst = s; });
+  var now = marker && marker.signedOut ? "signedout" : worst, seen = now + JSON.stringify(each);
+  if (seen === showStatus.last) return;
+  showStatus.last = seen;
+  setAccount({ status: now, guildStatus: each });
   if (!joining) renderChrome();
 }
 

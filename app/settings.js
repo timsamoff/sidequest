@@ -154,7 +154,7 @@ export function triggerInstall() {
 // The Account box, shown only on a copy served with the sync server. Returns whether it was drawn.
 function accountSection(root) {
   if (!account.status) return false;
-  root.appendChild(el("h2", { "class": "setmain-head" }, "Account"));
+  root.appendChild(el("h2", { "class": "first" }, "Account"));
   var box = el("div", { "class": "box", style: "margin-top:10px" });
   if (account.user) {
     var how = account.personalSync ? "Your quests sync to every device where you sign in."
@@ -187,7 +187,8 @@ export function renderSettings(page) {
   var side = el("aside", { "class": "setside" });
   var root = el("div", { "class": "setmain" });
   split.appendChild(side); split.appendChild(root); page.appendChild(split);
-  side.appendChild(withHelp(el("h2", { "class": "first" }, "Calling card"), "calling-card", "Calling card"));
+  var hasAccount = accountSection(side);
+  side.appendChild(withHelp(el("h2", hasAccount ? null : { "class": "first" }, "Calling card"), "calling-card", "Calling card"));
   var contactBox = el("div");
   var cg = el("div", { "class": "setgrid" });
   function cfield(key, id, label, type, full) {
@@ -226,8 +227,7 @@ export function renderSettings(page) {
   side.appendChild(collapsibleSection("contact", function () { var c = callingCard(viewGuild()); return [c.company, c.name].filter(Boolean).join(" · "); }, contactBox, "Add your contact details"));
 
   var msg = el("p", { "class": "msg schedulesmsg", role: "status", "aria-live": "polite" });
-  var hasAccount = accountSection(root);
-  root.appendChild(el("h2", hasAccount ? null : { "class": "setmain-head" }, "Schedule defaults"));
+  root.appendChild(el("h2", { "class": "setmain-head" }, "Schedule defaults"));
   // The open guild's schedule, block word, WIP limit, and Bin duration; All guilds shows them without editing.
   var gv = guildValues(viewGuild()), locked = allGuildsOpen() || !leadsGuild(viewGuild());
   var lockNote = allGuildsOpen() ? "Open a guild to change these." : "Set by " + (guildmasterOf(viewGuild()) || "the Guildmaster") + ", the Guildmaster of " + guildNameOf(viewGuild()) + ".";

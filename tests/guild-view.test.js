@@ -140,6 +140,15 @@ async function main() {
   (await import("../app/guilds-ui.js?run=" + counter)).newGuildDialog();
   ok(/paid plan/.test(doc.getElementById("modalBody").textContent), "Add guild on a free plan points to the paid plan");
   D.closeModal();
+  // Without Personal Sidequest sync, the sidebar line follows the open guild.
+  const line = (open, extra) => { G.setAccount(extra || {}); G.setGuildView(open); A.renderChrome(); return (doc.querySelector("#navBottom .syncline") || {}).textContent; };
+  ok(line("", { status: "synced", personalSync: false, guildStatus: { work: "synced" } }) === "On this device", "a free Personal Sidequest says it stays on this device");
+  ok(line("work") === "Synced" && line(G.ALL_GUILDS) === "Guilds synced", "a shared guild and All guilds say what is syncing");
+  const down = { status: "offline", guildStatus: { work: "synced", club: "offline" } };
+  ok(line("work", down) === "Synced" && /^Offline/.test(line("club")) && /^Offline/.test(line(G.ALL_GUILDS)), "each guild shows its connection, and All guilds the worst one");
+  ok(/^Signed out/.test(line("", { status: "signedout" })), "an ended sign-in says so in every view");
+  ok(line("", { status: "synced", personalSync: true }) === "Synced", "a syncing Personal Sidequest keeps the one status");
+  G.setAccount({ status: "", personalSync: false, guildStatus: {} });
   // Protections against the wrong guild, Copy, Move, and opening a quest from another guild.
   const Dg = await import("../app/dialogs.js?run=" + counter), Lf = L;
   G.setAccount({ user: { id: "u1" }, switchGuild: (t) => { switched.push(t); G.setGuildView(t); } });

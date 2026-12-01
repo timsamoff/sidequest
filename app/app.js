@@ -1,5 +1,5 @@
 import { state, ui, save, changed, autoVault, purgeBin, APP_NAME, APP_VERSION, loadFromDbIfAvailable, checkForAppUpdate, pickAffirmation, savesHeld } from "./state.js";
-import { account, guildOf, showsQuest, multiGuild, openGuild } from "./guild-view.js";
+import { account, guildOf, showsQuest, multiGuild, openGuild, ALL_GUILDS } from "./guild-view.js";
 import { renderGuildChrome, wireGuildSwitcher, guildLabel, guildByTag, guildColor } from "./guilds-ui.js";
 import { CORE, BOTTOM, isCore, validPage, pageTitle, findAnyTask, findQuest, isLooseIssue, lateTasks, questNameTaken } from "./model.js";
 import { $, el, on, focusKey, setFocusKey, scrollTop, scrollToRow, notify, editInline, playSfx, inClaude, isStandalone, isNarrow, NARROW_QUERY } from "./dom.js";
@@ -246,10 +246,18 @@ export function renderAll() {
   renderView();
 }
 var SYNC_TEXT = { device: "On this device", synced: "Synced", syncing: "Syncing…", connecting: "Connecting…", offline: "Offline. Changes are kept here.", signedout: "Signed out. Changes are kept here." };
+// Without Personal Sidequest sync, the line speaks for the open guild only.
+function syncText() {
+  var s = account.status;
+  if (account.personalSync || s === "device" || s === "signedout") return SYNC_TEXT[s] || "";
+  var open = openGuild();
+  if (open === ALL_GUILDS) return s === "synced" ? "Guilds synced" : SYNC_TEXT[s] || "";
+  return SYNC_TEXT[open ? (account.guildStatus || {})[open] || s : "device"];
+}
 // The sync state under the sidebar for an account; someone never signed in sees nothing there.
 function syncLine() {
   var wrap = el("div", { "class": "syncline", role: "status" });
-  var b = el("button", { type: "button", title: "Account and sync in Options" }, SYNC_TEXT[account.status] || "");
+  var b = el("button", { type: "button", title: "Account and sync in Options" }, syncText());
   on(b, "click", function () { go("settings"); });
   wrap.appendChild(b);
   return wrap;
