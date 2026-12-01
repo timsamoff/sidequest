@@ -482,9 +482,10 @@ export function renderWorkshop(root) {
   ps.forEach(function (p) {
     var li = el("li", { "class": "posting", style: pinStyle(p.pin) }), row = el("div", { "class": "crow oneline" });
     var nm = el("div", { style: "flex:1 1 200px" });
-    var link = el("button", { type: "button", "class": "textbtn qlink", style: "font-weight:600", title: "Open this idea" }, p.text);
-    on(link, "click", function () { ideaDialog(p); });
-    nm.appendChild(link);
+    // The title is the keyboard's way in; a click anywhere else on the card, buttons aside, opens it too.
+    var title = el("button", { type: "button", "class": "textbtn ideatitle", title: "Open this idea" }, p.text);
+    nm.appendChild(title);
+    on(li, "click", function (e) { if (e.target === title || !e.target.closest("button")) ideaDialog(p); });
     if (p.created) {
       var made = el("span", { "class": "hint ideamade" });
       made.appendChild(el("span", { "class": "ideadot", "aria-hidden": "true" }, "· "));

@@ -177,6 +177,8 @@ body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 
 .list.pinboard > li.posting, .list.pinboard > li.posting:last-child { padding: var(--space-30) var(--space-20) var(--space-20); border-bottom: 1px solid transparent; }
 .list.pinboard > li.posting { transform: translate(calc(var(--rx, 0) * 5px), calc(var(--ry, 0) * 10px)); }
 .list.pinboard > li.hint { grid-column: 1 / -1; }
+.list.pinboard > li.posting { cursor: pointer; }
+.textbtn.ideatitle { color: var(--ink); font-weight: 600; text-decoration: none; }
 .list.pinboard .crow { flex-direction: column; align-items: stretch; gap: var(--space-10); }
 .list.pinboard .li-actions { justify-content: flex-start; }
 .updateprompt { display: block; width: 100%; max-width: 100%; min-height: 0; margin-top: var(--space-10); resize: none; font-size: var(--text-sm); }
