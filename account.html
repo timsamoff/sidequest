@@ -102,9 +102,28 @@
     <div id="acctBody" hidden>
       <div class="grid stack wide">
         <article class="posting way acct">
+          <h2>Plan</h2>
+          <p><span class="chip" id="planChip"></span></p>
+          <div id="planFree" hidden>
+            <p>The paid plan is a one-time $5.99 purchase that syncs your Personal Sidequest across your devices, lets you create guilds and invite people, and lets you join more than one guild. The paid plan is linked to your account’s email, so use that address at checkout.</p>
+            <a class="btn door" id="buyLink" href="#" hidden>Buy Sidequest</a>
+          </div>
+          <div id="planPaid" hidden>
+            <p>Thanks for supporting Sidequest.</p>
+          </div>
+          <div id="purchaseBlock" hidden>
+            <h3>Purchases</h3>
+            <ul id="purchaseList"></ul>
+          </div>
+          <div class="cta-row tight">
+            <a class="btn door" href="./">Launch Sidequest</a>
+          </div>
+        </article>
+      </div>
+      <div class="grid two">
+        <article class="posting way acct">
           <h2>Profile</h2>
           <form id="profileForm" novalidate>
-          <div class="fieldrow">
           <div class="field" id="usernameField">
             <label for="username">Username</label>
             <input type="text" id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" aria-describedby="usernameHint">
@@ -120,15 +139,12 @@
             <input type="email" id="email" name="email" autocomplete="email" aria-describedby="emailHint">
             <span class="hint" id="emailHint">Used for password resets and purchases.</span>
           </div>
-          </div>
           <div class="cta-row tight">
             <button class="btn door" type="submit">Save</button>
           </div>
           <p class="formmsg" id="profileMsg" role="status" aria-live="polite"></p>
           </form>
         </article>
-      </div>
-      <div class="grid two">
         <article class="posting way acct">
           <h2>Password</h2>
           <form id="pwForm" novalidate>
@@ -146,24 +162,6 @@
           </div>
           <p class="formmsg" id="pwMsg" role="status" aria-live="polite"></p>
           </form>
-        </article>
-        <article class="posting way acct">
-          <h2>Plan</h2>
-          <p><span class="chip" id="planChip"></span></p>
-          <div id="planFree" hidden>
-            <p>The paid plan is a one-time $5.99 purchase that syncs your Personal Sidequest across your devices, lets you create guilds and invite people, and lets you join more than one guild. The paid plan is linked to your account’s email, so use that address at checkout.</p>
-            <a class="btn door" id="buyLink" href="#" hidden>Buy Sidequest</a>
-          </div>
-          <div id="planPaid" hidden>
-            <p>Thanks for supporting Sidequest.</p>
-          </div>
-          <div id="purchaseBlock" hidden>
-            <h3>Purchases</h3>
-            <ul id="purchaseList"></ul>
-          </div>
-          <div class="cta-row tight">
-            <a class="btn door" href="./">Launch Sidequest</a>
-          </div>
         </article>
       </div>
       <div class="cta-row">
