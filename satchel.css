@@ -307,6 +307,7 @@ main .wrap { container-type: inline-size; }
   background: var(--brass); border-radius: 1px; transform: rotate(45deg);
 }
 .subhead { margin-top: var(--space-30); }
+.subhead .chip { margin: 0 0 0 var(--space-8); font-family: var(--font-sans); line-height: 1.5; vertical-align: middle; }
 
 /* Fold-outs. */
 details { margin: var(--space-14) 0 var(--space-20); }
