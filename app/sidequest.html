@@ -7589,13 +7589,14 @@ function accountSection(root) {
     var acts = el("div", { "class": "actions" });
     acts.appendChild(el("a", { "class": "btnlink small primary", href: "account.html", title: "Open your account page" }, "Account page"));
     if (account.signOut) acts.appendChild(on(el("button", { type: "button", "class": "small", title: "Sign out on this device" }, "Sign out"), "click", function () { account.signOut(); }));
+    if (account.user.admin) acts.appendChild(el("a", { "class": "btnlink small", href: "admin.html", title: "Open the admin page" }, "Admin"));
     box.appendChild(acts);
     accountActions(box, guildManager(box));
   } else {
-    var pitch = el("p", { "class": "first" }, "Sign in to join guilds. With the ");
+    var pitch = el("p", { "class": "first" }, "Sign in to join a guild. With the ");
     // In a new tab, so the app stays open behind the checkout.
     pitch.appendChild(el("a", { href: "api/buy", target: "_blank", rel: "noopener", title: "Buy the paid plan" }, "paid plan"));
-    pitch.appendChild(document.createTextNode(", your Personal Sidequest also syncs across your devices."));
+    pitch.appendChild(document.createTextNode(", you can also sync your Personal Sidequest across devices and create guilds."));
     box.appendChild(pitch);
     var a2 = el("div", { "class": "actions" });
     a2.appendChild(el("a", { "class": "btnlink small primary", href: account.signInUrl || "signin.html", title: "Sign in to your account" }, "Sign in"));

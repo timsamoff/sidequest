@@ -202,7 +202,7 @@
       chip.className = "chip " + (data.plan === "paid" ? "active" : "done");
       show("planFree", data.plan !== "paid");
       show("planPaid", data.plan === "paid");
-      if (data.checkout) {
+      if (data.checkout && data.plan !== "paid") {
         var buy = document.getElementById("buyLink");
         buy.href = data.checkout + (data.checkout.indexOf("?") < 0 ? "?" : "&") + "customer_email=" + encodeURIComponent(u.email);
         buy.hidden = false;

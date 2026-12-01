@@ -29,7 +29,7 @@ function tagOf(id) { return id === marker.personal ? "" : id; }
 function sharedIds() { return Object.keys(engines).filter(function (id) { return id !== marker.personal; }); }
 function writeMarker() { try { window.localStorage.setItem(ACCOUNT_KEY, JSON.stringify(marker)); } catch (e) { /* no room */ } }
 // Who is signed in is stored with the marker, so the app still knows when it opens offline.
-function userCard(u) { return { id: u.id, username: u.username, name: u.name, email: u.email }; }
+function userCard(u) { return { id: u.id, username: u.username, name: u.name, email: u.email, admin: !!u.admin }; }
 function rememberUser(user) { marker.user = user ? userCard(user) : null; writeMarker(); setAccount({ user: marker.user }); }
 
 function deviceSettings(s) {
